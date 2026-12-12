@@ -8,12 +8,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal object AutoTierNativeProbes {
     private val slots = Semaphore(AutoTierPolicy.MAX_CANDIDATES)
 
-    suspend fun measure(workers: CoroutineScope, timeoutMs: Long, probe: suspend () -> Long): Long {
+    suspend fun measure(workers: CoroutineScope, timeoutMs: Long, onTimeout: () -> Unit = {}, probe: suspend () -> Long): Long {
         slots.acquire()
         val task = workers.async { probe() }
         task.invokeOnCompletion { slots.release() }
         return try {
-            withTimeoutOrNull(timeoutMs) { task.await() } ?: -1L
+            withTimeoutOrNull(timeoutMs) { task.await() } ?: run { onTimeout(); -1L }
         } finally {
             task.cancel()
         }

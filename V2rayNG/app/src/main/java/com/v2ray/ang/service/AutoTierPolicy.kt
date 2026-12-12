@@ -42,7 +42,9 @@ internal class AutoTierPolicy(
 
     private var failures = 0
     private var nextDownload = 0L
-    private var nextRecovery = 0L
+    var nextRecovery = 0L
+        private set
+    val confirming get() = recovering != null
     private var recovering: String? = null
     private val lastTried = mutableMapOf<String, String>()
     private var lastGroup: String? = null

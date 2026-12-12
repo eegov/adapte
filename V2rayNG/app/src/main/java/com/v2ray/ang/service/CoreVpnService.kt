@@ -42,6 +42,8 @@ class CoreVpnService : VpnService(), ServiceControl {
     private val isStartingLock = AtomicBoolean(false)
     internal val vpnScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var autoTierJob: Job? = null
+    @Volatile internal var tierJournal: TierJournal? = null
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -115,8 +117,10 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
 
         autoTierJob?.cancel()
+        val journal = TierJournal()
+        tierJournal = journal
         autoTierJob = vpnScope.launch {
-            AutoTierMonitor(this@CoreVpnService).run()
+            AutoTierMonitor(this@CoreVpnService, journal).run()
         }
 
         // Start LAN sharing if enabled in settings
@@ -327,6 +331,7 @@ class CoreVpnService : VpnService(), ServiceControl {
 //        saveVpnNetworkInfo(configName, info)
         autoTierJob?.cancel()
         autoTierJob = null
+        tierJournal = null
         unlockStart()
 
         val wasRunning = isRunning
