@@ -318,11 +318,24 @@ private fun LocateTargetEffect(
     onHandled: () -> Unit,
 ) {
     if (target == null) return
-    LaunchedEffect(target, rows) {
-        val index = rows.indexOfFirst { it.guid == target.serverGuid }
-        if (index < 0) return@LaunchedEffect
+    val index = rows.indexOfFirst { it.guid == target.serverGuid }
+    LaunchedEffect(target, index) {
+        if (index < 0) {
+            if (target.automatic) onHandled()
+            return@LaunchedEffect
+        }
+        val layout = state.layoutInfo
+        if (layout.visibleItemsInfo.any {
+                it.index == index && it.offset >= 0 &&
+                    it.offset + it.size <= layout.viewportEndOffset - layout.afterContentPadding
+            }) {
+            onHandled()
+            return@LaunchedEffect
+        }
         val offset = if (index == 0) 0 else -state.layoutInfo.viewportSize.height / 3
-        state.scrollToItem(index, offset)
+        val distance = index - state.firstVisibleItemIndex
+        if (abs(distance) > 16) state.scrollToItem(index - if (distance > 0) 4 else -4)
+        state.animateScrollToItem(index, offset)
         onHandled()
     }
 }
@@ -335,11 +348,24 @@ private fun LocateTargetEffect(
     onHandled: () -> Unit,
 ) {
     if (target == null) return
-    LaunchedEffect(target, rows) {
-        val index = rows.indexOfFirst { it.guid == target.serverGuid }
-        if (index < 0) return@LaunchedEffect
+    val index = rows.indexOfFirst { it.guid == target.serverGuid }
+    LaunchedEffect(target, index) {
+        if (index < 0) {
+            if (target.automatic) onHandled()
+            return@LaunchedEffect
+        }
+        val layout = state.layoutInfo
+        if (layout.visibleItemsInfo.any {
+                it.index == index && it.offset.y >= 0 &&
+                    it.offset.y + it.size.height <= layout.viewportEndOffset - layout.afterContentPadding
+            }) {
+            onHandled()
+            return@LaunchedEffect
+        }
         val offset = if (index == 0) 0 else -state.layoutInfo.viewportSize.height / 3
-        state.scrollToItem(index, offset)
+        val distance = index - state.firstVisibleItemIndex
+        if (abs(distance) > 16) state.scrollToItem(index - if (distance > 0) 4 else -4)
+        state.animateScrollToItem(index, offset)
         onHandled()
     }
 }
