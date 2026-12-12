@@ -1,0 +1,5 @@
+<resources>
+    <string name="tier_up">تحريك لأعلى</string>
+    <string name="tier_down">تحريك لأسفل</string>
+    <string name="tier_chain">سلاسل الوكلاء غير مدعومة</string>
+</resources>

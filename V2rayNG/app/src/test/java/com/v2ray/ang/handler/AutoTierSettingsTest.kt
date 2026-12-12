@@ -7,11 +7,24 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
 class AutoTierSettingsTest {
-    private val groups = setOf("home", "mobile")
+    private fun decode(json: String?, legacy: () -> Collection<String>) =
+        AutoTierSettings.decode(json, { groups }) { legacy().toSet() }
+
+    @Test
+    fun onlyExplicitlyOrderedSettingsOverrideSubscriptionOrder() {
+        val reversed = groups.reversed()
+        assertEquals(groups, decode(null) { reversed }.groupIds)
+        assertEquals(groups, decode("""{"groupIds":["mobile","home"]}""") { emptySet() }.groupIds)
+        val edited = AutoTierSettings(groupIds = reversed)
+        assertEquals(reversed, decode(JsonUtil.toJson(edited)) { emptySet() }.groupIds)
+        assertNull(AutoTierSettings.fromDraft(groups + groups, edited.draft()))
+    }
+
+    private val groups = listOf("home", "mobile")
 
     @Test
     fun previousGroupSelectionKeepsOriginalDefaults() {
-        val settings = AutoTierSettings.decode(null) { groups }
+        val settings = decode(null) { groups }
         assertEquals(groups, settings.groupIds)
         assertEquals(listOf("30", "5", "5", "90", "300", "16"), settings.draft())
     }
@@ -20,14 +33,14 @@ class AutoTierSettingsTest {
     fun draftAndStoredValuesRoundTripWithDistinctFields() {
         val edited = AutoTierSettings(14, 2, 8, 45, 600, 32, groups)
         assertEquals(edited, AutoTierSettings.fromDraft(groups, edited.draft()))
-        assertEquals(edited, AutoTierSettings.decode(JsonUtil.toJson(edited)) { error("Unexpected legacy read") })
+        assertEquals(edited, decode(JsonUtil.toJson(edited)) { error("Unexpected legacy read") })
     }
 
     @Test
     fun clearedGroupsOverrideLegacySelectionWithoutResettingThreshold() {
         val disabled = AutoTierSettings(minKibPerSecond = 10)
-        assertEquals(disabled, AutoTierSettings.decode(JsonUtil.toJson(disabled)) { groups })
-        assertNull(AutoTierSettings.fromDraft(setOf("home"), disabled.draft()))
+        assertEquals(disabled, decode(JsonUtil.toJson(disabled)) { groups })
+        assertNull(AutoTierSettings.fromDraft(listOf("home"), disabled.draft()))
     }
 
     @Test
@@ -49,26 +62,26 @@ class AutoTierSettingsTest {
     @Test
     fun invalidSavedTimeoutCannotStartAProbeLoop() {
         val stored = JsonUtil.toJson(AutoTierSettings(timeoutSeconds = -1, groupIds = groups))
-        assertThrows(IllegalArgumentException::class.java) { AutoTierSettings.decode(stored) { groups } }
+        assertThrows(IllegalArgumentException::class.java) { decode(stored) { groups } }
     }
 
     @Test
     fun partialJsonPreservesGroupsAndAppliesFieldDefaults() {
         val partial = """{"groupIds":["home","mobile"],"timeoutSeconds":8}"""
-        val decoded = AutoTierSettings.decode(partial) { emptySet() }
+        val decoded = decode(partial) { emptySet() }
         assertEquals(AutoTierSettings(timeoutSeconds = 8, groupIds = groups), decoded)
     }
 
     @Test
     fun nullOrMissingGroupsInJsonAreRejected() {
         assertThrows(IllegalArgumentException::class.java) {
-            AutoTierSettings.decode("""{"timeoutSeconds":5}""") { groups }
+            decode("""{"timeoutSeconds":5}""") { groups }
         }
         assertThrows(IllegalArgumentException::class.java) {
-            AutoTierSettings.decode("""{"groupIds":null,"timeoutSeconds":5}""") { groups }
+            decode("""{"groupIds":null,"timeoutSeconds":5}""") { groups }
         }
         assertThrows(IllegalArgumentException::class.java) {
-            AutoTierSettings.decode("""{"groupIds":["home",null],"timeoutSeconds":5}""") { groups }
+            decode("""{"groupIds":["home",null],"timeoutSeconds":5}""") { groups }
         }
     }
 }

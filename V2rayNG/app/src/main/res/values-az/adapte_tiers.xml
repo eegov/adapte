@@ -1,0 +1,5 @@
+<resources>
+    <string name="tier_up">Yuxarı çək</string>
+    <string name="tier_down">Aşağı çək</string>
+    <string name="tier_chain">Proksi zəncirləri dəstəklənmir</string>
+</resources>

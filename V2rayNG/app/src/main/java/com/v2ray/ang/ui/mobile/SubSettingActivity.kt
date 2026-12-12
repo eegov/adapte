@@ -14,15 +14,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -44,8 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,9 +52,7 @@ import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
-import com.v2ray.ang.ui.mobile.compose.CollapsiblePreferenceGroupHeader
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
-import com.v2ray.ang.ui.mobile.compose.FormTextField
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
@@ -143,6 +136,36 @@ fun SubSettingScreen(
     var shareTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     val qrCodeBitmap by viewModel.qrCode.collectAsStateWithLifecycle()
 
+    val initialTiers = autoTiers
+    if (showAutoTiers && initialTiers != null) {
+        val checked = tierChecked ?: ArrayList(initialTiers.groupIds).also { tierChecked = it }
+        val values = tierValues ?: initialTiers.draft().also { tierValues = it }
+        AutoTierScreen(
+            subscriptions = subscriptions,
+            checked = checked,
+            expanded = tierExpanded,
+            values = values,
+            onCheckedChange = { tierChecked = it },
+            onExpandedChange = { tierExpanded = it },
+            onValuesChange = { tierValues = it },
+            onDismiss = {
+                showAutoTiers = false
+                tierChecked = null
+                tierExpanded = false
+                tierValues = null
+            },
+            onSave = {
+                viewModel.saveAutoTiers(it) {
+                    showAutoTiers = false
+                    tierChecked = null
+                    tierExpanded = false
+                    tierValues = null
+                }
+            }
+        )
+        return
+    }
+
     val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         viewModel.move(from.index, to.index)
@@ -176,12 +199,13 @@ fun SubSettingScreen(
                                 enabled = autoTiers != null,
                                 onClick = {
                                     showMenu = false
-                                    autoTiers?.let {
-                                        tierChecked = ArrayList(it.groupIds)
+                                    viewModel.loadAutoTiers {
+                                        val loaded = viewModel.autoTiers.value ?: return@loadAutoTiers
+                                        tierChecked = ArrayList(loaded.groupIds)
                                         tierExpanded = false
-                                        tierValues = it.draft()
+                                        tierValues = loaded.draft()
+                                        showAutoTiers = true
                                     }
-                                    showAutoTiers = true
                                 }
                             )
                             DropdownMenuItem(
@@ -403,35 +427,6 @@ fun SubSettingScreen(
         )
     }
 
-    val initialTiers = autoTiers
-    if (showAutoTiers && initialTiers != null) {
-        val checked = tierChecked ?: ArrayList(initialTiers.groupIds).also { tierChecked = it }
-        val values = tierValues ?: initialTiers.draft().also { tierValues = it }
-        AutoTierDialog(
-            subscriptions = subscriptions,
-            checked = checked,
-            expanded = tierExpanded,
-            values = values,
-            onCheckedChange = { tierChecked = it },
-            onExpandedChange = { tierExpanded = it },
-            onValuesChange = { tierValues = it },
-            onDismiss = {
-                showAutoTiers = false
-                tierChecked = null
-                tierExpanded = false
-                tierValues = null
-            },
-            onSave = {
-                viewModel.saveAutoTiers(it) {
-                    showAutoTiers = false
-                    tierChecked = null
-                    tierExpanded = false
-                    tierValues = null
-                }
-            }
-        )
-    }
-
     if (showUpdateDialog) {
         SubscriptionUpdateDialog(
             onLoadingStateChanged = { loading -> viewModel.setLoading(loading) },
@@ -462,99 +457,4 @@ fun SubSettingScreen(
             }
         )
     }
-}
-
-@Composable
-private fun AutoTierDialog(
-    subscriptions: List<SubscriptionCache>,
-    checked: ArrayList<String>,
-    expanded: Boolean,
-    values: ArrayList<String>,
-    onCheckedChange: (ArrayList<String>) -> Unit,
-    onExpandedChange: (Boolean) -> Unit,
-    onValuesChange: (ArrayList<String>) -> Unit,
-    onDismiss: () -> Unit,
-    onSave: (AutoTierSettings) -> Unit
-) {
-    val selected = subscriptions.map { it.guid }.filter { it in checked }.toSet()
-    val settings = AutoTierSettings.fromDraft(selected, values)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.auto_tiers)) },
-        text = {
-            LazyColumn {
-                item { Text(stringResource(R.string.auto_tiers_hint)) }
-                itemsIndexed(subscriptions, key = { _, sub -> sub.guid }) { _, sub ->
-                    val enabled = sub.guid in selected
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .toggleable(value = enabled, role = Role.Checkbox) { value ->
-                                onCheckedChange(ArrayList(if (value) selected + sub.guid else selected - sub.guid))
-                            },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = enabled, onCheckedChange = null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(sub.subscription.remarks, modifier = Modifier.weight(1f))
-                    }
-                }
-                item {
-                    CollapsiblePreferenceGroupHeader(
-                        title = stringResource(R.string.title_advanced),
-                        expanded = expanded,
-                        onExpandedChange = onExpandedChange
-                    )
-                    if (!expanded && settings == null && selected.size != 1) {
-                        Text(stringResource(R.string.acc_invalid_field_value), color = MaterialTheme.colorScheme.error)
-                    }
-                }
-                if (expanded) {
-                    items(AutoTierSettings.Field.entries.size) { index ->
-                        val field = AutoTierSettings.Field.entries[index]
-                        val value = values[index]
-                        val invalid = field.parse(value) == null
-                        FormTextField(
-                            label = stringResource(field.labelRes()),
-                            value = value,
-                            onValueChange = { input ->
-                                val sanitized = input.replace("\n", "").replace("\r", "")
-                                onValuesChange(ArrayList(values).apply { set(index, sanitized) })
-                            },
-                            keyboardType = KeyboardType.Number,
-                            maxLines = 1,
-                            isError = invalid,
-                            supportingText = if (invalid) {
-                                stringResource(R.string.auto_tier_range, field.range.first, field.range.last)
-                            } else null
-                        )
-                    }
-                    item {
-                        TextButton(onClick = { onValuesChange(AutoTierSettings().draft()) }) {
-                            Text(stringResource(R.string.auto_tier_defaults))
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { settings?.let(onSave) }, enabled = settings != null) {
-                Text(stringResource(R.string.acc_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        }
-    )
-}
-
-@StringRes
-private fun AutoTierSettings.Field.labelRes(): Int = when (this) {
-    AutoTierSettings.Field.INTERVAL -> R.string.auto_tier_interval
-    AutoTierSettings.Field.RETRY -> R.string.auto_tier_retry
-    AutoTierSettings.Field.TIMEOUT -> R.string.auto_tier_timeout
-    AutoTierSettings.Field.RECOVERY -> R.string.auto_tier_recovery
-    AutoTierSettings.Field.DOWNLOAD -> R.string.auto_tier_download
-    AutoTierSettings.Field.SPEED -> R.string.auto_tier_speed
 }

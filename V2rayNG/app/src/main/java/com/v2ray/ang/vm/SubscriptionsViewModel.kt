@@ -51,7 +51,7 @@ class SubscriptionsViewModel private constructor(application: Application, loadI
     private val _autoTiers = MutableStateFlow<AutoTierSettings?>(null)
     internal val autoTiers = _autoTiers.asStateFlow()
 
-    internal fun loadAutoTiers() = editStoredList("load auto tiers") {
+    internal fun loadAutoTiers(onLoaded: () -> Unit = {}) = editStoredList("load auto tiers", onSuccess = onLoaded) {
         _autoTiers.value = AutoTierSettings.load()
     }
 
@@ -60,6 +60,10 @@ class SubscriptionsViewModel private constructor(application: Application, loadI
         onSuccess = onSaved
     ) {
         check(MmkvManager.decodeSubsList().containsAll(settings.groupIds))
+        check(settings.groupIds.all { id ->
+            val sub = MmkvManager.decodeSubscription(id) ?: return@all false
+            sub.prevProfile.isNullOrBlank() && sub.nextProfile.isNullOrBlank()
+        })
         check(settings.save())
         _autoTiers.value = settings
     }

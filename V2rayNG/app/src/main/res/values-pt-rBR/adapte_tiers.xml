@@ -1,0 +1,5 @@
+<resources>
+    <string name="tier_up">Mover para cima</string>
+    <string name="tier_down">Mover para baixo</string>
+    <string name="tier_chain">Cadeias de proxy não são compatíveis</string>
+</resources>

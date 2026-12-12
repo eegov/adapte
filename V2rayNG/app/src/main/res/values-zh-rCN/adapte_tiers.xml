@@ -1,0 +1,5 @@
+<resources>
+    <string name="tier_up">上移</string>
+    <string name="tier_down">下移</string>
+    <string name="tier_chain">不支持代理链</string>
+</resources>
