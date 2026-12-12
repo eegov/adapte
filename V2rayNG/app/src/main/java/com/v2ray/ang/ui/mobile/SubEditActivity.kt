@@ -39,6 +39,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.extension.toLongEx
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.SubscriptionInfoParser
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
@@ -104,6 +105,7 @@ fun SubEditScreen(
     onDelete: () -> Unit
 ) {
     var remarks by rememberSaveable { mutableStateOf(initial.remarks.orEmpty()) }
+    var autoRemarks by rememberSaveable { mutableStateOf(if (editSubId.isEmpty()) true else initial.autoRemarks) }
     var isRemarksError by rememberSaveable { mutableStateOf(false) }
     var url by rememberSaveable { mutableStateOf(initial.url.orEmpty()) }
     var isUrlError by rememberSaveable { mutableStateOf(false) }
@@ -124,9 +126,10 @@ fun SubEditScreen(
     val confirmRemove = MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_REMOVE, false)
     val scrollState = rememberScrollState()
 
-    fun buildSubItem(): SubscriptionItem {
+    fun buildSubItem(resolvedRemarks: String, autoRemarks: Boolean): SubscriptionItem {
         val subItem = MmkvManager.decodeSubscription(editSubId) ?: SubscriptionItem()
-        subItem.remarks = remarks
+        subItem.remarks = resolvedRemarks
+        subItem.autoRemarks = autoRemarks
         subItem.url = url
         subItem.userAgent = userAgent
         subItem.requestHeaders = requestHeaders
@@ -155,7 +158,13 @@ fun SubEditScreen(
                         }
                     }
                     IconButton(onClick = {
-                        val remarksErr = remarks.isBlank()
+                        val resolved = SubscriptionInfoParser.resolveEditedRemarks(
+                            inputRemarks = remarks,
+                            url = url.trim(),
+                            autoRemarks = autoRemarks,
+                            cachedProviderTitle = initial.usageInfo?.title,
+                        )
+                        val remarksErr = resolved == null
                         val urlErr = url.isNotEmpty() && (
                                 !Utils.isValidUrl(url) || (!Utils.isValidSubUrl(url) && !allowInsecureUrl)
                                 )
@@ -165,9 +174,8 @@ fun SubEditScreen(
                         isUrlError = urlErr
                         isUpdateIntervalError = intervalErr
 
-                        val hasError = remarksErr || urlErr || intervalErr
-                        if (!hasError) {
-                            onSave(buildSubItem())
+                        if (resolved != null && !urlErr && !intervalErr) {
+                            onSave(buildSubItem(resolved.first, resolved.second))
                         }
                     }) {
                         Icon(painterResource(R.drawable.ic_fab_check), contentDescription = stringResource(R.string.acc_save))
@@ -190,9 +198,26 @@ fun SubEditScreen(
             FormTextField(
                 label = stringResource(R.string.sub_setting_remarks),
                 value = remarks,
-                onValueChange = { remarks = it },
+                onValueChange = {
+                    remarks = it
+                    if (it.isNotBlank()) autoRemarks = false
+                    else if (url.isNotBlank()) autoRemarks = true
+                },
+                placeholder = if (url.isNotBlank()) stringResource(R.string.sub_remarks_auto_hint) else null,
                 isError = isRemarksError
             )
+            if (url.isNotBlank()) {
+                SettingsSwitchItem(
+                    title = stringResource(R.string.sub_auto_remarks),
+                    checked = autoRemarks,
+                    onCheckedChange = { enabledAuto ->
+                        autoRemarks = enabledAuto
+                        if (enabledAuto) {
+                            initial.usageInfo?.title?.takeIf { it.isNotBlank() }?.let { remarks = it }
+                        }
+                    }
+                )
+            }
             FormTextField(
                 label = stringResource(R.string.sub_setting_url),
                 value = url,

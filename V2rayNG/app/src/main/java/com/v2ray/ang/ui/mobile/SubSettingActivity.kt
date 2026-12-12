@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -132,6 +133,8 @@ fun SubSettingScreen(
     var tierChecked by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     var tierExpanded by rememberSaveable { mutableStateOf(false) }
     var tierValues by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    var announceTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var announceText by rememberSaveable { mutableStateOf<String?>(null) }
     var showMenu by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
@@ -305,6 +308,7 @@ fun SubSettingScreen(
                             }
 
                             Spacer(modifier = Modifier.height(6.dp))
+                            val usageInfo = subCache.subscription.usageInfo
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -312,8 +316,7 @@ fun SubSettingScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                val usageInfo = subCache.subscription.usageInfo
-                                if (usageInfo != null) {
+                                if (usageInfo != null && usageInfo.showTraffic) {
                                     val totalText = if (usageInfo.total > 0L) {
                                         usageInfo.total.toTrafficString()
                                     } else {
@@ -336,6 +339,24 @@ fun SubSettingScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
+                                )
+                            }
+                            val announcement = usageInfo?.announce?.takeIf { it.isNotBlank() }
+                            if (announcement != null) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "${stringResource(R.string.sub_announcement)}: $announcement",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            announceTitle = subCache.subscription.remarks
+                                            announceText = announcement
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 2.dp)
                                 )
                             }
                         }
@@ -416,6 +437,29 @@ fun SubSettingScreen(
             onLoadingStateChanged = { loading -> viewModel.setLoading(loading) },
             onUpdated = { viewModel.reload() },
             onDismiss = { showUpdateDialog = false }
+        )
+    }
+
+    val currentAnnounce = announceText
+    if (currentAnnounce != null) {
+        val heading = announceTitle?.takeIf { it.isNotBlank() }?.let {
+            "${stringResource(R.string.sub_announcement)} — $it"
+        } ?: stringResource(R.string.sub_announcement)
+        AlertDialog(
+            onDismissRequest = {
+                announceTitle = null
+                announceText = null
+            },
+            title = { Text(heading) },
+            text = { Text(currentAnnounce) },
+            confirmButton = {
+                TextButton(onClick = {
+                    announceTitle = null
+                    announceText = null
+                }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
         )
     }
 }

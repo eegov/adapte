@@ -380,6 +380,9 @@
     <string name="auto_tier_speed">کَمتَرین سُرعَت (KiB/s)</string>
     <string name="auto_tier_range">یَه عَدَد زِ %1$d تا %2$d بِنِویس</string>
     <string name="auto_tier_defaults">مِقدارای اَوَّلی نِه بَرگَردون</string>
+    <string name="sub_remarks_auto_hint">خُدکار زِ لینک / فِراهَم‌کُنَنده</string>
+    <string name="sub_auto_remarks">اِستِفاده زِ نومِ فِراهَم‌کُنَنده</string>
+    <string name="sub_announcement">اِطلاعیه</string>
     <string name="title_sub_update_more">ورۊ کردن اشتراک بونکۊ سکویی (بیشتر)</string>
     <string name="title_ping_all_server">آزمایش تئخیر TCP (TCPing)</string>
     <string name="title_real_ping_all_server">آزمایش تئخیر واقعی</string>

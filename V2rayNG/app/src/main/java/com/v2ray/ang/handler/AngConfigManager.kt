@@ -24,6 +24,7 @@ import com.v2ray.ang.fmt.V2rayNFmt
 import com.v2ray.ang.fmt.VlessFmt
 import com.v2ray.ang.fmt.VmessFmt
 import com.v2ray.ang.fmt.WireguardFmt
+import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
@@ -490,7 +491,6 @@ object AngConfigManager {
 
             // Validate subscription info
             if (TextUtils.isEmpty(it.guid)
-                || TextUtils.isEmpty(it.subscription.remarks)
                 || TextUtils.isEmpty(it.subscription.url)
             ) {
                 return SubscriptionUpdateResult(skipCount = 1)
@@ -511,16 +511,9 @@ object AngConfigManager {
             val proxyUsername = SettingsManager.getSocksUsername()
             val proxyPassword = SettingsManager.getSocksPassword()
 
-            // Account info (traffic, expiry, support link) the panel sends in the response headers.
-            var usageInfo: SubscriptionUsageInfo? = null
-            val captureUsageInfo: (Headers) -> Unit = { headers ->
-                usageInfo = SubscriptionInfoParser.parse(
-                    userInfo = headers["Subscription-Userinfo"],
-                    profileTitle = headers["Profile-Title"],
-                    supportUrl = headers["Support-Url"],
-                    webPageUrl = headers["Profile-Web-Page-Url"],
-                )
-            }
+            // Account info (traffic, expiry, support link, provider title, announcements) from headers/body.
+            var responseHeaders: Headers? = null
+            val captureHeaders: (Headers) -> Unit = { headers -> responseHeaders = headers }
 
             var configText = try {
                 val httpPort = SettingsManager.getHttpPort()
@@ -534,10 +527,10 @@ object AngConfigManager {
                         proxyUsername = proxyUsername,
                         proxyPassword = proxyPassword
                     ),
-                    captureUsageInfo
+                    captureHeaders
                 )
             } catch (e: Exception) {
-                LogUtil.e(AppConfig.ANG_PACKAGE, "Update subscription: proxy not ready or other error", e)
+                LogUtil.e(AppConfig.TAG, "Update subscription: proxy not ready or other error", e)
                 ""
             }
             if (configText.isEmpty()) {
@@ -548,29 +541,59 @@ object AngConfigManager {
                             userAgent = userAgent,
                             requestHeaders = requestHeaders
                         ),
-                        captureUsageInfo
+                        captureHeaders
                     )
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "Update subscription: Failed to get URL content with user agent", e)
                     ""
                 }
             }
-            if (configText.isEmpty()) {
+            if (configText.isEmpty() && responseHeaders == null) {
                 return SubscriptionUpdateResult(failureCount = 1)
             }
 
-            val count = parseConfigViaSub(configText, it.guid, false)
+            val usageInfo = SubscriptionInfoParser.parse(
+                userInfo = responseHeaders?.get("Subscription-Userinfo"),
+                profileTitle = responseHeaders?.get("Profile-Title"),
+                supportUrl = responseHeaders?.get("Support-Url"),
+                webPageUrl = responseHeaders?.get("Profile-Web-Page-Url"),
+                announce = responseHeaders?.get("Announce"),
+                contentDisposition = responseHeaders?.get("Content-Disposition"),
+                body = configText,
+            )
+            val (resolvedRemarks, resolvedAuto) = SubscriptionInfoParser.applyProviderTitle(
+                currentRemarks = it.subscription.remarks,
+                autoRemarks = it.subscription.autoRemarks,
+                providerTitle = usageInfo?.title,
+            )
+            val remarksChanged = resolvedRemarks != it.subscription.remarks
+
+            val count = if (configText.isNotEmpty()) parseConfigViaSub(configText, it.guid, false) else 0
             if (count > 0) {
                 it.subscription.lastUpdated = System.currentTimeMillis()
                 // Replaced on every successful update so the box disappears if the panel stops sending the headers.
                 it.subscription.usageInfo = usageInfo
+                it.subscription.remarks = resolvedRemarks
+                it.subscription.autoRemarks = resolvedAuto
                 MmkvManager.encodeSubscription(it.guid, it.subscription)
+                if (remarksChanged) {
+                    SettingsChangeManager.makeSetupGroupTab()
+                }
                 LogUtil.i(AppConfig.TAG, "Subscription updated: ${it.subscription.remarks}, $count configs")
                 return SubscriptionUpdateResult(
                     configCount = count,
                     successCount = 1
                 )
             } else {
+                if (usageInfo != null || remarksChanged) {
+                    if (usageInfo != null) it.subscription.usageInfo = usageInfo
+                    it.subscription.remarks = resolvedRemarks
+                    it.subscription.autoRemarks = resolvedAuto
+                    MmkvManager.encodeSubscription(it.guid, it.subscription)
+                    if (remarksChanged) {
+                        SettingsChangeManager.makeSetupGroupTab()
+                    }
+                }
                 // Got response but no valid configs parsed
                 return SubscriptionUpdateResult(failureCount = 1)
             }
@@ -647,9 +670,10 @@ object AngConfigManager {
                 return 0
             }
         }
-        val uri = URI(Utils.fixIllegalUrl(url))
+        val (remarks, autoRemarks) = SubscriptionInfoParser.resolveImportedRemarks(url)
         val subItem = SubscriptionItem()
-        subItem.remarks = uri.fragment ?: "import sub"
+        subItem.remarks = remarks
+        subItem.autoRemarks = autoRemarks
         subItem.url = url
         MmkvManager.encodeSubscription("", subItem)
         return 1

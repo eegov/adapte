@@ -380,6 +380,9 @@
     <string name="auto_tier_speed">أدنى سرعة (KiB/s)</string>
     <string name="auto_tier_range">أدخل رقماً من %1$d إلى %2$d</string>
     <string name="auto_tier_defaults">استعادة القيم الافتراضية</string>
+    <string name="sub_remarks_auto_hint">تلقائي من الرابط / المزود</string>
+    <string name="sub_auto_remarks">استخدام اسم المزود</string>
+    <string name="sub_announcement">إعلان</string>
     <string name="title_sub_update_more">تحديث الاشتراك (المزيد)</string>
     <string name="title_ping_all_server">اختبار تأخير TCP (TCPing)</string>
     <string name="title_real_ping_all_server">اختبار زمن الاستجابة الفعلي</string>

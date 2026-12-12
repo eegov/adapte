@@ -380,6 +380,9 @@
     <string name="auto_tier_speed">Minimum speed (KiB/s)</string>
     <string name="auto_tier_range">Enter %1$d to %2$d</string>
     <string name="auto_tier_defaults">Restore defaults</string>
+    <string name="sub_remarks_auto_hint">Auto from URL / provider</string>
+    <string name="sub_auto_remarks">Use provider name</string>
+    <string name="sub_announcement">Notice</string>
     <string name="title_sub_update_more">Update subscription (More)</string>
     <string name="title_ping_all_server">Test TCP delays (TCPing)</string>
     <string name="title_real_ping_all_server">Test real delays</string>

@@ -83,15 +83,24 @@ internal fun TvSubscriptionRow(
 @Composable
 private fun TvSubscriptionMetadata(group: SubscriptionItem) {
     val timestamp = remember(group.lastUpdated) { Utils.formatTimestamp(group.lastUpdated) }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-        val color = MaterialTheme.colorScheme.onSurfaceVariant
-        val style = MaterialTheme.typography.bodySmall
-        group.usageInfo?.let { usage ->
-            val total = if (usage.total > 0) usage.total.toTrafficString() else stringResource(R.string.sub_info_unlimited)
-            Text(stringResource(R.string.sub_info_traffic, usage.used.toTrafficString(), total),
-                Modifier.weight(1f), color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val usage = group.usageInfo
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+            val color = MaterialTheme.colorScheme.onSurfaceVariant
+            val style = MaterialTheme.typography.bodySmall
+            usage?.takeIf { it.showTraffic }?.let { info ->
+                val total = if (info.total > 0) info.total.toTrafficString() else stringResource(R.string.sub_info_unlimited)
+                Text(stringResource(R.string.sub_info_traffic, info.used.toTrafficString(), total),
+                    Modifier.weight(1f), color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(timestamp, color = color, style = style, maxLines = 1)
         }
-        Text(timestamp, color = color, style = style, maxLines = 1)
+        usage?.announce?.takeIf { it.isNotBlank() }?.let { announcement ->
+            Text("${stringResource(R.string.sub_announcement)}: $announcement",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }

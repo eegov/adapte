@@ -378,6 +378,9 @@
     <string name="auto_tier_speed">Velocidade mínima (KiB/s)</string>
     <string name="auto_tier_range">Digite um número de %1$d a %2$d</string>
     <string name="auto_tier_defaults">Restaurar valores padrão</string>
+    <string name="sub_remarks_auto_hint">Automático da URL / provedor</string>
+    <string name="sub_auto_remarks">Usar nome do provedor</string>
+    <string name="sub_announcement">Aviso</string>
     <string name="title_sub_update_more">Atualizar assinatura (mais)</string>
     <string name="title_ping_all_server">Testar latências TCP (TCPing)</string>
     <string name="title_real_ping_all_server">Testar latências reais</string>

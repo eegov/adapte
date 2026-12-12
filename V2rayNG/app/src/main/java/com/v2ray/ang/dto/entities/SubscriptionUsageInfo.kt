@@ -22,7 +22,14 @@ data class SubscriptionUsageInfo(
     val supportUrl: String? = null,
     /** Validated `Profile-Web-Page-Url` header. */
     val webPageUrl: String? = null,
+    /** Provider announcement text from headers or leading body comments. */
+    val announce: String? = null,
+    /** False when only title/announcement metadata was parsed without traffic fields; null on legacy records. */
+    val hasTraffic: Boolean? = null,
 ) {
     /** Bytes consumed so far (upload + download). */
     val used: Long get() = upload + download
+
+    /** True when traffic quota/usage should be displayed (keeps legacy records without [hasTraffic] visible). */
+    val showTraffic: Boolean get() = hasTraffic != false
 }

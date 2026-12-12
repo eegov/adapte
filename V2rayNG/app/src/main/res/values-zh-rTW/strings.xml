@@ -380,6 +380,9 @@
     <string name="auto_tier_speed">最低速度（KiB/s）</string>
     <string name="auto_tier_range">請輸入 %1$d 到 %2$d 之間的整數</string>
     <string name="auto_tier_defaults">還原預設值</string>
+    <string name="sub_remarks_auto_hint">從連結 / 提供者自動取得</string>
+    <string name="sub_auto_remarks">使用提供者名稱</string>
+    <string name="sub_announcement">公告</string>
     <string name="title_sub_update_more">更新訂閱（更多）</string>
     <string name="title_ping_all_server">測試 TCP 延遲（TCPing）</string>
     <string name="title_real_ping_all_server">測試真連接延遲</string>

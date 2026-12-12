@@ -380,6 +380,9 @@
     <string name="auto_tier_speed">সর্বনিম্ন গতি (KiB/s)</string>
     <string name="auto_tier_range">%1$d থেকে %2$d এর মধ্যে সংখ্যা লিখুন</string>
     <string name="auto_tier_defaults">ডিফল্ট মান ফিরিয়ে আনুন</string>
+    <string name="sub_remarks_auto_hint">লিঙ্ক / প্রদানকারী থেকে স্বয়ংক্রিয়</string>
+    <string name="sub_auto_remarks">প্রদানকারীর নাম ব্যবহার করুন</string>
+    <string name="sub_announcement">বিজ্ঞপ্তি</string>
     <string name="title_sub_update_more">সাবস্ক্রিপশন আপডেট (আরও)</string>
     <string name="title_ping_all_server">TCP বিলম্ব পরীক্ষা করুন (TCPing)</string>
     <string name="title_real_ping_all_server">প্রকৃত বিলম্ব পরীক্ষা করুন</string>

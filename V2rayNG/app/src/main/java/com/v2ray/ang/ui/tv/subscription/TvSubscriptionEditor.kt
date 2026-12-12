@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.extension.toLongEx
+import com.v2ray.ang.handler.SubscriptionInfoParser
 import com.v2ray.ang.ui.tv.compose.TvDeleteConfirmDialog
 import com.v2ray.ang.ui.tv.compose.TvFormTextField
 import com.v2ray.ang.ui.tv.compose.TvIconButton
@@ -66,10 +67,10 @@ import com.v2ray.ang.ui.tv.compose.tvFormImeClearance
 import com.v2ray.ang.vm.SubscriptionEditError
 import com.v2ray.ang.vm.invalidSettings
 
-private enum class Control { Back, Save, Delete, Remarks, Url, UserAgent, Headers, Filter, Enable, AutoUpdate, Interval, Insecure, Entry, EntryClear, Exit, ExitClear }
+private enum class Control { Back, Save, Delete, Remarks, AutoRemarks, Url, UserAgent, Headers, Filter, Enable, AutoUpdate, Interval, Insecure, Entry, EntryClear, Exit, ExitClear }
 
 private val textFields = listOf(Control.Remarks, Control.Url, Control.UserAgent, Control.Headers, Control.Filter, Control.Interval)
-private val formOrder = listOf(Control.Remarks, Control.Url, Control.UserAgent, Control.Headers, Control.Filter, Control.Enable,
+private val formOrder = listOf(Control.Remarks, Control.AutoRemarks, Control.Url, Control.UserAgent, Control.Headers, Control.Filter, Control.Enable,
     Control.AutoUpdate, Control.Interval, Control.Insecure, Control.Entry, Control.Exit)
 
 @Composable
@@ -139,20 +140,39 @@ internal fun TvSubscriptionEditor(
         }
     }
     var enabled by rememberSaveable { mutableStateOf(initial.enabled) }
+    var autoRemarks by rememberSaveable { mutableStateOf(if (isExisting) initial.autoRemarks else true) }
+    var trackedRemarks by rememberSaveable { mutableStateOf(initial.remarks) }
     var autoUpdate by rememberSaveable { mutableStateOf(initial.autoUpdate) }
     var insecure by rememberSaveable { mutableStateOf(initial.allowInsecureUrl) }
     var entry by rememberSaveable { mutableStateOf(initial.prevProfile.orEmpty()) }
     var exit by rememberSaveable { mutableStateOf(initial.nextProfile.orEmpty()) }
 
     fun text(control: Control) = inputs.getValue(control).text.toString()
+    val currentRemarksText = inputs.getValue(Control.Remarks).text.toString()
+    LaunchedEffect(currentRemarksText) {
+        if (currentRemarksText != trackedRemarks) {
+            trackedRemarks = currentRemarksText
+            if (currentRemarksText.isNotBlank()) autoRemarks = false
+            else if (text(Control.Url).isNotBlank()) autoRemarks = true
+        }
+    }
+
     fun save() {
+        val urlValue = text(Control.Url).trim()
+        val resolved = SubscriptionInfoParser.resolveEditedRemarks(
+            inputRemarks = text(Control.Remarks),
+            url = urlValue,
+            autoRemarks = autoRemarks,
+            cachedProviderTitle = initial.usageInfo?.title,
+        )
         val item = SubscriptionItem(
-            remarks = text(Control.Remarks), url = text(Control.Url), userAgent = text(Control.UserAgent),
+            remarks = resolved?.first.orEmpty(), url = text(Control.Url), userAgent = text(Control.UserAgent),
             requestHeaders = text(Control.Headers), filter = text(Control.Filter), enabled = enabled,
             autoUpdate = autoUpdate, updateInterval = text(Control.Interval).toLongEx(),
-            allowInsecureUrl = insecure, prevProfile = entry, nextProfile = exit
+            allowInsecureUrl = insecure, prevProfile = entry, nextProfile = exit,
+            autoRemarks = resolved?.second ?: false
         )
-        invalidField = if (item.remarks.isBlank()) Control.Remarks else when (item.invalidSettings()) {
+        invalidField = if (resolved == null) Control.Remarks else when (item.invalidSettings()) {
             SubscriptionEditError.Url -> Control.Url
             SubscriptionEditError.Interval -> Control.Interval
             null -> null
@@ -232,6 +252,15 @@ internal fun TvSubscriptionEditor(
             .padding(bottom = tvFormImeClearance()).verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             field(Control.Remarks, R.string.sub_setting_remarks)
+            switch(Control.AutoRemarks, R.string.sub_auto_remarks, autoRemarks) { enabledAuto ->
+                autoRemarks = enabledAuto
+                if (enabledAuto) {
+                    initial.usageInfo?.title?.takeIf { it.isNotBlank() }?.let {
+                        trackedRemarks = it
+                        inputs.getValue(Control.Remarks).edit { replace(0, length, it) }
+                    }
+                }
+            }
             field(Control.Url, R.string.sub_setting_url, R.string.toast_invalid_url, KeyboardType.Uri, announceValue = false)
             field(Control.UserAgent, R.string.sub_setting_user_agent)
             field(Control.Headers, R.string.sub_setting_request_headers, singleLine = false, announceValue = false)

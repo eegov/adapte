@@ -381,6 +381,9 @@
     <string name="auto_tier_speed">Minimum sürət (KiB/s)</string>
     <string name="auto_tier_range">%1$d ilə %2$d arasında ədəd daxil edin</string>
     <string name="auto_tier_defaults">İlkin dəyərləri bərpa et</string>
+    <string name="sub_remarks_auto_hint">Linkdən / provayderdən avtomatik</string>
+    <string name="sub_auto_remarks">Provayder adını istifadə et</string>
+    <string name="sub_announcement">Bildiriş</string>
     <string name="title_sub_update_more">Abunəliyi yenilə (Daha çox)</string>
     <string name="title_ping_all_server">TCP gecikmələrini sınaqdan keçir (TCPing)</string>
     <string name="title_real_ping_all_server">Real gecikmələri sınaqdan keçir</string>

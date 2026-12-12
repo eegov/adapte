@@ -380,6 +380,9 @@
     <string name="auto_tier_speed">حداقل سرعت (KiB/s)</string>
     <string name="auto_tier_range">عددی بین %1$d و %2$d وارد کنید</string>
     <string name="auto_tier_defaults">بازگردانی مقادیر پیش‌فرض</string>
+    <string name="sub_remarks_auto_hint">خودکار از پیوند / ارائه‌دهنده</string>
+    <string name="sub_auto_remarks">استفاده از نام ارائه‌دهنده</string>
+    <string name="sub_announcement">اعلان</string>
     <string name="title_sub_update_more">به‌روزرسانی گروه فعلی اشتراک (بیشتر)</string>
     <string name="title_ping_all_server">آزمایش تأخیر TCP (TCPing)</string>
     <string name="title_real_ping_all_server">آزمایش تأخیر واقعی</string>

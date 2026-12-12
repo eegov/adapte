@@ -380,6 +380,9 @@
     <string name="auto_tier_speed">Tốc độ tối thiểu (KiB/s)</string>
     <string name="auto_tier_range">Nhập số từ %1$d đến %2$d</string>
     <string name="auto_tier_defaults">Khôi phục mặc định</string>
+    <string name="sub_remarks_auto_hint">Tự động từ URL / nhà cung cấp</string>
+    <string name="sub_auto_remarks">Dùng tên từ nhà cung cấp</string>
+    <string name="sub_announcement">Thông báo</string>
     <string name="title_sub_update_more">Cập nhật gói đăng ký (Thêm)</string>
     <string name="title_ping_all_server">Kiểm tra độ trễ TCP (TCPing)</string>
     <string name="title_real_ping_all_server">Kiểm tra độ trễ thực</string>

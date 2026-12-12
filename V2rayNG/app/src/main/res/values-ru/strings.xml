@@ -380,6 +380,9 @@
     <string name="auto_tier_speed">Мин. скорость (КиБ/с)</string>
     <string name="auto_tier_range">Введи число от %1$d до %2$d</string>
     <string name="auto_tier_defaults">Вернуть исходные значения</string>
+    <string name="sub_remarks_auto_hint">Авто из ссылки / от провайдера</string>
+    <string name="sub_auto_remarks">Имя от провайдера</string>
+    <string name="sub_announcement">Объявление</string>
     <string name="title_sub_update_more">Обновить подписку (ещё)</string>
     <string name="title_ping_all_server">Проверить TCP-задержку</string>
     <string name="title_real_ping_all_server">Проверить реальную задержку</string>
