@@ -26,6 +26,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -94,8 +99,24 @@ fun MainScreen(
         pageCount = { groups.size.coerceAtLeast(1) }
     )
 
+    LifecycleResumeEffect(mainViewModel) {
+        mainViewModel.setMainVisible(true)
+        onPauseOrDispose { mainViewModel.setMainVisible(false) }
+    }
+
+    val autoTarget = uiState.locateTarget?.takeIf { it.automatic }
+    LaunchedEffect(autoTarget, groups) {
+        if (autoTarget == null) return@LaunchedEffect
+        val index = groups.indexOfFirst { it.id == autoTarget.groupId }
+        if (index < 0 || showSearch || pagerState.isScrollInProgress || drawerState.isOpen) {
+            mainViewModel.browseServers()
+        } else {
+            pagerState.navigateToPageOptimized(index)
+        }
+    }
+
     LaunchedEffect(groups, uiState.selectedGroupId) {
-        if (groups.isEmpty()) return@LaunchedEffect
+        if (groups.isEmpty() || autoTarget != null) return@LaunchedEffect
         val selectedIndex = groups.indexOfFirst { it.id == uiState.selectedGroupId }
             .takeIf { it >= 0 } ?: 0
         if (!pagerState.isScrollInProgress && pagerState.settledPage != selectedIndex) {
@@ -182,7 +203,10 @@ fun MainScreen(
                         onAction(MainAction.Search(""))
                         showSearch = false
                     },
-                    onSearchToggle = { show: Boolean -> showSearch = show },
+                    onSearchToggle = { show: Boolean ->
+                        if (show) mainViewModel.browseServers()
+                        showSearch = show
+                    },
                     onMenuClick = { scope.launch { drawerState.open() } },
                     onAction = onAction,
                     onMoreMenuAction = { action ->
@@ -225,6 +249,7 @@ fun MainScreen(
                                 selectedTabIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex),
                                 mainViewModel = mainViewModel,
                                 onTabClick = { targetIndex ->
+                                    mainViewModel.browseServers()
                                     scope.launch {
                                         pagerState.navigateToPageOptimized(
                                             targetPage = targetIndex,
@@ -237,7 +262,22 @@ fun MainScreen(
 
                         HorizontalPager(
                             state = pagerState,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().pointerInput(mainViewModel) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                    if (mainViewModel.uiState.value.locateTarget?.automatic == true) {
+                                        mainViewModel.browseServers()
+                                    }
+                                    do {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                            mainViewModel.browseServers()
+                                            break
+                                        }
+                                    } while (change.pressed)
+                                }
+                            },
                             userScrollEnabled = true,
                             beyondViewportPageCount = 1,
                             key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
@@ -248,7 +288,7 @@ fun MainScreen(
                                 groupId = group.id,
                                 mainViewModel = mainViewModel,
                                 selectedGuid = selectedGuid,
-                                locateTarget = uiState.locateTarget,
+                                locateTarget = uiState.locateTarget?.takeIf { page == pagerState.settledPage && !pagerState.isScrollInProgress },
                                 doubleColumnDisplay = doubleColumnDisplay,
                                 searchQuery = searchQuery,
                                 onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },

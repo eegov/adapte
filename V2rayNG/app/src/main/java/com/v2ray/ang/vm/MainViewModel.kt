@@ -70,6 +70,15 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.PatternSyntaxException
 
+internal fun followDestination(
+    browsing: Boolean, current: String, previous: String?, next: String, query: String
+): String? = when {
+    browsing || query.isNotEmpty() || previous.isNullOrEmpty() || next.isEmpty() -> null
+    current.isEmpty() -> ""
+    current == previous -> next
+    else -> null
+}
+
 internal fun locateProfileGroupId(subscriptionId: String, groups: List<GroupMapItem>): String? {
     // A blank ID in an imported profile means Default; a blank UI group ID means All.
     val groupId = subscriptionId.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
@@ -239,8 +248,13 @@ class MainViewModel(
             is MainServiceEvent.StateRunning -> {
                 if (event.started) toastSuccess(R.string.toast_services_success)
                 val guid = event.profile.guid
+                val previous = uiState.value.activeProfile
+                if (event.started) browsing = false
+                if (previous?.guid != guid) cancelFollow()
                 updateRunningState(true, event.started || uiState.value.activeProfile?.guid != guid, guid)
-                resolveActiveProfile(guid)
+                if (event.started || previous?.guid != guid || profileJob?.isActive != true) {
+                    resolveActiveProfile(guid, previous?.groupId.takeIf { event.profile.autoSwitch && screenVisible && !browsing })
+                }
             }
             MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
 
@@ -862,6 +876,7 @@ class MainViewModel(
     }
 
     fun filterConfig(keyword: String) {
+        if (keyword.isNotEmpty()) browseServers()
         if (keyword == uiState.value.searchQuery) return
         savedStateHandle[SEARCH_QUERY_KEY] = keyword
         _uiState.update { it.copy(searchQuery = keyword) }
@@ -1025,6 +1040,8 @@ class MainViewModel(
     }
 
     fun triggerLocateSelectedServer() {
+        cancelFollow()
+        browsing = false
         filterConfig("")
         viewModelScope.launch(ioDispatcher) {
             val selected = uiState.value.activeProfile?.guid ?: getSelectServer() ?: return@launch
@@ -1054,8 +1071,52 @@ class MainViewModel(
     // ---------- Running state ----------
     private var profileJob: Job? = null
 
-    private fun resolveActiveProfile(guid: String) {
+    private var navigationVersion = 0L
+    private var browsing = false
+    private var screenVisible = false
+    private var followJob: Job? = null
+
+    fun setMainVisible(visible: Boolean) {
+        screenVisible = visible
+        if (!visible) cancelFollow()
+    }
+
+    fun browseServers() {
+        browsing = true
+        cancelFollow()
+    }
+
+    private fun cancelFollow() {
+        navigationVersion++
+        followJob?.cancel()
+        _uiState.update { if (it.locateTarget?.automatic == true) it.copy(locateTarget = null) else it }
+    }
+
+    private fun followSwitch(previous: String, active: ActiveProfile) {
+        val state = uiState.value
+        val destination = followDestination(
+            browsing, state.selectedGroupId, previous, active.groupId, state.searchQuery
+        ) ?: return
+        if (!screenVisible || state.groups.none { it.id == destination } || state.locateTarget != null) return
+        followJob = viewModelScope.launch {
+            val found = withContext(ioDispatcher) {
+                val servers = loadGroup(destination, forceRefresh = true)
+                updateGroupUi(destination, servers)
+                servers.any { it.guid == active.guid }
+            }
+            if (!found) return@launch
+            _uiState.update {
+                if (it.activeProfile != active || it.selectedGroupId != state.selectedGroupId ||
+                    it.searchQuery.isNotEmpty() || it.groups.none { group -> group.id == destination } ||
+                    it.locateTarget != null) it
+                else it.copy(locateTarget = LocateTarget(destination, active.guid, automatic = true))
+            }
+        }
+    }
+
+    private fun resolveActiveProfile(guid: String, previous: String?) {
         profileJob?.cancel()
+        val version = navigationVersion
         profileJob = viewModelScope.launch {
             val selectionBeforeRead = uiState.value.selectedGuid
             val (profile, selected) = withContext(ioDispatcher) {
@@ -1072,11 +1133,15 @@ class MainViewModel(
                     selectedGuid = if (selectionBeforeRead == state.selectedGuid) selected else state.selectedGuid
                 )
             }
+            if (previous != null && version == navigationVersion) uiState.value.activeProfile?.let { followSwitch(previous, it) }
         }
     }
 
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true, guid: String? = null) {
-        if (!running) profileJob?.cancel()
+        if (!running) {
+            profileJob?.cancel()
+            cancelFollow()
+        }
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         _uiState.update { state ->
             state.copy(
