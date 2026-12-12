@@ -187,6 +187,17 @@ object MmkvManager {
         }
     }
 
+    internal fun replaceSelectionIfCurrent(
+        expected: String,
+        active: ProfileItem,
+        target: String,
+        tested: ProfileItem
+    ): Boolean = withProfileIndexLock {
+        getSelectServer() == expected && decodeServerConfig(expected) == active &&
+            decodeServerConfig(target) == tested && target in decodeServerList(tested.subscriptionId) &&
+            mainStorage.encode(KEY_SELECTED_SERVER, target)
+    }
+
     /**
      * Encodes the server list for a given subscription.
      * Saves to the subscription's serverList (including default subscription for ungrouped servers).

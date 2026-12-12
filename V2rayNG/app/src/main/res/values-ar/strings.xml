@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">v2rayNG</string>
+    <string name="app_name" translatable="false">Adapté</string>
     <string name="app_widget_name">التبديل</string>
     <string name="app_tile_name">التبديل</string>
     <string name="app_tile_first_use">أول استخدام لهذه الميزة، يرجى استخدام التطبيق لإضافة خادم</string>
@@ -14,7 +14,7 @@
     <string name="pull_down_to_refresh">اسحب لأسفل للتحديث!</string>
 
     <!-- Notifications -->
-    <string name="notification_channel_service">خدمة v2rayNG</string>
+    <string name="notification_channel_service">خدمة Adapté</string>
     <string name="notification_channel_subscription_updates">تحديثات الاشتراكات</string>
     <string name="notification_channel_connection_checks">فحوص الاتصال</string>
     <string name="notification_action_stop_v2ray">إيقاف</string>
@@ -370,6 +370,16 @@
     <string name="sub_setting_exit_proxy_tip">يُضاف الوكيل المحدد بعد كل ملف تعريف في هذا الاشتراك كحلقة الخروج في سلسلة الوكلاء لذلك الملف.</string>
     <string name="toast_invalid_update_interval">فاصل التحديث غير صالح. الحد الأدنى هو 15 دقيقة.</string>
     <string name="title_sub_update">تحديث الاشتراك</string>
+    <string name="auto_tiers">التبديل التلقائي</string>
+    <string name="auto_tiers_hint">اختر مجموعتين على الأقل. الأولوية للمجموعة الأعلى. شغّل VPN بإحدى المجموعات المحددة. يستهلك اختبار السرعة عبر Cloudflare بيانات. ألغِ تحديد الكل للتعطيل.</string>
+    <string name="auto_tier_interval">فاصل الفحص (ث)</string>
+    <string name="auto_tier_retry">مهلة إعادة المحاولة (ث)</string>
+    <string name="auto_tier_timeout">مهلة الفحص (ث)</string>
+    <string name="auto_tier_recovery">فاصل فحص العودة (ث)</string>
+    <string name="auto_tier_download">فاصل اختبار السرعة (ث)</string>
+    <string name="auto_tier_speed">أدنى سرعة (KiB/s)</string>
+    <string name="auto_tier_range">أدخل رقماً من %1$d إلى %2$d</string>
+    <string name="auto_tier_defaults">استعادة القيم الافتراضية</string>
     <string name="title_sub_update_more">تحديث الاشتراك (المزيد)</string>
     <string name="title_ping_all_server">اختبار تأخير TCP (TCPing)</string>
     <string name="title_real_ping_all_server">اختبار زمن الاستجابة الفعلي</string>

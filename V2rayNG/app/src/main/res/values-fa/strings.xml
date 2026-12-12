@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">v2rayNG</string>
+    <string name="app_name" translatable="false">Adapté</string>
     <string name="app_widget_name">تعویض</string>
     <string name="app_tile_name">تعویض</string>
     <string name="app_tile_first_use">برای اولین استفاده از این قابلیت، لطفاً ابتدا از داخل برنامه یک سرور اضافه کنید</string>
@@ -14,7 +14,7 @@
     <string name="pull_down_to_refresh">برای بروزرسانی، صفحه را به پایین بکشید!</string>
 
     <!-- Notifications -->
-    <string name="notification_channel_service">سرویس v2rayNG</string>
+    <string name="notification_channel_service">سرویس Adapté</string>
     <string name="notification_channel_subscription_updates">به‌روزرسانی اشتراک‌ها</string>
     <string name="notification_channel_connection_checks">بررسی اتصال</string>
     <string name="notification_action_stop_v2ray">توقف</string>
@@ -370,6 +370,16 @@
     <string name="sub_setting_exit_proxy_tip">پروکسی انتخاب‌شده پس از هر پروفایل این اشتراک، به‌عنوان حلقهٔ خروجی زنجیرهٔ پروکسی آن پروفایل اضافه می‌شود.</string>
     <string name="toast_invalid_update_interval">بازه بروزرسانی نامعتبر است. حداقل مقدار 15 دقیقه است.</string>
     <string name="title_sub_update">به‌روزرسانی گروه فعلی اشتراک</string>
+    <string name="auto_tiers">تغییر خودکار گروه</string>
+    <string name="auto_tiers_hint">حداقل دو گروه انتخاب کنید. گروه بالاتر اولویت دارد. VPN را با یکی از آن‌ها راه‌اندازی کنید. آزمون سرعت با Cloudflare ترافیک مصرف می‌کند. برای غیرفعال کردن، انتخاب همه را لغو کنید.</string>
+    <string name="auto_tier_interval">فاصله بررسی‌ها (ثانیه)</string>
+    <string name="auto_tier_retry">تأخیر تلاش مجدد (ثانیه)</string>
+    <string name="auto_tier_timeout">مهلت بررسی (ثانیه)</string>
+    <string name="auto_tier_recovery">فاصله بررسی بازگشت (ثانیه)</string>
+    <string name="auto_tier_download">فاصله آزمون سرعت (ثانیه)</string>
+    <string name="auto_tier_speed">حداقل سرعت (KiB/s)</string>
+    <string name="auto_tier_range">عددی بین %1$d و %2$d وارد کنید</string>
+    <string name="auto_tier_defaults">بازگردانی مقادیر پیش‌فرض</string>
     <string name="title_sub_update_more">به‌روزرسانی گروه فعلی اشتراک (بیشتر)</string>
     <string name="title_ping_all_server">آزمایش تأخیر TCP (TCPing)</string>
     <string name="title_real_ping_all_server">آزمایش تأخیر واقعی</string>

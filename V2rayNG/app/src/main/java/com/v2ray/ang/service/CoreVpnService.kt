@@ -24,15 +24,24 @@ import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.root.RootLanSharing
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.lang.ref.SoftReference
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 @SuppressLint("VpnServicePolicy")
 class CoreVpnService : VpnService(), ServiceControl {
-    private lateinit var mInterface: ParcelFileDescriptor
+    private val vpnInterface = AtomicReference<ParcelFileDescriptor?>(null)
     private var isRunning = false
     private var tun2SocksService: Tun2SocksControl? = null
     private val isStartingLock = AtomicBoolean(false)
+    internal val vpnScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var autoTierJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -53,22 +62,10 @@ class CoreVpnService : VpnService(), ServiceControl {
 //    }
 
     override fun onDestroy() {
+        vpnScope.cancel()
+        if (isRunning) stopAllService()
         super.onDestroy()
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service destroyed")
-
-        // Ensure VPN interface is properly closed when the service is destroyed without
-        // going through stopAllService() (e.g. when killed unexpectedly). isRunning is
-        // set to false at the start of stopAllService(), so this guard prevents a double-close.
-        if (isRunning) {
-            try {
-                if (::mInterface.isInitialized) {
-                    mInterface.close()
-                    LogUtil.i(AppConfig.TAG, "StartCore-VPN: VPN interface closed in onDestroy")
-                }
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to close interface in onDestroy", e)
-            }
-        }
 
         unlockStart()
         NotificationManager.cancelNotification()
@@ -76,6 +73,10 @@ class CoreVpnService : VpnService(), ServiceControl {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         NotificationManager.ensureForeground()
+        if (isRunning && vpnInterface.get() != null && CoreServiceManager.isRunning()) {
+            LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service already running")
+            return START_STICKY
+        }
         // Always-on VPN restarts from OS deliver intent.action == SERVICE_INTERFACE or null intent.
         // Reset any stuck start lock left by a killed process to allow setupVpnService() to run.
         val isSystemVpnStart = intent == null || intent.action == SERVICE_INTERFACE
@@ -102,14 +103,20 @@ class CoreVpnService : VpnService(), ServiceControl {
     }
 
     override fun startService() {
-        if (!::mInterface.isInitialized) {
+        val descriptor = vpnInterface.get()
+        if (descriptor == null) {
             LogUtil.e(AppConfig.TAG, "StartCore-VPN: Interface not initialized")
             return
         }
-        if (!CoreServiceManager.startCoreLoop(mInterface)) {
+        if (!CoreServiceManager.startCoreLoop(descriptor)) {
             LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to start core loop")
             stopAllService()
             return
+        }
+
+        autoTierJob?.cancel()
+        autoTierJob = vpnScope.launch {
+            AutoTierMonitor(this@CoreVpnService).run()
         }
 
         // Start LAN sharing if enabled in settings
@@ -167,20 +174,15 @@ class CoreVpnService : VpnService(), ServiceControl {
         configurePerAppProxy(builder)
 
         // Close the old interface since the parameters have been changed
-        try {
-            if (::mInterface.isInitialized) {
-                mInterface.close()
-            }
-        } catch (e: Exception) {
-            LogUtil.w(AppConfig.TAG, "Failed to close old interface", e)
-        }
+        vpnInterface.getAndSet(null)?.let { closeInterface(it, "old interface") }
 
         // Configure platform-specific features
         configurePlatformFeatures(builder)
 
         // Create a new interface using the builder and save the parameters
         try {
-            mInterface = builder.establish()!!
+            val established = builder.establish()!!
+            vpnInterface.set(established)
             isRunning = true
             return true
         } catch (e: Exception) {
@@ -303,10 +305,11 @@ class CoreVpnService : VpnService(), ServiceControl {
      * Starts the tun2socks process with the appropriate parameters.
      */
     private fun runTun2socks() {
+        val descriptor = vpnInterface.get() ?: return
         if (SettingsManager.isUsingHevTun()) {
             tun2SocksService = TProxyService(
                 context = applicationContext,
-                vpnInterface = mInterface,
+                vpnInterface = descriptor,
                 isRunningProvider = { isRunning },
                 restartCallback = { runTun2socks() }
             )
@@ -322,41 +325,36 @@ class CoreVpnService : VpnService(), ServiceControl {
 //        val emptyInfo = VpnNetworkInfo()
 //        val info = loadVpnNetworkInfo(configName, emptyInfo)!! + (lastNetworkInfo ?: emptyInfo)
 //        saveVpnNetworkInfo(configName, info)
+        autoTierJob?.cancel()
+        autoTierJob = null
         unlockStart()
-        isRunning = false
 
-        tun2SocksService?.stopTun2Socks()
+        val wasRunning = isRunning
+        isRunning = false
+        val tun2Socks = tun2SocksService
         tun2SocksService = null
+        val descriptor = if (isForced) vpnInterface.getAndSet(null) else null
+        if (!wasRunning && tun2Socks == null && descriptor == null && !CoreServiceManager.isRunning()) {
+            if (isForced) stopSelf()
+            return
+        }
+
+        tun2Socks?.stopTun2Socks()
 
         RootLanSharing.stopClientSharing(this)
 
-        CoreServiceManager.stopCoreLoop()
+        if (isForced) stopSelf()
+        CoreServiceManager.stopCoreLoop {
+            closeInterface(descriptor, "VPN interface")
+        }
+    }
 
-        if (isForced) {
-            //stopSelf has to be called ahead of mInterface.close(). otherwise v2ray core cannot be stooped
-            //It's strage but true.
-            //This can be verified by putting stopself() behind and call stopLoop and startLoop
-            //in a row for several times. You will find that later created v2ray core report port in use
-            //which means the first v2ray core somehow failed to stop and release the port.
-            stopSelf()
-
-            // Add a small delay to allow the async core stop operation to complete
-            // before closing the VPN interface, preventing a race condition that can
-            // leave the VPN icon in the status bar after stopping the service.
-            try {
-                Thread.sleep(100)
-            } catch (e: InterruptedException) {
-                LogUtil.w(AppConfig.TAG, "StartCore-VPN: Sleep interrupted", e)
-            }
-
-            try {
-                if (::mInterface.isInitialized) {
-                    mInterface.close()
-                    LogUtil.i(AppConfig.TAG, "StartCore-VPN: VPN interface closed")
-                }
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to close interface", e)
-            }
+    private fun closeInterface(descriptor: ParcelFileDescriptor?, label: String) {
+        if (descriptor == null) return
+        try {
+            descriptor.close()
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to close $label", e)
         }
     }
 

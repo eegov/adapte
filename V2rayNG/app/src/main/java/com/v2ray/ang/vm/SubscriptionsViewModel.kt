@@ -11,6 +11,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.extension.moveItem
+import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
@@ -47,6 +48,21 @@ class SubscriptionsViewModel private constructor(application: Application, loadI
     private val _subsFlow = MutableStateFlow(subscriptions.toList())
     val subsFlow: StateFlow<List<SubscriptionCache>> = _subsFlow.asStateFlow()
     private val storage = Mutex()
+    private val _autoTiers = MutableStateFlow<AutoTierSettings?>(null)
+    internal val autoTiers = _autoTiers.asStateFlow()
+
+    internal fun loadAutoTiers() = editStoredList("load auto tiers") {
+        _autoTiers.value = AutoTierSettings.load()
+    }
+
+    internal fun saveAutoTiers(settings: AutoTierSettings, onSaved: () -> Unit = {}) = editStoredList(
+        operation = "save auto tiers",
+        onSuccess = onSaved
+    ) {
+        check(MmkvManager.decodeSubsList().containsAll(settings.groupIds))
+        check(settings.save())
+        _autoTiers.value = settings
+    }
 
     internal fun reloadInBackground() = editStoredList("reload") { reload() }
 
@@ -64,11 +80,17 @@ class SubscriptionsViewModel private constructor(application: Application, loadI
         if (remove(subId)) reload()
     }
 
-    private fun editStoredList(operation: String, id: String? = null, edit: () -> Unit) =
+    private fun editStoredList(
+        operation: String,
+        id: String? = null,
+        onSuccess: () -> Unit = {},
+        edit: () -> Unit
+    ) =
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 // An edit queued before an onResume reload must be visible to that reload.
                 storage.withLock { withContext(Dispatchers.IO) { edit() } }
+                onSuccess()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">v2rayNG</string>
+    <string name="app_name" translatable="false">Adapté</string>
     <string name="app_widget_name">Switch</string>
     <string name="app_tile_name">Switch</string>
     <string name="app_tile_first_use">Add a profile in the app before using this feature.</string>
@@ -14,7 +14,7 @@
     <string name="pull_down_to_refresh">Please pull down to refresh!</string>
 
     <!-- Notifications -->
-    <string name="notification_channel_service">v2rayNG service</string>
+    <string name="notification_channel_service">Adapté service</string>
     <string name="notification_channel_subscription_updates">Subscription updates</string>
     <string name="notification_channel_connection_checks">Connection checks</string>
     <string name="notification_action_stop_v2ray">Stop</string>
@@ -370,6 +370,16 @@
     <string name="sub_setting_exit_proxy_tip">The selected proxy is added after every profile in this subscription as the exit link in the proxy chain for that profile.</string>
     <string name="toast_invalid_update_interval">Invalid update interval. Minimum is 15 minutes.</string>
     <string name="title_sub_update">Update subscription</string>
+    <string name="auto_tiers">Auto failover</string>
+    <string name="auto_tiers_hint">Select at least two groups in priority order, top first. Start VPN with a selected group. Speed checks use Cloudflare data. Clear all to disable.</string>
+    <string name="auto_tier_interval">Check interval (s)</string>
+    <string name="auto_tier_retry">Retry delay (s)</string>
+    <string name="auto_tier_timeout">Probe timeout (s)</string>
+    <string name="auto_tier_recovery">Recovery check interval (s)</string>
+    <string name="auto_tier_download">Speed test interval (s)</string>
+    <string name="auto_tier_speed">Minimum speed (KiB/s)</string>
+    <string name="auto_tier_range">Enter %1$d to %2$d</string>
+    <string name="auto_tier_defaults">Restore defaults</string>
     <string name="title_sub_update_more">Update subscription (More)</string>
     <string name="title_ping_all_server">Test TCP delays (TCPing)</string>
     <string name="title_real_ping_all_server">Test real delays</string>

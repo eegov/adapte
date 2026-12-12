@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">v2rayNG</string>
+    <string name="app_name" translatable="false">Adapté</string>
     <string name="app_widget_name">Alternar</string>
     <string name="app_tile_name">Alternar</string>
     <string name="app_tile_first_use">Adicione um perfil no app antes de usar este recurso.</string>
@@ -14,7 +14,7 @@
     <string name="pull_down_to_refresh">Puxe para baixo para atualizar!</string>
 
     <!-- Notifications -->
-    <string name="notification_channel_service">Serviço do v2rayNG</string>
+    <string name="notification_channel_service">Serviço do Adapté</string>
     <string name="notification_channel_subscription_updates">Atualizações de assinaturas</string>
     <string name="notification_channel_connection_checks">Verificações de conexão</string>
     <string name="notification_action_stop_v2ray">Parar</string>
@@ -368,6 +368,16 @@
     <string name="sub_setting_exit_proxy_tip">O proxy selecionado é adicionado após cada perfil desta assinatura como o elo de saída na cadeia de proxy desse perfil.</string>
     <string name="toast_invalid_update_interval">Intervalo de atualização inválido. O mínimo é 15 minutos.</string>
     <string name="title_sub_update">Atualizar assinatura</string>
+    <string name="auto_tiers">Troca automática</string>
+    <string name="auto_tiers_hint">Selecione pelo menos dois grupos. Os primeiros têm prioridade. Inicie a VPN com um deles. O teste de velocidade via Cloudflare consome dados. Desmarque todos para desativar.</string>
+    <string name="auto_tier_interval">Intervalo de verificação (s)</string>
+    <string name="auto_tier_retry">Espera para nova tentativa (s)</string>
+    <string name="auto_tier_timeout">Tempo limite do teste (s)</string>
+    <string name="auto_tier_recovery">Intervalo do teste de retorno (s)</string>
+    <string name="auto_tier_download">Intervalo do teste de velocidade (s)</string>
+    <string name="auto_tier_speed">Velocidade mínima (KiB/s)</string>
+    <string name="auto_tier_range">Digite um número de %1$d a %2$d</string>
+    <string name="auto_tier_defaults">Restaurar valores padrão</string>
     <string name="title_sub_update_more">Atualizar assinatura (mais)</string>
     <string name="title_ping_all_server">Testar latências TCP (TCPing)</string>
     <string name="title_real_ping_all_server">Testar latências reais</string>

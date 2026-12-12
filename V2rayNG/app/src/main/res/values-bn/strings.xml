@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">v2rayNG</string>
+    <string name="app_name" translatable="false">Adapté</string>
     <string name="app_widget_name">সুইচ</string>
     <string name="app_tile_name">সুইচ</string>
     <string name="app_tile_first_use">এই ফিচারটি প্রথম ব্যবহার করা হচ্ছে, সার্ভার যোগ করতে অ্যাপটি ব্যবহার করুন</string>
@@ -14,7 +14,7 @@
     <string name="pull_down_to_refresh">রিফ্রেশ করতে নিচে টানুন!</string>
 
     <!-- Notifications -->
-    <string name="notification_channel_service">v2rayNG সার্ভিস</string>
+    <string name="notification_channel_service">Adapté সার্ভিস</string>
     <string name="notification_channel_subscription_updates">সাবস্ক্রিপশন আপডেট</string>
     <string name="notification_channel_connection_checks">সংযোগ পরীক্ষা</string>
     <string name="notification_action_stop_v2ray">বন্ধ করুন</string>
@@ -370,6 +370,16 @@
     <string name="sub_setting_exit_proxy_tip">নির্বাচিত প্রক্সিটি এই সাবস্ক্রিপশনের প্রতিটি প্রোফাইলের পরে সেই প্রোফাইলের প্রক্সি চেইনের প্রস্থান লিঙ্ক হিসেবে যোগ করা হবে।</string>
     <string name="toast_invalid_update_interval">আপডেটের বিরতি সঠিক নয়। সর্বনিম্ন ১৫ মিনিট।</string>
     <string name="title_sub_update">সাবস্ক্রিপশন আপডেট</string>
+    <string name="auto_tiers">স্বয়ংক্রিয় পরিবর্তন</string>
+    <string name="auto_tiers_hint">অন্তত দুটি গ্রুপ বাছুন। উপরের গ্রুপ অগ্রাধিকার পাবে। নির্বাচিত গ্রুপ দিয়ে VPN চালু করুন। Cloudflare দিয়ে গতি পরীক্ষায় ডেটা খরচ হয়। বন্ধ করতে সব নির্বাচন সরান।</string>
+    <string name="auto_tier_interval">পরীক্ষার বিরতি (সে.)</string>
+    <string name="auto_tier_retry">আবার চেষ্টার আগে বিরতি (সে.)</string>
+    <string name="auto_tier_timeout">পরীক্ষার সময়সীমা (সে.)</string>
+    <string name="auto_tier_recovery">ফেরার পরীক্ষার বিরতি (সে.)</string>
+    <string name="auto_tier_download">গতি পরীক্ষার বিরতি (সে.)</string>
+    <string name="auto_tier_speed">সর্বনিম্ন গতি (KiB/s)</string>
+    <string name="auto_tier_range">%1$d থেকে %2$d এর মধ্যে সংখ্যা লিখুন</string>
+    <string name="auto_tier_defaults">ডিফল্ট মান ফিরিয়ে আনুন</string>
     <string name="title_sub_update_more">সাবস্ক্রিপশন আপডেট (আরও)</string>
     <string name="title_ping_all_server">TCP বিলম্ব পরীক্ষা করুন (TCPing)</string>
     <string name="title_real_ping_all_server">প্রকৃত বিলম্ব পরীক্ষা করুন</string>

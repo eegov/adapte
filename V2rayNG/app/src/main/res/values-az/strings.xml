@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">v2rayNG</string>
+    <string name="app_name" translatable="false">Adapté</string>
     <string name="app_widget_name">Keçid</string>
     <string name="app_tile_name">Keçid</string>
     <string name="app_tile_first_use">Bu funksiyanı istifadə etməzdən əvvəl tətbiqə profil əlavə edin.</string>
@@ -14,7 +14,7 @@
     <string name="pull_down_to_refresh">Yeniləmək üçün aşağı çəkin!</string>
 
     <!-- Notifications -->
-    <string name="notification_channel_service">v2rayNG xidməti</string>
+    <string name="notification_channel_service">Adapté xidməti</string>
     <string name="notification_channel_subscription_updates">Abunəlik yenilənmələri</string>
     <string name="notification_channel_connection_checks">Bağlantı yoxlamaları</string>
     <string name="notification_action_stop_v2ray">Dayandır</string>
@@ -371,6 +371,16 @@
     <string name="sub_setting_exit_proxy_tip">Seçilmiş proksi, bu abunəlikdəki hər bir profilin sonuna həmin profil üçün proksi zəncirindəki çıxış keçidi olaraq əlavə edilir.</string>
     <string name="toast_invalid_update_interval">Yanlış yenilənmə intervalı. Minimum 15 dəqiqədir.</string>
     <string name="title_sub_update">Abunəliyi yenilə</string>
+    <string name="auto_tiers">Avtomatik keçid</string>
+    <string name="auto_tiers_hint">Ən azı iki qrup seçin. Yuxarıdakı qrup üstünlük təşkil edir. VPN-i seçilmiş qrupla başladın. Cloudflare ilə sürət testi trafik sərf edir. Söndürmək üçün bütün seçimləri silin.</string>
+    <string name="auto_tier_interval">Yoxlama intervalı (san)</string>
+    <string name="auto_tier_retry">Təkrar cəhd gecikməsi (san)</string>
+    <string name="auto_tier_timeout">Yoxlama müddəti (san)</string>
+    <string name="auto_tier_recovery">Bərpa yoxlaması intervalı (san)</string>
+    <string name="auto_tier_download">Sürət testi intervalı (san)</string>
+    <string name="auto_tier_speed">Minimum sürət (KiB/s)</string>
+    <string name="auto_tier_range">%1$d ilə %2$d arasında ədəd daxil edin</string>
+    <string name="auto_tier_defaults">İlkin dəyərləri bərpa et</string>
     <string name="title_sub_update_more">Abunəliyi yenilə (Daha çox)</string>
     <string name="title_ping_all_server">TCP gecikmələrini sınaqdan keçir (TCPing)</string>
     <string name="title_real_ping_all_server">Real gecikmələri sınaqdan keçir</string>

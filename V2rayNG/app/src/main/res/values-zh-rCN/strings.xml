@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">v2rayNG</string>
+    <string name="app_name" translatable="false">Adapté</string>
     <string name="app_widget_name">开关</string>
     <string name="app_tile_name">开关</string>
     <string name="app_tile_first_use">初次使用此功能请先用 APP 添加配置</string>
@@ -14,7 +14,7 @@
     <string name="pull_down_to_refresh">请下拉刷新!</string>
 
     <!-- Notifications -->
-    <string name="notification_channel_service">v2rayNG 服务</string>
+    <string name="notification_channel_service">Adapté 服务</string>
     <string name="notification_channel_subscription_updates">订阅更新</string>
     <string name="notification_channel_connection_checks">连接检查</string>
     <string name="notification_action_stop_v2ray">停止</string>
@@ -370,6 +370,16 @@
     <string name="sub_setting_exit_proxy_tip">所选代理会添加到该订阅中每个配置的后面，作为该配置代理链的出口节点。</string>
     <string name="toast_invalid_update_interval">更新间隔无效，最小值为 15 分钟。</string>
     <string name="title_sub_update">更新订阅</string>
+    <string name="auto_tiers">自动切换</string>
+    <string name="auto_tiers_hint">至少选择两个组，越靠上优先级越高。使用选中的组启动 VPN。通过 Cloudflare 测速会消耗流量。取消所有选择即可关闭。</string>
+    <string name="auto_tier_interval">检查间隔（秒）</string>
+    <string name="auto_tier_retry">重试等待时间（秒）</string>
+    <string name="auto_tier_timeout">检查超时（秒）</string>
+    <string name="auto_tier_recovery">恢复检查间隔（秒）</string>
+    <string name="auto_tier_download">测速间隔（秒）</string>
+    <string name="auto_tier_speed">最低速度（KiB/s）</string>
+    <string name="auto_tier_range">请输入 %1$d 到 %2$d 之间的整数</string>
+    <string name="auto_tier_defaults">恢复默认值</string>
     <string name="title_sub_update_more">更新订阅（更多）</string>
     <string name="title_ping_all_server">测试 TCP 延迟（TCPing）</string>
     <string name="title_real_ping_all_server">测试真连接延迟</string>
