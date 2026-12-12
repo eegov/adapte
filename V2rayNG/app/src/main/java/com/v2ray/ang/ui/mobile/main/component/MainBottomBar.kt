@@ -3,7 +3,8 @@ package com.v2ray.ang.ui.mobile.main.component
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absolutePadding
@@ -69,6 +70,8 @@ private const val TEXT_LINE_HEIGHT_FACTOR = 1.3f
 @Composable
 fun MainBottomBar(
     displayText: String,
+    profileName: String,
+    groupName: String,
     isRunning: Boolean,
     isDarkTheme: Boolean,
     onAction: (MainAction) -> Unit,
@@ -116,7 +119,13 @@ fun MainBottomBar(
                         .shadow(elevation = 3.dp, shape = CircleShape)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable(onClick = { onAction(MainAction.TestCurrentServer) })
+                        .combinedClickable(
+                            enabled = isRunning,
+                            onClickLabel = stringResource(R.string.connection_test_pending),
+                            onLongClickLabel = stringResource(R.string.title_locate_selected_config),
+                            onLongClick = { onAction(MainAction.LocateSelectedServer) },
+                            onClick = { onAction(MainAction.TestCurrentServer) }
+                        )
                 )
                 CompositionLocalProvider(LocalLayoutDirection provides textLayoutDirection) {
                     Box(
@@ -127,6 +136,26 @@ fun MainBottomBar(
                             .absolutePadding(left = 20.dp, right = KNOB_SIZE + knobInset + 8.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {
+                        if (isRunning && profileName.isNotBlank()) {
+                            Column {
+                                Text(
+                                    text = profileName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontSize = TEXT_MAX_SP.sp,
+                                    lineHeight = (TEXT_MAX_SP * TEXT_LINE_HEIGHT_FACTOR).sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (groupName.isBlank()) displayText else "$displayText · $groupName",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            return@Box
+                        }
                         // At most two lines of a fixed line height, shrinking the font if needed, so a longer
                         // message (for example a ping result in Persian) never makes the bar taller.
                         var fontSizeSp by remember(displayText) { mutableFloatStateOf(TEXT_MAX_SP) }

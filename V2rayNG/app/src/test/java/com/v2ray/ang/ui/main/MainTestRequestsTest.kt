@@ -10,6 +10,22 @@ import org.junit.jupiter.api.Test
 
 class MainTestRequestsTest {
     @Test
+    fun onlyCurrentProfileReceivesBothPhasesOfConnectionTest() {
+        val requests = MainTestRequests()
+        val first = requests.beginCurrent()
+        assertTrue(requests.acceptResult(first))
+        assertFalse(requests.isTesting)
+        assertTrue(requests.acceptResult(first))
+        requests.invalidateCurrent()
+        assertFalse(requests.acceptResult(first))
+        val next = requests.beginCurrent()
+        assertFalse(requests.acceptResult(first))
+        assertTrue(requests.acceptResult(next))
+        requests.beginBulk("group")
+        assertFalse(requests.acceptResult(next))
+    }
+
+    @Test
     fun onlyTheLatestCurrentRequestCanFinishOnce() {
         val requests = MainTestRequests()
         assertFalse(requests.isTesting)

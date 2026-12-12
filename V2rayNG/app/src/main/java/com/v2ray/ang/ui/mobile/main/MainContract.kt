@@ -5,6 +5,7 @@ import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
+import com.v2ray.ang.dto.RunningProfile
 import com.v2ray.ang.dto.entities.ProfileItem
 import java.util.UUID
 
@@ -17,6 +18,8 @@ sealed interface MainStatus {
     data class ConnectionTest(val result: ConnectionTestResult) : MainStatus
 }
 
+data class ActiveProfile(val guid: String, val name: String = "", val groupId: String = "", val missing: Boolean = false)
+
 /**
  * Main UI state
  */
@@ -24,6 +27,7 @@ data class MainUiState(
     val groups: List<GroupMapItem> = emptyList(),
     val selectedGroupId: String = "",
     val selectedGuid: String? = null,
+    val activeProfile: ActiveProfile? = null,
     val isRunning: Boolean = false,
     val isTesting: Boolean = false,
     val status: MainStatus = MainStatus.Disconnected,
@@ -79,9 +83,8 @@ sealed interface MainAction {
  * Events received from background V2Ray Core and Test services
  */
 sealed class MainServiceEvent {
-    data object StateRunning : MainServiceEvent()
+    data class StateRunning(val profile: RunningProfile, val started: Boolean) : MainServiceEvent()
     data object StateNotRunning : MainServiceEvent()
-    data object StateStartSuccess : MainServiceEvent()
     data class StateStartFailure(val message: String? = null) : MainServiceEvent()
     data object StateStopSuccess : MainServiceEvent()
     data class MeasureDelayResult(val result: ConnectionTestResult, val requestId: String) : MainServiceEvent()
@@ -98,11 +101,22 @@ internal class MainTestRequests {
     data class Bulk(val id: String, val groupId: String)
 
     private var current: String? = null
+    private var lastResult: String? = null
     var bulk: Bulk? = null
         private set
     val isTesting: Boolean get() = current != null || bulk != null
 
-    fun beginCurrent(): String = UUID.randomUUID().toString().also { current = it }
+    fun beginCurrent(): String = UUID.randomUUID().toString().also {
+        lastResult = null
+        current = it
+    }
+
+    fun acceptResult(id: String): Boolean {
+        if (id == lastResult) return true
+        if (!completeCurrent(id)) return false
+        lastResult = id
+        return true
+    }
 
     fun completeCurrent(id: String): Boolean {
         if (id != current) return false
@@ -111,10 +125,14 @@ internal class MainTestRequests {
     }
 
     fun invalidateCurrent() {
+        lastResult = null
         current = null
     }
 
-    fun beginBulk(groupId: String): Bulk = Bulk(UUID.randomUUID().toString(), groupId).also { bulk = it }
+    fun beginBulk(groupId: String): Bulk = Bulk(UUID.randomUUID().toString(), groupId).also {
+        lastResult = null
+        bulk = it
+    }
 
     fun completeBulk(id: String): Bulk? {
         val request = bulk?.takeIf { it.id == id } ?: return null
