@@ -26,6 +26,7 @@ import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.service.CoreVpnService
 import com.v2ray.ang.service.DialerNativeService
 import com.v2ray.ang.service.DialerWebviewService
 import com.v2ray.ang.service.NetworkMonitor
@@ -417,6 +418,7 @@ object CoreServiceManager {
         expected: RunningVpn,
         target: String,
         tested: ProfileItem,
+        onRestored: () -> Unit,
         valid: () -> Boolean
     ): Boolean {
         val service = getService() ?: return false
@@ -462,6 +464,7 @@ object CoreServiceManager {
                     synchronized(publicationLock) {
                         if (!live()) return false
                         publishedGuid = expected.guid
+                        onRestored()
                         MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, RunningProfile(expected.guid))
                         NotificationManager.startSpeedNotification()
                     }
@@ -770,6 +773,16 @@ object CoreServiceManager {
                         } else {
                             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_NOT_RUNNING, "")
                         }
+                    }
+                }
+
+                AppConfig.MSG_TIER_HISTORY -> {
+                    val service = serviceControl.getService() as? CoreVpnService ?: return
+                    val known = intent.getStringExtra("content")?.toLongOrNull() ?: 0L
+                    val journal = service.tierJournal ?: return
+                    if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
+                    journal.since(known)?.let {
+                        MessageHelper.sendMsg2UI(service, AppConfig.MSG_TIER_HISTORY, it)
                     }
                 }
 

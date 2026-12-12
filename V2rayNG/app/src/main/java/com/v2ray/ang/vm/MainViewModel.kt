@@ -21,6 +21,7 @@ import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.RunningProfile
 import com.v2ray.ang.dto.TestServiceMessage
+import com.v2ray.ang.dto.TierHistory
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.ServersCache
@@ -124,6 +125,12 @@ class MainViewModel(
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val safeIntent = intent ?: return
+            if (safeIntent.getIntExtra("key", 0) == AppConfig.MSG_TIER_HISTORY) {
+                if (uiState.value.isRunning) safeIntent.serializable<TierHistory>("content")?.let {
+                    history.value = it
+                }
+                return
+            }
             val requestId = safeIntent.getStringExtra(MessageHelper.EXTRA_REQUEST_ID).orEmpty()
             val event = when (safeIntent.getIntExtra("key", 0)) {
                 AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS -> safeIntent
@@ -169,7 +176,7 @@ class MainViewModel(
                 app,
                 serviceReceiver,
                 IntentFilter(AppConfig.BROADCAST_ACTION_ACTIVITY),
-                Utils.receiverFlags()
+                ContextCompat.RECEIVER_NOT_EXPORTED
             )
             MessageHelper.sendMsg2Service(app, AppConfig.MSG_REGISTER_CLIENT, "")
         }.onFailure {
@@ -221,6 +228,16 @@ class MainViewModel(
     private var testResultFlushJob: Job? = null
     private val pendingTestResults = linkedMapOf<String, Long>()
 
+    private val history = MutableStateFlow(TierHistory())
+    internal val tierHistory = history.asStateFlow()
+
+    internal fun requestHistory() {
+        val version = history.value.version
+        MessageHelper.sendMsg2ServiceForResult(app, AppConfig.MSG_TIER_HISTORY, version.toString()) { handled ->
+            if (!handled && history.value.version == version) history.value = TierHistory()
+        }
+    }
+
     private val testRequests = MainTestRequests()
     private var bulkTestJob: Job? = null
 
@@ -249,7 +266,10 @@ class MainViewModel(
                 if (event.started) toastSuccess(R.string.toast_services_success)
                 val guid = event.profile.guid
                 val previous = uiState.value.activeProfile
-                if (event.started) browsing = false
+                if (event.started) {
+                    browsing = false
+                    history.value = TierHistory()
+                }
                 if (previous?.guid != guid) cancelFollow()
                 updateRunningState(true, event.started || uiState.value.activeProfile?.guid != guid, guid)
                 if (event.started || previous?.guid != guid || profileJob?.isActive != true) {
@@ -1139,6 +1159,7 @@ class MainViewModel(
 
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true, guid: String? = null) {
         if (!running) {
+            history.value = TierHistory()
             profileJob?.cancel()
             cancelFollow()
         }
