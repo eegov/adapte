@@ -1,0 +1,18 @@
+<resources>
+    <string name="diag_title">Диагностика</string>
+    <string name="diag_servers">Серверы</string>
+    <string name="diag_tested">Проверено</string>
+    <string name="diag_ok">Доступны</string>
+    <string name="diag_error">Ошибка</string>
+    <string name="diag_unknown">Без проверки</string>
+    <string name="diag_timeout">Таймаут</string>
+    <string name="diag_slow">Ниже порога скорости</string>
+    <string name="diag_switch">Переключение</string>
+    <string name="diag_failed">Смена не удалась</string>
+    <string name="diag_restored">Восстановлено</string>
+    <string name="diag_recovery">Проверка возврата</string>
+    <string name="diag_network">Сеть доступна</string>
+    <string name="diag_offline">Нет сети</string>
+    <string name="diag_download">Загрузка</string>
+    <string name="diag_empty">Событий нет</string>
+</resources>

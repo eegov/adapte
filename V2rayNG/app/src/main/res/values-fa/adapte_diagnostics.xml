@@ -1,0 +1,18 @@
+<resources>
+    <string name="diag_title">عیب‌یابی</string>
+    <string name="diag_servers">سرورها</string>
+    <string name="diag_tested">بررسی‌شده</string>
+    <string name="diag_ok">در دسترس</string>
+    <string name="diag_error">خطا</string>
+    <string name="diag_unknown">بررسی‌نشده</string>
+    <string name="diag_timeout">پایان مهلت</string>
+    <string name="diag_slow">کمتر از حد سرعت</string>
+    <string name="diag_switch">تغییر کرد</string>
+    <string name="diag_failed">تغییر ناموفق</string>
+    <string name="diag_restored">بازیابی شد</string>
+    <string name="diag_recovery">بررسی بازگشت</string>
+    <string name="diag_network">شبکه در دسترس</string>
+    <string name="diag_offline">آفلاین</string>
+    <string name="diag_download">بارگیری</string>
+    <string name="diag_empty">رویدادی نیست</string>
+</resources>

@@ -411,6 +411,8 @@ private fun ServerListItem(
 ) {
     val testResult = if (row.testDelayMillis == 0L) {
         ""
+    } else if (row.testDelayMillis < 0L) {
+        stringResource(R.string.diag_error)
     } else {
         stringResource(R.string.server_test_delay_value, row.testDelayMillis)
     }

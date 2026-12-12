@@ -211,6 +211,15 @@ object MmkvManager {
         }
     }
 
+    internal fun sortProfileIndex(groupId: String, sorted: (List<String>) -> List<String>) {
+        withProfileIndexLock {
+            val current = decodeServerList(groupId)
+            val order = sorted(current)
+            check(order.size == current.size && order.toSet() == current.toSet())
+            requireStorageWrite(persistServerList(order.toMutableList(), groupId), "Failed to save profile order")
+        }
+    }
+
     /** Reorder the complete stored index without replacing it with a filtered or stale UI snapshot. */
     internal fun moveServerInGroup(groupId: String, fromGuid: String, toGuid: String): List<String>? =
         withProfileIndexLock {
@@ -502,12 +511,13 @@ object MmkvManager {
      * @param guid The server GUID.
      * @param testResult The test delay in milliseconds.
      */
-    fun encodeServerTestDelayMillis(guid: String, testResult: Long) {
+    fun encodeServerTestDelayMillis(
+        guid: String, testResult: Long, method: String, outcome: String, runId: String?
+    ) {
         if (guid.isBlank()) {
             return
         }
-        val aff = decodeServerAffiliationInfo(guid) ?: ServerAffiliationInfo()
-        aff.testDelayMillis = testResult
+        val aff = ServerAffiliationInfo(testResult, System.currentTimeMillis(), method, outcome, runId)
         serverAffStorage.encode(guid, JsonUtil.toJson(aff))
     }
 
@@ -518,9 +528,8 @@ object MmkvManager {
      */
     fun clearAllTestDelayResults(keys: List<String>?) {
         keys?.forEach { key ->
-            decodeServerAffiliationInfo(key)?.let { aff ->
-                aff.testDelayMillis = 0
-                serverAffStorage.encode(key, JsonUtil.toJson(aff))
+            decodeServerAffiliationInfo(key)?.let {
+                serverAffStorage.encode(key, JsonUtil.toJson(ServerAffiliationInfo()))
             }
         }
     }

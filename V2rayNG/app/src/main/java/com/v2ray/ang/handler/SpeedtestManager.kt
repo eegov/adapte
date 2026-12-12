@@ -25,7 +25,7 @@ object SpeedtestManager {
      * @param port The port to connect to.
      * @return The connection time in milliseconds, or -1 if the connection failed.
      */
-    fun socketConnectTime(url: String, port: Int, timeoutMs: Int = 1500): Long {
+    fun socketConnectTime(url: String, port: Int, timeoutMs: Int = 1500, onTimeout: () -> Unit = {}): Long {
         var socket: Socket? = null
         val start = System.currentTimeMillis()
 
@@ -34,12 +34,9 @@ object SpeedtestManager {
             socket.connect(InetSocketAddress(url, port), timeoutMs)
 
             return System.currentTimeMillis() - start
-        } catch (e: UnknownHostException) {
-            LogUtil.e(AppConfig.TAG, "Unknown host: $url", e)
-        } catch (e: IOException) {
-            LogUtil.e(AppConfig.TAG, "socketConnectTime IOException: ${e.message}")
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to establish socket connection to $url:$port", e)
+            if (e is java.net.SocketTimeoutException) onTimeout()
+            LogUtil.e(AppConfig.TAG, "TCP probe failed type=${e.javaClass.simpleName}")
         } finally {
             socket?.let { s ->
                 try {

@@ -1,0 +1,18 @@
+<resources>
+    <string name="diag_title">পরীক্ষা</string>
+    <string name="diag_servers">সার্ভার</string>
+    <string name="diag_tested">পরীক্ষিত</string>
+    <string name="diag_ok">সচল</string>
+    <string name="diag_error">ত্রুটি</string>
+    <string name="diag_unknown">অপরীক্ষিত</string>
+    <string name="diag_timeout">সময় শেষ</string>
+    <string name="diag_slow">গতি কম</string>
+    <string name="diag_switch">পরিবর্তিত</string>
+    <string name="diag_failed">পরিবর্তন ব্যর্থ</string>
+    <string name="diag_restored">পুনরুদ্ধার</string>
+    <string name="diag_recovery">ফেরার পরীক্ষা</string>
+    <string name="diag_network">নেটওয়ার্ক আছে</string>
+    <string name="diag_offline">অফলাইন</string>
+    <string name="diag_download">ডাউনলোড</string>
+    <string name="diag_empty">কোনো ঘটনা নেই</string>
+</resources>
