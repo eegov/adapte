@@ -38,6 +38,7 @@ fun MainTopBar(
     onSearchToggle: (Boolean) -> Unit,
     onMenuClick: () -> Unit,
     onAction: (MainAction) -> Unit,
+    onDiagnostics: () -> Unit,
     onMoreMenuAction: (MainMoreMenuAction) -> Unit
 ) {
     var showImportMenu by remember { mutableStateOf(false) }
@@ -108,6 +109,13 @@ fun MainTopBar(
                         .heightIn(max = maxMenuHeight)
                         .verticalScrollbar(moreMenuScrollState)
                 ) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { androidx.compose.material3.Text(stringResource(R.string.diag_title)) },
+                        onClick = {
+                            showMenu = false
+                            onDiagnostics()
+                        }
+                    )
                     MoreMenuContent { action ->
                         showMenu = false
                         onMoreMenuAction(action)

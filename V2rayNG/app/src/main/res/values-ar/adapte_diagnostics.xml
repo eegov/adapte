@@ -1,0 +1,18 @@
+<resources>
+    <string name="diag_title">التشخيص</string>
+    <string name="diag_servers">الخوادم</string>
+    <string name="diag_tested">تم فحصها</string>
+    <string name="diag_ok">متاحة</string>
+    <string name="diag_error">خطأ</string>
+    <string name="diag_unknown">لم تفحص</string>
+    <string name="diag_timeout">انتهت المهلة</string>
+    <string name="diag_slow">أقل من حد السرعة</string>
+    <string name="diag_switch">تم التبديل</string>
+    <string name="diag_failed">فشل التبديل</string>
+    <string name="diag_restored">تمت الاستعادة</string>
+    <string name="diag_recovery">فحص العودة</string>
+    <string name="diag_network">الشبكة متاحة</string>
+    <string name="diag_offline">دون اتصال</string>
+    <string name="diag_download">تنزيل</string>
+    <string name="diag_empty">لا أحداث</string>
+</resources>

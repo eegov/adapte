@@ -1,0 +1,18 @@
+<resources>
+    <string name="diag_title">Chẩn đoán</string>
+    <string name="diag_servers">Máy chủ</string>
+    <string name="diag_tested">Đã kiểm tra</string>
+    <string name="diag_ok">Khả dụng</string>
+    <string name="diag_error">Lỗi</string>
+    <string name="diag_unknown">Chưa thử</string>
+    <string name="diag_timeout">Hết giờ</string>
+    <string name="diag_slow">Dưới ngưỡng tốc độ</string>
+    <string name="diag_switch">Đã chuyển</string>
+    <string name="diag_failed">Chuyển thất bại</string>
+    <string name="diag_restored">Đã khôi phục</string>
+    <string name="diag_recovery">Kiểm tra quay lại</string>
+    <string name="diag_network">Có mạng</string>
+    <string name="diag_offline">Mất mạng</string>
+    <string name="diag_download">Tải xuống</string>
+    <string name="diag_empty">Chưa có sự kiện</string>
+</resources>

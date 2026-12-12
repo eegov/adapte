@@ -295,7 +295,14 @@ class MainViewModel(
 
             is MainServiceEvent.MeasureConfigSuccess -> {
                 val request = testRequests.bulk?.takeIf { it.id == event.requestId } ?: return
-                queueTestResult(event.result, request)
+                val result = event.result
+                if (result.reportMethod != null) {
+                    if (lastReport.value == request) {
+                        reportResults[result.guid] = ServerAffiliationInfo(
+                            result.delayMillis, System.currentTimeMillis(), result.reportMethod, result.resultCode, request.id
+                        )
+                    }
+                } else queueTestResult(result, request)
             }
 
             is MainServiceEvent.MeasureConfigNotify -> {
@@ -988,7 +995,51 @@ class MainViewModel(
         }
     }
 
+    private val reportResults = ConcurrentHashMap<String, ServerAffiliationInfo>()
+    private val lastReport = MutableStateFlow<MainTestRequests.Bulk?>(null)
+    internal val reportRun = lastReport.asStateFlow()
+
+    internal suspend fun readReport(group: String, run: String?): ServerReport = withContext(ioDispatcher) {
+        ServerReport(getServerGuidList(group).distinct().map { id ->
+            val test = if (run == null) decodeAffiliationInfo(id) else reportResults[id]
+            ReportRow(id, decodeServerConfig(id)?.remarks.orEmpty(), test ?: ServerAffiliationInfo())
+        }).forRun(run)
+    }
+
+    internal suspend fun eventNames(ids: Set<String>) = withContext(ioDispatcher) {
+        ids.associateWith { decodeServerConfig(it)?.remarks.orEmpty() }
+    }
+
+    internal fun testReport(group: String, tcp: Boolean, ids: List<String>) {
+        if (testRequests.isTesting || ids.isEmpty() || group.isEmpty()) return
+        val request = testRequests.beginBulk(group)
+        reportResults.clear()
+        lastReport.value = request
+        _uiState.update { it.copy(isTesting = true, status = MainStatus.Testing) }
+        sendMsg2TestService(TestServiceMessage(
+            key = AppConfig.MSG_MEASURE_CONFIG_START, subscriptionId = group,
+            serverGuids = ids, onlyTcp = tcp, reportOnly = true
+        ), request.id)
+    }
+
+    internal suspend fun sortReport(group: String, report: ServerReport) {
+        if (testRequests.isTesting || group.isEmpty()) return
+        try {
+            withContext(ioDispatcher) {
+                MmkvManager.sortProfileIndex(group, report::sortedGuids)
+                cacheMutex.withLock { groupDataCache.clear() }
+            }
+            reloadAllGroups(uiState.value.groups.map { it.id })
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            LogUtil.e(AppConfig.TAG, "Diagnostics: sort failed group=$group", error)
+            toastError(R.string.toast_failure)
+        }
+    }
+
     fun testAllRealPing(onlyTcp: Boolean = false) {
+        lastReport.value = null
         cancelAllPing()
         val groupId = uiState.value.selectedGroupId
         val servers = currentServers()

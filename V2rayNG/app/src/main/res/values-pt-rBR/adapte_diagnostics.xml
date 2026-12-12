@@ -1,0 +1,18 @@
+<resources>
+    <string name="diag_title">Diagnóstico</string>
+    <string name="diag_servers">Servidores</string>
+    <string name="diag_tested">Testados</string>
+    <string name="diag_ok">Disponíveis</string>
+    <string name="diag_error">Falha</string>
+    <string name="diag_unknown">Sem teste</string>
+    <string name="diag_timeout">Tempo esgotado</string>
+    <string name="diag_slow">Velocidade baixa</string>
+    <string name="diag_switch">Troca</string>
+    <string name="diag_failed">Falha na troca</string>
+    <string name="diag_restored">Restaurado</string>
+    <string name="diag_recovery">Teste de retorno</string>
+    <string name="diag_network">Rede disponível</string>
+    <string name="diag_offline">Sem rede</string>
+    <string name="diag_download">Download</string>
+    <string name="diag_empty">Sem eventos</string>
+</resources>

@@ -121,7 +121,7 @@ class SubscriptionUpdateService : Service() {
 
         val sub = SubscriptionCache(subId, subItem)
 
-        LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Updating ${subItem.remarks}")
+        LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Updating $subId")
         showNotification(
             context = this,
             titleResId = R.string.title_pref_auto_update_subscription,
@@ -136,7 +136,7 @@ class SubscriptionUpdateService : Service() {
             testSubscriptionServers(sub)
 
             if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)) {
-                LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: removing invalid servers for ${subItem.remarks}")
+                LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: removing invalid servers for $subId")
                 showNotification(
                     context = this,
                     titleResId = R.string.title_del_invalid_config,
@@ -145,7 +145,7 @@ class SubscriptionUpdateService : Service() {
                 AngConfigManager.removeInvalidServer(subId)
             }
             if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)) {
-                LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: sorting servers for ${subItem.remarks}")
+                LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: sorting servers for $subId")
                 showNotification(
                     context = this,
                     titleResId = R.string.title_sort_by_test_results,
@@ -155,12 +155,12 @@ class SubscriptionUpdateService : Service() {
             }
         }
 
-        LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Finished ${subItem.remarks}")
+        LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Finished $subId")
     }
 
     private suspend fun testSubscriptionServers(sub: SubscriptionCache) {
         val subId = sub.guid
-        LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: starting test phase for ${sub.subscription.remarks}")
+        LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: starting test phase")
         showNotification(
             context = this,
             titleResId = R.string.title_real_ping_all_server,
@@ -184,7 +184,7 @@ class SubscriptionUpdateService : Service() {
             activeWorkers.add(worker)
             worker.start()
             deferred.await()
-            LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: test phase finished for ${sub.subscription.remarks}")
+            LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: test phase finished")
         }
     }
 
@@ -201,11 +201,11 @@ class SubscriptionUpdateService : Service() {
                     titleResId = R.string.title_real_ping_all_server,
                     content = notificationText
                 )
-                LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: ${event.text} in $remarks")
+                LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: ${event.text}")
             }
 
             is RealPingEvent.Result -> {
-                MmkvManager.encodeServerTestDelayMillis(event.guid, event.delayMillis)
+                MmkvManager.encodeServerTestDelayMillis(event.guid, event.delayMillis, "HTTP", event.outcome.name, null)
             }
 
             is RealPingEvent.Finish -> {

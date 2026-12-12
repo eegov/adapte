@@ -6,4 +6,6 @@ import java.io.Serializable
 data class RealPingResult(
     val guid: String,
     val delayMillis: Long,
+    val reportMethod: String? = null,
+    val resultCode: String? = null,
 ) : Serializable

@@ -1,0 +1,18 @@
+<resources>
+    <string name="diag_title">تشخیص</string>
+    <string name="diag_servers">سرورونه</string>
+    <string name="diag_tested">ازمویل شوي</string>
+    <string name="diag_ok">شته</string>
+    <string name="diag_error">تېروتنه</string>
+    <string name="diag_unknown">نه دي ازمویل شوي</string>
+    <string name="diag_timeout">وخت پای ته ورسېد</string>
+    <string name="diag_slow">ټیټ سرعت</string>
+    <string name="diag_switch">بدل شو</string>
+    <string name="diag_failed">بدلون ناکام شو</string>
+    <string name="diag_restored">بېرته فعال شو</string>
+    <string name="diag_recovery">د راستنېدو ازموینه</string>
+    <string name="diag_network">شبکه شته</string>
+    <string name="diag_offline">شبکه نشته</string>
+    <string name="diag_download">ډاونلوډ</string>
+    <string name="diag_empty">پېښې نشته</string>
+</resources>

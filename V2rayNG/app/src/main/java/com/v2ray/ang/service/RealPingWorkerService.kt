@@ -4,6 +4,7 @@ import android.content.Context
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.dto.RealPingEvent
+import com.v2ray.ang.dto.ProbeOutcome
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.isNotNullEmpty
@@ -46,6 +47,7 @@ class RealPingWorkerService(
     private val context: Context,
     private val guids: List<String>,
     private val onlyTcp: Boolean = false,
+    private val reportOnly: Boolean = false,
     private val onEvent: (RealPingEvent) -> Unit = {}
 ) {
     private val job = SupervisorJob()
@@ -62,9 +64,12 @@ class RealPingWorkerService(
             scope.launch {
                 runningCount.incrementAndGet()
                 try {
-                    val result = if (onlyTcp) startTcping(guid) else startRealPing(guid)
+                    var timeout = false
+                    val result = if (onlyTcp) startTcping(guid) { timeout = true } ?: return@launch
+                        else startRealPing(guid) { timeout = true }
                     if (scope.isActive) {
-                        onEvent(RealPingEvent.Result(guid, result))
+                        onEvent(if (timeout) RealPingEvent.Result(guid, result, ProbeOutcome.TIMEOUT)
+                            else RealPingEvent.Result(guid, result))
                     }
                 } catch (_: Throwable) {
                     // ignore
@@ -104,7 +109,7 @@ class RealPingWorkerService(
         }
     }
 
-    private suspend fun startRealPing(guid: String): Long {
+    private suspend fun startRealPing(guid: String, onTimeout: () -> Unit): Long {
         val retFailure = -1L
 
         val config = MmkvManager.decodeServerConfig(guid) ?: return retFailure
@@ -117,7 +122,7 @@ class RealPingWorkerService(
         ) {
             val url = config.server.orEmpty()
             val port = config.serverPort.orEmpty().toInt()
-            val tcpTime = SpeedtestManager.socketConnectTime(url, port, 1000)
+            val tcpTime = SpeedtestManager.socketConnectTime(url, port, 1000, onTimeout)
             if (tcpTime <= -1L) {
                 return retFailure
             }
@@ -132,8 +137,8 @@ class RealPingWorkerService(
         }
     }
 
-    private fun startTcping(guid: String): Long {
-        val retFailure = -1L
+    private fun startTcping(guid: String, onTimeout: () -> Unit): Long? {
+        val retFailure = if (reportOnly) null else -1L
 
         val config = MmkvManager.decodeServerConfig(guid) ?: return retFailure
         if (!config.configType.isComplexType()
@@ -145,7 +150,7 @@ class RealPingWorkerService(
         ) {
             val url = config.server.orEmpty()
             val port = config.serverPort.orEmpty().toInt()
-            val tcpTime = SpeedtestManager.socketConnectTime(url, port, 1000)
+            val tcpTime = SpeedtestManager.socketConnectTime(url, port, 1000, onTimeout)
 
             return tcpTime
         }

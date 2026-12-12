@@ -505,7 +505,6 @@ object AngConfigManager {
                     return SubscriptionUpdateResult(failureCount = 1)
                 }
             }
-            LogUtil.i(AppConfig.TAG, url)
             val userAgent = it.subscription.userAgent
             val requestHeaders = it.subscription.requestHeaders
             val proxyUsername = SettingsManager.getSocksUsername()
@@ -579,7 +578,7 @@ object AngConfigManager {
                 if (remarksChanged) {
                     SettingsChangeManager.makeSetupGroupTab()
                 }
-                LogUtil.i(AppConfig.TAG, "Subscription updated: ${it.subscription.remarks}, $count configs")
+                LogUtil.i(AppConfig.TAG, "Subscription updated: group=${it.guid}, $count configs")
                 return SubscriptionUpdateResult(
                     configCount = count,
                     successCount = 1

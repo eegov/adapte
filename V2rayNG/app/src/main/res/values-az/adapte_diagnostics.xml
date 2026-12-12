@@ -1,0 +1,18 @@
+<resources>
+    <string name="diag_title">Diaqnostika</string>
+    <string name="diag_servers">Serverlər</string>
+    <string name="diag_tested">Yoxlanılıb</string>
+    <string name="diag_ok">Əlçatan</string>
+    <string name="diag_error">Xəta</string>
+    <string name="diag_unknown">Yoxlanmayıb</string>
+    <string name="diag_timeout">Vaxt bitdi</string>
+    <string name="diag_slow">Sürət aşağıdır</string>
+    <string name="diag_switch">Keçid</string>
+    <string name="diag_failed">Keçid alınmadı</string>
+    <string name="diag_restored">Bərpa edildi</string>
+    <string name="diag_recovery">Qayıdış yoxlaması</string>
+    <string name="diag_network">Şəbəkə var</string>
+    <string name="diag_offline">Şəbəkə yoxdur</string>
+    <string name="diag_download">Endirmə</string>
+    <string name="diag_empty">Hadisə yoxdur</string>
+</resources>

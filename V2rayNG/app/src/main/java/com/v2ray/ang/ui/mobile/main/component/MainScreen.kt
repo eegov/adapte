@@ -56,6 +56,11 @@ fun MainScreen(
     onNavigate: (MainDestination) -> Unit,
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    var diagnostics by rememberSaveable { mutableStateOf(false) }
+    if (diagnostics) {
+        DiagnosticsScreen(mainViewModel, uiState) { diagnostics = false }
+        return
+    }
     val groups = uiState.groups
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
@@ -195,6 +200,7 @@ fun MainScreen(
             contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
             topBar = {
                 MainTopBar(
+                    onDiagnostics = { diagnostics = true },
                     isLoading = isLoading,
                     showSearch = showSearch,
                     searchQuery = searchQuery,

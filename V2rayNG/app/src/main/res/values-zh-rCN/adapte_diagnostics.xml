@@ -1,0 +1,18 @@
+<resources>
+    <string name="diag_title">诊断</string>
+    <string name="diag_servers">服务器</string>
+    <string name="diag_tested">已测试</string>
+    <string name="diag_ok">可用</string>
+    <string name="diag_error">失败</string>
+    <string name="diag_unknown">未测试</string>
+    <string name="diag_timeout">超时</string>
+    <string name="diag_slow">低于速度阈值</string>
+    <string name="diag_switch">已切换</string>
+    <string name="diag_failed">切换失败</string>
+    <string name="diag_restored">已恢复</string>
+    <string name="diag_recovery">回切检查</string>
+    <string name="diag_network">网络可用</string>
+    <string name="diag_offline">离线</string>
+    <string name="diag_download">下载</string>
+    <string name="diag_empty">暂无事件</string>
+</resources>
