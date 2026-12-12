@@ -1,0 +1,5 @@
+<resources>
+    <string name="tier_up">Move up</string>
+    <string name="tier_down">Move down</string>
+    <string name="tier_chain">Proxy chains are unsupported</string>
+</resources>

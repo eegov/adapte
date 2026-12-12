@@ -1,0 +1,5 @@
+<resources>
+    <string name="tier_up">Выше</string>
+    <string name="tier_down">Ниже</string>
+    <string name="tier_chain">Цепочки прокси не поддерживаются</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="tier_up">উপরে সরান</string>
+    <string name="tier_down">নিচে সরান</string>
+    <string name="tier_chain">প্রক্সি চেইন সমর্থিত নয়</string>
+</resources>

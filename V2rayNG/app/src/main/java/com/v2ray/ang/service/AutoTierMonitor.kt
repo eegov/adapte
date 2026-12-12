@@ -165,7 +165,8 @@ internal class AutoTierMonitor(private val service: CoreVpnService) {
         if (connectivity.activeNetwork != snapshot.network || !isUsable(connectivity.getNetworkCapabilities(snapshot.network))) {
             return false
         }
-        val selected = AutoTierSettings.load().groupIds
+        if (AutoTierSettings.load() != snapshot.settings) return false
+        val selected = snapshot.settings.groupIds
         if (selected.size < 2) return false
         val targetGroup = candidate.subscriptionId.ifBlank { AppConfig.DEFAULT_SUBSCRIPTION_ID }
         if (targetGroup !in selected) return false
@@ -183,7 +184,8 @@ internal class AutoTierMonitor(private val service: CoreVpnService) {
         if (MmkvManager.getSelectServer() != profile.guid || eligible(profile.guid) != profile.config) return null
         val network = connectivity.activeNetwork ?: return null
         if (!isUsable(connectivity.getNetworkCapabilities(network))) return null
-        val groups = MmkvManager.decodeSubsList().filter { it in selected }.mapNotNull { id ->
+        val currentIds = MmkvManager.decodeSubsList().toSet()
+        val groups = selected.filter { it in currentIds }.mapNotNull { id ->
             val sub = MmkvManager.decodeSubscription(id) ?: return@mapNotNull null
             if (!AutoTierPolicy.isEligibleGroup(sub.prevProfile, sub.nextProfile)) return@mapNotNull null
             TierGroup(id, MmkvManager.decodeServerList(id))

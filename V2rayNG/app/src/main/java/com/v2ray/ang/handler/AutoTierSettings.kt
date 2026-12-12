@@ -13,7 +13,8 @@ internal data class AutoTierSettings(
     val recoverySeconds: Int = 90,
     val downloadSeconds: Int = 300,
     val minKibPerSecond: Int = 16,
-    val groupIds: Set<String> = emptySet()
+    val groupIds: List<String> = emptyList(),
+    private val ordered: Boolean = true
 ) {
     enum class Field(val range: IntRange, val read: (AutoTierSettings) -> Int) {
         INTERVAL(5..3600, { it.intervalSeconds }),
@@ -28,7 +29,7 @@ internal data class AutoTierSettings(
 
     fun draft() = Field.entries.mapTo(ArrayList()) { it.read(this).toString() }
 
-    private fun valid() = groupIds.size != 1 && groupIds.all { it.isNotBlank() } &&
+    private fun valid() = groupIds.distinct() == groupIds && groupIds.size != 1 && groupIds.all { it.isNotBlank() } &&
         Field.entries.all { it.read(this) in it.range }
 
     fun save(): Boolean {
@@ -44,11 +45,12 @@ internal data class AutoTierSettings(
         val recoverySeconds: Int? = null,
         val downloadSeconds: Int? = null,
         val minKibPerSecond: Int? = null,
-        val groupIds: Set<String?>? = null
+        val groupIds: List<String?>? = null,
+        val ordered: Boolean? = null
     )
 
     companion object {
-        fun fromDraft(groupIds: Set<String>, values: List<String>): AutoTierSettings? {
+        fun fromDraft(groupIds: List<String>, values: List<String>): AutoTierSettings? {
             if (values.size != Field.entries.size) return null
             fun value(field: Field) = field.parse(values[field.ordinal])
             return AutoTierSettings(
@@ -65,7 +67,7 @@ internal data class AutoTierSettings(
         fun load(): AutoTierSettings {
             val stored = MmkvManager.decodeSettingsString(AppConfig.PREF_AUTO_TIER_SETTINGS)
             return try {
-                decode(stored) {
+                decode(stored, { MmkvManager.decodeSubsList() }) {
                     MmkvManager.decodeSettingsStringSet(AppConfig.PREF_AUTO_TIER_GROUPS).orEmpty().toSet()
                 }
             } catch (e: Exception) {
@@ -74,13 +76,22 @@ internal data class AutoTierSettings(
             }
         }
 
-        internal fun decode(stored: String?, legacyGroups: () -> Set<String>): AutoTierSettings {
+        internal fun decode(
+            stored: String?,
+            subscriptionOrder: () -> List<String>,
+            legacyGroups: () -> Set<String>
+        ): AutoTierSettings {
+            fun migrate(ids: Collection<String>): List<String> {
+                if (ids.isEmpty()) return emptyList()
+                val available = subscriptionOrder().distinct().filter { it in ids }
+                return available + (ids - available.toSet()).sorted()
+            }
             val settings = if (stored == null) {
-                AutoTierSettings(groupIds = legacyGroups())
+                AutoTierSettings(groupIds = migrate(legacyGroups()))
             } else {
                 val raw = requireNotNull(JsonUtil.fromJson(stored, Stored::class.java))
                 val defaults = AutoTierSettings()
-                val groups = requireNotNull(raw.groupIds).map { requireNotNull(it) }.toSet()
+                val groups = requireNotNull(raw.groupIds).map { requireNotNull(it) }
                 AutoTierSettings(
                     intervalSeconds = raw.intervalSeconds ?: defaults.intervalSeconds,
                     retrySeconds = raw.retrySeconds ?: defaults.retrySeconds,
@@ -88,7 +99,7 @@ internal data class AutoTierSettings(
                     recoverySeconds = raw.recoverySeconds ?: defaults.recoverySeconds,
                     downloadSeconds = raw.downloadSeconds ?: defaults.downloadSeconds,
                     minKibPerSecond = raw.minKibPerSecond ?: defaults.minKibPerSecond,
-                    groupIds = groups
+                    groupIds = if (raw.ordered == true) groups else migrate(groups)
                 )
             }
             require(settings.valid())

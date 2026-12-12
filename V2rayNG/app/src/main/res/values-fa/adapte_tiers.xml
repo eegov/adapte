@@ -1,0 +1,5 @@
+<resources>
+    <string name="tier_up">بالا بردن</string>
+    <string name="tier_down">پایین بردن</string>
+    <string name="tier_chain">زنجیرهٔ پروکسی پشتیبانی نمی‌شود</string>
+</resources>
