@@ -41,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.dto.entities.ProfileItem
-import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.main.MainAction
@@ -77,7 +76,6 @@ fun MainScreen(
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
 
-    val isDarkTheme = LocalDarkTheme.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var showSearch by rememberSaveable { mutableStateOf(false) }
@@ -323,7 +321,6 @@ fun MainScreen(
                     } else active?.name.orEmpty(),
                     groupName = groups.firstOrNull { it.id.isNotEmpty() && it.id == active?.groupId }?.remarks.orEmpty(),
                     isRunning = isRunning,
-                    isDarkTheme = isDarkTheme,
                     onAction = onAction,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
