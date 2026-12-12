@@ -15,6 +15,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.contracts.IDialerService
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.dto.ConnectionTestResult
+import com.v2ray.ang.dto.RunningProfile
 import com.v2ray.ang.dto.OutboundTrafficStat
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.BrowserDialerMode
@@ -56,6 +57,7 @@ object CoreServiceManager {
     private val coreController: CoreController = CoreNativeManager.newCoreController(CoreCallback())
     private val mMsgReceive = ReceiveMessageHandler()
     private var currentConfig: ProfileItem? = null
+    private var publishedGuid: String? = null
     internal class RunningVpn(val guid: String, val config: ProfileItem, val content: String) {
         fun canRestore(selectedGuid: String?, selected: ProfileItem?): Boolean =
             guid == selectedGuid && config == selected && BrowserDialerMode.from(config.browserDialerMode) == null
@@ -234,7 +236,7 @@ object CoreServiceManager {
         val guid = MmkvManager.getSelectServer() ?: error("No server selected")
         val config = MmkvManager.decodeServerConfig(guid) ?: error("Failed to decode server config")
 
-        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
+        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop profile=$guid")
         val result = CoreConfigManager.getV2rayConfig(service, guid)
         if (!result.status) {
             error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
@@ -293,9 +295,9 @@ object CoreServiceManager {
                 if (vpnInterface != null && currentVpnInterface === vpnInterface) {
                     runningVpn = RunningVpn(guid, config, result.content)
                 }
-                if (owner == null) {
-                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
-                }
+                publishedGuid = guid
+                val event = if (owner == null) AppConfig.MSG_STATE_START_SUCCESS else AppConfig.MSG_STATE_RUNNING
+                MessageHelper.sendMsg2UI(service, event, RunningProfile(guid))
                 NotificationManager.startSpeedNotification()
                 true
             }
@@ -328,6 +330,7 @@ object CoreServiceManager {
             generation = stopping
             stopRequested = true
             currentVpnInterface = null
+            publishedGuid = null
             runningVpn = null
             monitor = networkMonitor
             dialer = browserDialer.also { browserDialer = null }
@@ -443,7 +446,8 @@ object CoreServiceManager {
                     runningVpn = next
                     NotificationManager.showNotification(next.config)
                     NotificationManager.startSpeedNotification()
-                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, "")
+                    publishedGuid = target
+                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, RunningProfile(target, autoSwitch = true))
                 }
                 LogUtil.i(AppConfig.TAG, "VPN auto tiers: switched ${expected.guid} to $target")
                 return true
@@ -457,6 +461,8 @@ object CoreServiceManager {
                     check(isRunning()) { "Original core did not restart" }
                     synchronized(publicationLock) {
                         if (!live()) return false
+                        publishedGuid = expected.guid
+                        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, RunningProfile(expected.guid))
                         NotificationManager.startSpeedNotification()
                     }
                 } catch (rollback: Exception) {
@@ -526,6 +532,8 @@ object CoreServiceManager {
                             if (!live()) return false
                             currentConfig = previous.config
                             runningVpn = previous
+                            publishedGuid = previous.guid
+                            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, RunningProfile(previous.guid))
                             NotificationManager.showNotification(previous.config)
                             NotificationManager.startSpeedNotification()
                         }
@@ -754,10 +762,14 @@ object CoreServiceManager {
             val serviceControl = serviceControl?.get() ?: return
             when (intent?.getIntExtra("key", 0)) {
                 AppConfig.MSG_REGISTER_CLIENT -> {
-                    if (isRunning()) {
-                        MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_RUNNING, "")
-                    } else {
-                        MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_NOT_RUNNING, "")
+                    synchronized(publicationLock) {
+                        val guid = publishedGuid
+                        val service = serviceControl.getService()
+                        if (guid != null && isRunning()) {
+                            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, RunningProfile(guid))
+                        } else {
+                            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_NOT_RUNNING, "")
+                        }
                     }
                 }
 

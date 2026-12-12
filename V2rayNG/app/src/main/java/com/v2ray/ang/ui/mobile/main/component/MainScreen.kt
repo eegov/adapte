@@ -32,6 +32,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.stringResource
+import com.v2ray.ang.R
+import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
@@ -51,7 +54,14 @@ fun MainScreen(
     val groups = uiState.groups
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
-    val displayText = mainViewModel.formatStatus(uiState.status)
+    val active = uiState.activeProfile
+    val displayText = when (val status = uiState.status) {
+        MainStatus.Connected -> stringResource(R.string.connection_connected_tv)
+        is MainStatus.ConnectionTest -> if (status.result.delayMillis >= 0) {
+            stringResource(R.string.server_test_delay_value, status.result.delayMillis)
+        } else stringResource(R.string.connection_test_fail)
+        else -> mainViewModel.formatStatus(status)
+    }
     val selectedGuid = uiState.selectedGuid
     val doubleColumnDisplay = uiState.doubleColumnDisplay
     val confirmRemove = uiState.confirmRemove
@@ -262,6 +272,10 @@ fun MainScreen(
                 }
                 MainBottomBar(
                     displayText = displayText,
+                    profileName = if (active?.missing == true) {
+                        stringResource(R.string.toast_server_not_found_in_group)
+                    } else active?.name.orEmpty(),
+                    groupName = groups.firstOrNull { it.id.isNotEmpty() && it.id == active?.groupId }?.remarks.orEmpty(),
                     isRunning = isRunning,
                     isDarkTheme = isDarkTheme,
                     onAction = onAction,

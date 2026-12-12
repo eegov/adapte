@@ -19,6 +19,7 @@ import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
+import com.v2ray.ang.dto.RunningProfile
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
@@ -34,6 +35,7 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.ui.mobile.main.ActiveProfile
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
@@ -115,9 +117,10 @@ class MainViewModel(
             val safeIntent = intent ?: return
             val requestId = safeIntent.getStringExtra(MessageHelper.EXTRA_REQUEST_ID).orEmpty()
             val event = when (safeIntent.getIntExtra("key", 0)) {
-                AppConfig.MSG_STATE_RUNNING -> MainServiceEvent.StateRunning
+                AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS -> safeIntent
+                    .serializable<RunningProfile>("content")
+                    ?.let { MainServiceEvent.StateRunning(it, safeIntent.getIntExtra("key", 0) == AppConfig.MSG_STATE_START_SUCCESS) }
                 AppConfig.MSG_STATE_NOT_RUNNING -> MainServiceEvent.StateNotRunning
-                AppConfig.MSG_STATE_START_SUCCESS -> MainServiceEvent.StateStartSuccess
                 AppConfig.MSG_STATE_START_FAILURE -> MainServiceEvent.StateStartFailure(
                     safeIntent.getStringExtra("content")
                 )
@@ -233,15 +236,13 @@ class MainViewModel(
 
     private fun handleServiceEvent(event: MainServiceEvent) {
         when (event) {
-            MainServiceEvent.StateRunning -> {
-                updateRunningState(true, clearTestingText = false)
-                refreshSelectedGuid()
+            is MainServiceEvent.StateRunning -> {
+                if (event.started) toastSuccess(R.string.toast_services_success)
+                val guid = event.profile.guid
+                updateRunningState(true, event.started || uiState.value.activeProfile?.guid != guid, guid)
+                resolveActiveProfile(guid)
             }
             MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
-            MainServiceEvent.StateStartSuccess -> {
-                toastSuccess(R.string.toast_services_success)
-                updateRunningState(true)
-            }
 
             is MainServiceEvent.StateStartFailure -> {
                 if (!event.message.isNullOrBlank()) {
@@ -254,8 +255,8 @@ class MainViewModel(
 
             MainServiceEvent.StateStopSuccess -> updateRunningState(false)
             is MainServiceEvent.MeasureDelayResult -> {
-                if (!uiState.value.isRunning) return
-                _uiState.update { it.copy(isTesting = false, status = MainStatus.ConnectionTest(event.result)) }
+                if (!uiState.value.isRunning || !testRequests.acceptResult(event.requestId)) return
+                _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(event.result)) }
             }
 
             is MainServiceEvent.MeasureConfigSuccess -> {
@@ -281,7 +282,7 @@ class MainViewModel(
             }
 
             is MainServiceEvent.MeasureDelayCancelled -> {
-                //if (testRequests.completeCurrent(event.requestId)) resetTestStatus()
+                if (testRequests.completeCurrent(event.requestId)) resetTestStatus()
             }
 
             is MainServiceEvent.MeasureConfigCancelled -> {
@@ -1011,7 +1012,7 @@ class MainViewModel(
     fun testCurrentServerRealPing() {
         if (!uiState.value.isRunning) return
         _uiState.update { it.copy(isTesting = true, status = MainStatus.Testing) }
-        testCurrentServerRealPingService("")
+        testCurrentServerRealPingService(testRequests.beginCurrent())
     }
 
     private fun onTestsFinished(requestId: String) {
@@ -1024,11 +1025,16 @@ class MainViewModel(
     }
 
     fun triggerLocateSelectedServer() {
+        filterConfig("")
         viewModelScope.launch(ioDispatcher) {
-            val selected = getSelectServer() ?: return@launch
-            val profile = decodeServerConfig(selected) ?: return@launch
-            val groupId = locateProfileGroupId(profile.subscriptionId, uiState.value.groups) ?: return@launch
-            updateGroupUi(groupId, loadGroup(groupId))
+            val selected = uiState.value.activeProfile?.guid ?: getSelectServer() ?: return@launch
+            val profile = decodeServerConfig(selected)
+            val groupId = profile?.let { locateProfileGroupId(it.subscriptionId, uiState.value.groups) }
+            if (groupId == null) {
+                withContext(Dispatchers.Main) { toast(R.string.toast_server_not_found_in_group) }
+                return@launch
+            }
+            updateGroupUi(groupId, loadGroup(groupId, forceRefresh = true))
             if (_uiState.value.selectedGroupId != groupId) {
                 setSelectedSubscriptionId(groupId)
             }
@@ -1046,11 +1052,36 @@ class MainViewModel(
     }
 
     // ---------- Running state ----------
-    private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
+    private var profileJob: Job? = null
+
+    private fun resolveActiveProfile(guid: String) {
+        profileJob?.cancel()
+        profileJob = viewModelScope.launch {
+            val selectionBeforeRead = uiState.value.selectedGuid
+            val (profile, selected) = withContext(ioDispatcher) {
+                decodeServerConfig(guid) to getSelectServer()
+            }
+            _uiState.update { state ->
+                if (state.activeProfile?.guid != guid) state
+                else state.copy(
+                    activeProfile = ActiveProfile(
+                        guid, profile?.remarks.orEmpty(),
+                        profile?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }.orEmpty(),
+                        missing = profile == null
+                    ),
+                    selectedGuid = if (selectionBeforeRead == state.selectedGuid) selected else state.selectedGuid
+                )
+            }
+        }
+    }
+
+    private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true, guid: String? = null) {
+        if (!running) profileJob?.cancel()
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         _uiState.update { state ->
             state.copy(
                 isRunning = running,
+                activeProfile = guid?.let { state.activeProfile?.takeIf { it.guid == guid } ?: ActiveProfile(guid) },
                 isTesting = testRequests.isTesting,
                 status = if (!clearTestingText && state.isRunning == running) state.status
                 else if (running) MainStatus.Connected else MainStatus.Disconnected
@@ -1184,7 +1215,7 @@ class MainViewModel(
         MessageHelper.sendMsg2ServiceForResult(app, AppConfig.MSG_MEASURE_DELAY, requestId) { handled ->
             if (!handled) {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isTesting = false) }
+                    if (testRequests.completeCurrent(requestId)) resetTestStatus()
                 }
             }
         }
