@@ -199,6 +199,20 @@ internal class FakeAutoTierEnv(
 
 class AutoTierEngineTest {
     @Test
+    fun `a late loss from the old network cannot pause the new upstream`() {
+        val upstream = TierUpstream<String>()
+        assertEquals(null, upstream.current.value)
+        upstream.available("cellular")
+        upstream.available("wifi")
+        upstream.lost("cellular")
+        assertEquals("wifi", upstream.current.value)
+        upstream.lost("wifi")
+        assertEquals(null, upstream.current.value)
+        upstream.available("cellular")
+        assertEquals("cellular", upstream.current.value)
+    }
+
+    @Test
     fun `round trip failover to backup and fast recovery back to primary after network change`() = runBlocking {
         val clock = VirtualClock()
         val journal = TierJournal()
