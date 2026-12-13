@@ -15,4 +15,16 @@
     <string name="diag_offline">Şəbəkə yoxdur</string>
     <string name="diag_download">Endirmə</string>
     <string name="diag_empty">Hadisə yoxdur</string>
+    <string name="by_latency">Gecikməyə görə</string>
+    <string name="diag_full_group">Bütün qrupu yadda saxlamadan yoxla</string>
+    <string name="diag_filtered">Yalnız axtarış nəticələri</string>
+    <string name="diag_saved">Saxlanmış nəticələr</string>
+    <string name="diag_http">Profil üzərindən HTTP</string>
+    <string name="diag_previous_http">Əvvəlki profil üzərindən HTTP</string>
+    <string name="diag_probe">64 KiB sınağı</string>
+    <string name="diag_switch_time">Keçid müddəti</string>
+    <string name="diag_returned">Qayıdış təsdiqləndi</string>
+    <string name="diag_starting">Başladılır…</string>
+    <string name="traffic_proxy">Proksi</string>
+    <string name="traffic_direct">Birbaşa</string>
 </resources>

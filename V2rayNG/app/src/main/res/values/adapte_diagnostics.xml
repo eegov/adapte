@@ -15,4 +15,16 @@
     <string name="diag_offline">Offline</string>
     <string name="diag_download">Download</string>
     <string name="diag_empty">No events</string>
+    <string name="by_latency">By latency</string>
+    <string name="diag_full_group">Test entire group without saving</string>
+    <string name="diag_filtered">Search results only</string>
+    <string name="diag_saved">Saved results</string>
+    <string name="diag_http">HTTP via profile</string>
+    <string name="diag_previous_http">Previous HTTP via profile</string>
+    <string name="diag_probe">64 KiB probe</string>
+    <string name="diag_switch_time">Switch time</string>
+    <string name="diag_returned">Return confirmed</string>
+    <string name="diag_starting">Starting…</string>
+    <string name="traffic_proxy">Proxy</string>
+    <string name="traffic_direct">Direct</string>
 </resources>

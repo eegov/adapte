@@ -32,6 +32,9 @@ data class MainUiState(
     val isTesting: Boolean = false,
     val status: MainStatus = MainStatus.Disconnected,
     val searchQuery: String = "",
+    val byLatency: Boolean = false,
+    val following: Boolean = false,
+    val locateVersion: Long = 0,
     val locateTarget: LocateTarget? = null,
     val confirmRemove: Boolean = false,
     val doubleColumnDisplay: Boolean = false,
@@ -98,7 +101,9 @@ sealed class MainServiceEvent {
 
 /** Main-thread request ownership; a late reply must not complete a newer test. */
 internal class MainTestRequests {
-    data class Bulk(val id: String, val groupId: String)
+    data class Bulk(val id: String, val groupId: String, val reportOnly: Boolean, val filtered: Boolean) {
+        fun covers(group: String) = groupId.isEmpty() || groupId == group
+    }
 
     private var current: String? = null
     private var automaticId: String? = null
@@ -138,10 +143,11 @@ internal class MainTestRequests {
         current = null
     }
 
-    fun beginBulk(groupId: String): Bulk = Bulk(UUID.randomUUID().toString(), groupId).also {
-        lastResult = null
-        bulk = it
-    }
+    fun beginBulk(groupId: String, reportOnly: Boolean = false, filtered: Boolean = false): Bulk =
+        Bulk(UUID.randomUUID().toString(), groupId, reportOnly, filtered).also {
+            lastResult = null
+            bulk = it
+        }
 
     fun completeBulk(id: String): Bulk? {
         val request = bulk?.takeIf { it.id == id } ?: return null

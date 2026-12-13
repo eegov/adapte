@@ -15,4 +15,16 @@
     <string name="diag_offline">شبکه نشته</string>
     <string name="diag_download">ډاونلوډ</string>
     <string name="diag_empty">پېښې نشته</string>
+    <string name="by_latency">د ځنډ له مخې</string>
+    <string name="diag_full_group">ټوله ډله له خوندي کولو پرته وازمویئ</string>
+    <string name="diag_filtered">یوازې د لټون پایلې</string>
+    <string name="diag_saved">خوندي شوې پایلې</string>
+    <string name="diag_http">د پېژنیال له لارې HTTP</string>
+    <string name="diag_previous_http">د مخکیني پېژنیال له لارې HTTP</string>
+    <string name="diag_probe">د ۶۴ کیبي بایټ ازموینه</string>
+    <string name="diag_switch_time">د اوښتو وخت</string>
+    <string name="diag_returned">راستنېدل تایید شول</string>
+    <string name="diag_starting">پیلېږي…</string>
+    <string name="traffic_proxy">پراکسي</string>
+    <string name="traffic_direct">مستقیم</string>
 </resources>

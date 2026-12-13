@@ -10,6 +10,19 @@ import org.junit.jupiter.api.Test
 
 class MainTestRequestsTest {
     @Test
+    fun filteredAndReportOnlyRunsHaveDifferentScopes() {
+        val requests = MainTestRequests()
+        val search = requests.beginBulk("", filtered = true)
+        assertTrue(search.covers("a") && search.covers("b") && search.filtered)
+        assertFalse(search.reportOnly)
+        val report = requests.beginBulk("b", reportOnly = true)
+        assertTrue(report.reportOnly && report.covers("b"))
+        assertFalse(report.filtered || report.covers("a"))
+        assertNull(requests.completeBulk(search.id))
+        assertEquals(report, requests.completeBulk(report.id))
+    }
+
+    @Test
     fun leavingMainScreenDropsOnlyAutomaticProbes() {
         val requests = MainTestRequests()
         val automatic = requests.beginCurrent(automatic = true)
