@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.ConnectionTestResult
+import com.v2ray.ang.dto.DelayRequest
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
@@ -1101,10 +1102,24 @@ class MainViewModel(
         pendingTestResults.clear()
     }
 
-    fun testCurrentServerRealPing() {
-        if (!uiState.value.isRunning) return
-        _uiState.update { it.copy(isTesting = true, status = MainStatus.Testing) }
-        testCurrentServerRealPingService(testRequests.beginCurrent())
+    private var delayDeadline: Job? = null
+
+    fun testCurrentServerRealPing(automatic: Boolean = false) {
+        val state = uiState.value
+        val active = state.activeProfile ?: return
+        if (!state.isRunning || (automatic && (!screenVisible || testRequests.isTesting))) return
+        val request = DelayRequest(testRequests.beginCurrent(automatic), active.guid, automatic)
+        _uiState.update {
+            it.copy(isTesting = true, status = if (automatic && it.status is MainStatus.ConnectionTest) it.status else MainStatus.Testing)
+        }
+        delayDeadline?.cancel()
+        delayDeadline = viewModelScope.launch {
+            kotlinx.coroutines.delay(28_000)
+            if (testRequests.completeCurrent(request.id)) {
+                _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(ConnectionTestResult(-1))) }
+            }
+        }
+        testCurrentServerRealPingService(request)
     }
 
     private fun onTestsFinished(requestId: String) {
@@ -1162,6 +1177,10 @@ class MainViewModel(
     fun setMainVisible(visible: Boolean) {
         screenVisible = visible
         if (!visible) {
+            if (testRequests.cancelAutomatic()) {
+                delayDeadline?.cancel()
+                resetTestStatus()
+            }
             expectedStart = null
             cancelFollow()
         }
@@ -1366,8 +1385,9 @@ class MainViewModel(
         )
     }
 
-    private fun testCurrentServerRealPingService(requestId: String) {
-        MessageHelper.sendMsg2ServiceForResult(app, AppConfig.MSG_MEASURE_DELAY, requestId) { handled ->
+    private fun testCurrentServerRealPingService(request: DelayRequest) {
+        val requestId = request.id
+        MessageHelper.sendMsg2ServiceForResult(app, AppConfig.MSG_MEASURE_DELAY, request) { handled ->
             if (!handled) {
                 viewModelScope.launch {
                     if (testRequests.completeCurrent(requestId)) resetTestStatus()

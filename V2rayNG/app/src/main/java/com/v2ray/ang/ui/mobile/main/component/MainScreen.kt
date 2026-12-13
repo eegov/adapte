@@ -30,7 +30,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -64,11 +67,22 @@ fun MainScreen(
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
     val active = uiState.activeProfile
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycle, active?.guid) {
+        if (active == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            kotlinx.coroutines.delay(400)
+            while (true) {
+                mainViewModel.testCurrentServerRealPing(automatic = true)
+                kotlinx.coroutines.delay(30_000)
+            }
+        }
+    }
     val displayText = when (val status = uiState.status) {
-        MainStatus.Connected -> stringResource(R.string.connection_connected_tv)
+        MainStatus.Connected -> stringResource(R.string.connection_test_pending)
         is MainStatus.ConnectionTest -> if (status.result.delayMillis >= 0) {
             stringResource(R.string.server_test_delay_value, status.result.delayMillis)
-        } else stringResource(R.string.connection_test_fail)
+        } else stringResource(R.string.diag_error)
         else -> mainViewModel.formatStatus(status)
     }
     val selectedGuid = active?.guid ?: uiState.selectedGuid
@@ -102,9 +116,9 @@ fun MainScreen(
         pageCount = { groups.size.coerceAtLeast(1) }
     )
 
-    LifecycleResumeEffect(mainViewModel) {
+    LifecycleStartEffect(mainViewModel) {
         mainViewModel.setMainVisible(true)
-        onPauseOrDispose { mainViewModel.setMainVisible(false) }
+        onStopOrDispose { mainViewModel.setMainVisible(false) }
     }
 
     val autoTarget = uiState.locateTarget?.takeIf { it.automatic }

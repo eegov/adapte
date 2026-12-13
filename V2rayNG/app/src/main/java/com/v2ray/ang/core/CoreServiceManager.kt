@@ -15,6 +15,8 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.contracts.IDialerService
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.dto.ConnectionTestResult
+import com.v2ray.ang.dto.DelayRequest
+import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.dto.RunningProfile
 import com.v2ray.ang.dto.OutboundTrafficStat
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -602,9 +604,11 @@ object CoreServiceManager {
      * Tests with primary URL first, then falls back to alternative URL if needed.
      * Also fetches remote IP information if the delay test was successful.
      */
-    private fun measureV2rayDelay(requestId: String) {
+    private fun measureV2rayDelay(request: DelayRequest) {
+        val requestId = request.id
         val service = getService() ?: return
-        if (!isRunning() || isReloading) {
+        fun current() = synchronized(publicationLock) { !stopRequested && publishedGuid == request.guid }
+        if (!isRunning() || isReloading || !current()) {
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCEL, "", requestId)
             return
         }
@@ -617,16 +621,16 @@ object CoreServiceManager {
             try {
                 time = coreController.measureDelay(SettingsManager.getDelayTestUrl())
             } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
-                errorStr = e.message?.substringAfter("\":").orEmpty()
+                LogUtil.e(AppConfig.TAG, "Delay measurement failed type=${e.javaClass.simpleName}")
+                errorStr = e.javaClass.simpleName
             }
             if (time == -1L) {
                 ensureActive()
                 try {
                     time = coreController.measureDelay(SettingsManager.getDelayTestUrl(true))
                 } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
-                    errorStr = e.message?.substringAfter("\":").orEmpty()
+                    LogUtil.e(AppConfig.TAG, "Delay measurement failed type=${e.javaClass.simpleName}")
+                    errorStr = e.javaClass.simpleName
                 }
             }
 
@@ -638,7 +642,7 @@ object CoreServiceManager {
                 ipAddress = null,
             )
             withContext(Dispatchers.Main.immediate) {
-                if (isRunning()) {
+                if (isRunning() && current()) {
                     MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, initialResult, requestId)
                 } else {
                     MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCEL, "", requestId)
@@ -646,7 +650,7 @@ object CoreServiceManager {
                 }
             }
 
-            if (time >= 0) {
+            if (!request.automatic && time >= 0 && current()) {
                 val endpoint = SpeedtestManager.getRemoteIPInfo()
                 if (endpoint != null && (endpoint.country != null || endpoint.ipAddress != null)) {
                     ensureActive()
@@ -657,7 +661,7 @@ object CoreServiceManager {
                         ipAddress = endpoint.ipAddress,
                     )
                     withContext(Dispatchers.Main.immediate) {
-                        if (isRunning()) {
+                        if (isRunning() && current()) {
                             MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, fullResult, requestId)
                         }
                     }
@@ -819,7 +823,7 @@ object CoreServiceManager {
 
                 AppConfig.MSG_MEASURE_DELAY -> {
                     if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
-                    measureV2rayDelay(intent.getStringExtra("content").orEmpty())
+                    intent.serializable<DelayRequest>("content")?.let { measureV2rayDelay(it) }
                 }
             }
 

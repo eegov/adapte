@@ -10,6 +10,18 @@ import org.junit.jupiter.api.Test
 
 class MainTestRequestsTest {
     @Test
+    fun leavingMainScreenDropsOnlyAutomaticProbes() {
+        val requests = MainTestRequests()
+        val automatic = requests.beginCurrent(automatic = true)
+        assertTrue(requests.cancelAutomatic())
+        assertFalse(requests.isTesting)
+        assertFalse(requests.acceptResult(automatic))
+        val manual = requests.beginCurrent()
+        assertFalse(requests.cancelAutomatic())
+        assertTrue(requests.acceptResult(manual))
+    }
+
+    @Test
     fun onlyCurrentProfileReceivesBothPhasesOfConnectionTest() {
         val requests = MainTestRequests()
         val first = requests.beginCurrent()

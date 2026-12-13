@@ -101,14 +101,22 @@ internal class MainTestRequests {
     data class Bulk(val id: String, val groupId: String)
 
     private var current: String? = null
+    private var automaticId: String? = null
     private var lastResult: String? = null
     var bulk: Bulk? = null
         private set
     val isTesting: Boolean get() = current != null || bulk != null
 
-    fun beginCurrent(): String = UUID.randomUUID().toString().also {
+    fun beginCurrent(automatic: Boolean = false): String = UUID.randomUUID().toString().also {
+        automaticId = it.takeIf { automatic }
         lastResult = null
         current = it
+    }
+
+    fun cancelAutomatic(): Boolean {
+        val id = automaticId ?: return false
+        automaticId = null
+        return completeCurrent(id)
     }
 
     fun acceptResult(id: String): Boolean {
@@ -125,6 +133,7 @@ internal class MainTestRequests {
     }
 
     fun invalidateCurrent() {
+        automaticId = null
         lastResult = null
         current = null
     }
