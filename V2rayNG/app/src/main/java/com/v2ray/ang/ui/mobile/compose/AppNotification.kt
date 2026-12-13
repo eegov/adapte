@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -115,12 +116,36 @@ private val NotificationTopOffset = 64.dp
 // Bottom offset (80.dp) to elevate card above navigation bar and bottom action bars
 private val NotificationBottomOffset = 80.dp
 
-// Notification Colors
-private val notificationNormalBgLight = Color(0xD9353A3E)
-private val notificationNormalBgDark = Color(0xD94A4F54)
-private val notificationSuccessBg = Color(0xD9388E3C)
-private val notificationErrorBg = Color(0xD9D50000)
-private val notificationInfoBg = Color(0xD93F51B5)
+private class NotificationColors(
+    val container: Color,
+    val content: Color
+)
+
+// Opaque container/on-container pairs from the active scheme keep text contrast in the Adapté
+// palettes and in Dynamic Color. Dynamic schemes have no success role, so SUCCESS takes tertiary.
+@Composable
+@ReadOnlyComposable
+private fun notificationColors(type: AppNotificationType): NotificationColors {
+    val colorScheme = MaterialTheme.colorScheme
+    return when (type) {
+        AppNotificationType.NORMAL -> NotificationColors(
+            container = colorScheme.inverseSurface,
+            content = colorScheme.inverseOnSurface
+        )
+        AppNotificationType.SUCCESS -> NotificationColors(
+            container = colorScheme.tertiaryContainer,
+            content = colorScheme.onTertiaryContainer
+        )
+        AppNotificationType.ERROR -> NotificationColors(
+            container = colorScheme.errorContainer,
+            content = colorScheme.onErrorContainer
+        )
+        AppNotificationType.INFO -> NotificationColors(
+            container = colorScheme.primaryContainer,
+            content = colorScheme.onPrimaryContainer
+        )
+    }
+}
 
 @Composable
 fun AppNotificationHost(
@@ -174,13 +199,7 @@ fun AppNotificationHost(
                 }
             ) {
                 if (data != null) {
-                    val isDark = LocalDarkTheme.current
-                    val bgColor = when (data.type) {
-                        AppNotificationType.NORMAL -> if (isDark) notificationNormalBgDark else notificationNormalBgLight
-                        AppNotificationType.SUCCESS -> notificationSuccessBg
-                        AppNotificationType.ERROR -> notificationErrorBg
-                        AppNotificationType.INFO -> notificationInfoBg
-                    }
+                    val colors = notificationColors(data.type)
 
                     val textScrollState = rememberScrollState()
                     Surface(
@@ -190,7 +209,8 @@ fun AppNotificationHost(
                             .heightIn(max = maxNotificationCardHeight)
                             .clickable { onDismiss() },
                         shape = RoundedCornerShape(20.dp),
-                        color = bgColor,
+                        color = colors.container,
+                        contentColor = colors.content,
                         shadowElevation = 6.dp
                     ) {
                         Row(
@@ -209,13 +229,13 @@ fun AppNotificationHost(
                                         fontSize = 14.sp,
                                         lineHeight = 19.sp
                                     ),
-                                    color = Color.White,
+                                    color = colors.content,
                                     maxLines = 50,
                                     overflow = TextOverflow.Clip
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            CloseButton { onDismiss() }
+                            CloseButton(color = colors.content) { onDismiss() }
                         }
                     }
                 }
@@ -225,8 +245,7 @@ fun AppNotificationHost(
 }
 
 @Composable
-private fun CloseButton(onClick: () -> Unit) {
-    val iconColor = Color.White.copy(alpha = 0.8f)
+private fun CloseButton(color: Color, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(24.dp)
@@ -239,14 +258,14 @@ private fun CloseButton(onClick: () -> Unit) {
             val h = size.height
             val stroke = 1.8.dp.toPx()
             drawLine(
-                color = iconColor,
+                color = color,
                 start = Offset(0f, 0f),
                 end = Offset(w, h),
                 strokeWidth = stroke,
                 cap = StrokeCap.Round
             )
             drawLine(
-                color = iconColor,
+                color = color,
                 start = Offset(w, 0f),
                 end = Offset(0f, h),
                 strokeWidth = stroke,

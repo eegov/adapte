@@ -15,13 +15,15 @@ class AdaptePaletteTest {
         for (scheme in listOf(lightColorScheme().adapteLight(), darkColorScheme().adapteDark())) {
             with(scheme) {
                 for (foreground in listOf(primary, secondary, tertiary, error, onSurface, onSurfaceVariant)) {
-                    for (base in listOf(surface, surfaceContainer, surfaceContainerHigh, surfaceContainerHighest)) {
+                    for (base in listOf(surface, surfaceContainerLow, surfaceContainer, surfaceContainerHigh, surfaceContainerHighest)) {
                         checkContrast(foreground, base)
                     }
                 }
                 checkContrast(onPrimary, primary)
                 checkContrast(onTertiary, tertiary)
                 checkContrast(onPrimaryContainer, primaryContainer)
+                checkContrast(onTertiaryContainer, tertiaryContainer)
+                checkContrast(inverseOnSurface, inverseSurface)
                 checkContrast(onErrorContainer, errorContainer)
             }
         }

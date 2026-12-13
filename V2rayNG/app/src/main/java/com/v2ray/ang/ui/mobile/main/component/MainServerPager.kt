@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -61,9 +67,7 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.handler.AngConfigManager
-import com.v2ray.ang.ui.mobile.compose.ItemDivider
-import com.v2ray.ang.ui.mobile.compose.ReorderableGridItem
-import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
+import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
@@ -236,6 +240,7 @@ private fun ServerListPage(
 
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
+    val cardContentPadding = contentPadding.plusServerCardInsets()
     if (doubleColumnDisplay) {
         val reorderableGridState = if (canReorder) {
             rememberReorderableLazyGridState(gridState) { from, to ->
@@ -251,7 +256,9 @@ private fun ServerListPage(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScrollbar(gridState),
-            contentPadding = contentPadding
+            contentPadding = cardContentPadding,
+            verticalArrangement = Arrangement.spacedBy(ServerCardSpacing),
+            horizontalArrangement = Arrangement.spacedBy(ServerCardSpacing)
         ) {
             itemsIndexed(items = rows, key = { _, item -> item.guid }) { _, row ->
                 val content: @Composable () -> Unit = {
@@ -267,13 +274,13 @@ private fun ServerListPage(
                         reorderableGridState,
                         key = row.guid
                     ) { isDragging ->
-                        ReorderableGridItem(
-                            scope = this,
+                        ServerCard(
+                            modifier = reorderableDragHandle(),
                             isDragging = isDragging
                         ) { content() }
                     }
                 } else {
-                    content()
+                    ServerCard { content() }
                 }
             }
         }
@@ -291,7 +298,8 @@ private fun ServerListPage(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScrollbar(listState),
-            contentPadding = contentPadding
+            contentPadding = cardContentPadding,
+            verticalArrangement = Arrangement.spacedBy(ServerCardSpacing)
         ) {
             itemsIndexed(items = rows, key = { _, item -> item.guid }) { _, row ->
                 if (canReorder && reorderableState != null) {
@@ -299,30 +307,25 @@ private fun ServerListPage(
                         reorderableState,
                         key = row.guid
                     ) { isDragging ->
-                        val itemScope = this
-                        // ReorderableItem is a Box, so a bare divider would be drawn over the top of the
-                        // row (including the first one); the Column puts it below the row instead.
-                        Column {
-                            ReorderableListItem(
-                                scope = itemScope,
-                                isDragging = isDragging
-                            ) {
-                                ServerItemRow(
-                                    row = row,
-                                    isSelected = row.guid == selectedGuid,
-                                    actions = actions
-                                )
-                            }
-                            ItemDivider()
+                        ServerCard(
+                            modifier = reorderableDragHandle(),
+                            isDragging = isDragging
+                        ) {
+                            ServerItemRow(
+                                row = row,
+                                isSelected = row.guid == selectedGuid,
+                                actions = actions
+                            )
                         }
                     }
                 } else {
-                    ServerItemRow(
-                        row = row,
-                        isSelected = row.guid == selectedGuid,
-                        actions = actions
-                    )
-                    ItemDivider()
+                    ServerCard {
+                        ServerItemRow(
+                            row = row,
+                            isSelected = row.guid == selectedGuid,
+                            actions = actions
+                        )
+                    }
                 }
             }
         }
@@ -410,15 +413,50 @@ private fun ServerItemColumn(
     doubleColumnDisplay: Boolean,
     actions: ServerRowActions
 ) {
-    Column {
-        ServerListItem(
-            row = row,
-            isSelected = isSelected,
-            doubleColumnDisplay = doubleColumnDisplay,
-            actions = actions
-        )
-        ItemDivider()
-    }
+    ServerListItem(
+        row = row,
+        isSelected = isSelected,
+        doubleColumnDisplay = doubleColumnDisplay,
+        actions = actions
+    )
+}
+
+private val ServerCardHorizontalInset = 12.dp
+private val ServerCardVerticalInset = 8.dp
+private val ServerCardSpacing = 8.dp
+
+@Composable
+private fun PaddingValues.plusServerCardInsets(): PaddingValues {
+    val layoutDirection = LocalLayoutDirection.current
+    return PaddingValues(
+        start = calculateStartPadding(layoutDirection) + ServerCardHorizontalInset,
+        top = calculateTopPadding() + ServerCardVerticalInset,
+        end = calculateEndPadding(layoutDirection) + ServerCardHorizontalInset,
+        bottom = calculateBottomPadding() + ServerCardVerticalInset
+    )
+}
+
+// ReorderableListItem and ReorderableGridItem in Components.kt wrap content in a rectangular
+// Surface, so a rounded card inside them would get a square shadow while dragging. This card owns
+// the shape and the drag elevation; the long-press handle still comes from reorderableDragHandle().
+@Composable
+private fun ServerCard(
+    modifier: Modifier = Modifier,
+    isDragging: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val elevation by animateDpAsState(
+        targetValue = if (isDragging) 4.dp else 0.dp,
+        label = "ServerCardElevation"
+    )
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = elevation,
+        content = content
+    )
 }
 
 @Composable
@@ -473,6 +511,7 @@ private fun ServerListItem(
                             .width(4.dp)
                             .fillMaxHeight()
                             .padding(vertical = 10.dp)
+                            .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary)
                     )
                 }
