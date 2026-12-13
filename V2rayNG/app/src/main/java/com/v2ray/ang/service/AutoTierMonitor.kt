@@ -3,6 +3,7 @@ package com.v2ray.ang.service
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.SystemClock
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.CoreConfigManager
@@ -27,18 +28,31 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.supervisorScope
 
+internal class TierUpstream<T : Any> {
+    val current = MutableStateFlow<T?>(null)
+
+    fun available(network: T) {
+        current.value = network
+    }
+
+    fun lost(network: T) {
+        current.compareAndSet(network, null)
+    }
+}
+
 internal class AutoTierMonitor(private val service: CoreVpnService, private val journal: TierJournal) : AutoTierEnv {
     private val connectivity = service.getSystemService(ConnectivityManager::class.java)
 
-    private data class NetworkSignal(val network: Network?, val ready: Boolean)
+    private val upstream = TierUpstream<Network>()
+    private var polling = false
 
-    private fun isUsable(caps: NetworkCapabilities?): Boolean = caps != null &&
-        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-
-    private fun currentSignal(): NetworkSignal {
-        val current = connectivity.activeNetwork ?: return NetworkSignal(null, false)
-        return NetworkSignal(current, isUsable(connectivity.getNetworkCapabilities(current)))
+    private fun currentNetwork(): Network? {
+        val network = (if (polling) connectivity.activeNetwork else upstream.current.value) ?: return null
+        val caps = connectivity.getNetworkCapabilities(network) ?: return null
+        return network.takeIf {
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        }
     }
 
     suspend fun run() = supervisorScope {
@@ -49,36 +63,27 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
             wallClock = System::currentTimeMillis,
             sleep = { delay(it) }
         )
-        val network = MutableStateFlow(currentSignal())
+        // Android can report our own VPN as the default. Match the tunnel's physical
+        // upstream until NetworkMonitor exposes it on every supported Android version.
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+            .build()
         val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(current: Network) {
-                val ready = isUsable(connectivity.getNetworkCapabilities(current))
-                network.value = NetworkSignal(current, ready)
-            }
-
-            override fun onCapabilitiesChanged(current: Network, capabilities: NetworkCapabilities) {
-                val tracked = network.value.network
-                if (current == tracked || current == connectivity.activeNetwork) {
-                    network.value = NetworkSignal(current, isUsable(capabilities))
-                }
-            }
-
-            override fun onLost(lost: Network) {
-                val current = network.value
-                if (current.network == lost) {
-                    network.compareAndSet(current, NetworkSignal(null, false))
-                }
-            }
+            override fun onAvailable(current: Network) = upstream.available(current)
+            override fun onLost(lost: Network) = upstream.lost(lost)
         }
         try {
-            connectivity.registerDefaultNetworkCallback(callback)
+            connectivity.requestNetwork(request, callback)
         } catch (e: RuntimeException) {
             LogUtil.w(AppConfig.TAG, "VPN auto tiers: network registration failed", e)
+            polling = true
             return@supervisorScope engine.run(this, null)
         }
         try {
-            engine.run(this, combine(network, CoreServiceManager.handoverVersion) { net, ver ->
-                TierSignal(net.network, net.ready, ver)
+            engine.run(this, combine(upstream.current, CoreServiceManager.handoverVersion) { net, ver ->
+                TierSignal(net, net != null, ver)
             })
         } finally {
             try {
@@ -121,9 +126,7 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         if (eligible(snapshot.active) != snapshot.config) return false
         if (eligible(target) != candidate) return false
         val network = snapshot.network as? Network ?: return false
-        if (connectivity.activeNetwork != network || !isUsable(connectivity.getNetworkCapabilities(network))) {
-            return false
-        }
+        if (currentNetwork() != network) return false
         if (AutoTierSettings.load() != snapshot.settings) return false
         val selected = snapshot.settings.groupIds
         if (selected.isEmpty()) return false
@@ -141,8 +144,7 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         if (selected.isEmpty()) return null
         val profile = CoreServiceManager.runningVpn ?: return null
         if (MmkvManager.getSelectServer() != profile.guid || eligible(profile.guid) != profile.config) return null
-        val network = connectivity.activeNetwork ?: return null
-        if (!isUsable(connectivity.getNetworkCapabilities(network))) return null
+        val network = currentNetwork() ?: return null
         val currentIds = MmkvManager.decodeSubsList().toSet()
         val groups = selected.filter { it in currentIds }.mapNotNull { id ->
             val sub = MmkvManager.decodeSubscription(id) ?: return@mapNotNull null
