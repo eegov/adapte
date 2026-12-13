@@ -71,7 +71,7 @@ fun MainScreen(
         } else stringResource(R.string.connection_test_fail)
         else -> mainViewModel.formatStatus(status)
     }
-    val selectedGuid = uiState.selectedGuid
+    val selectedGuid = active?.guid ?: uiState.selectedGuid
     val doubleColumnDisplay = uiState.doubleColumnDisplay
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
@@ -111,10 +111,12 @@ fun MainScreen(
     LaunchedEffect(autoTarget, groups) {
         if (autoTarget == null) return@LaunchedEffect
         val index = groups.indexOfFirst { it.id == autoTarget.groupId }
-        if (index < 0 || showSearch || pagerState.isScrollInProgress || drawerState.isOpen) {
+        if (index < 0 || showSearch || pagerState.isScrollInProgress || drawerState.targetValue == DrawerValue.Open ||
+            showDelAllConfirm || showDelDuplicateConfirm || showDelInvalidConfirm || showSubscriptionUpdateDialog ||
+            showRemoveConfirm != null || shareTarget != null || shareQRCodeBitmap != null) {
             mainViewModel.browseServers()
         } else {
-            pagerState.navigateToPageOptimized(index)
+            pagerState.animateScrollToPage(index)
         }
     }
 
@@ -292,7 +294,10 @@ fun MainScreen(
                                 groupId = group.id,
                                 mainViewModel = mainViewModel,
                                 selectedGuid = selectedGuid,
-                                locateTarget = uiState.locateTarget?.takeIf { page == pagerState.settledPage && !pagerState.isScrollInProgress },
+                                locateTarget = uiState.locateTarget?.takeIf {
+                                    group.id == uiState.selectedGroupId && page == pagerState.settledPage &&
+                                        !pagerState.isScrollInProgress
+                                },
                                 doubleColumnDisplay = doubleColumnDisplay,
                                 searchQuery = searchQuery,
                                 onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },

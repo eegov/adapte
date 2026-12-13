@@ -6,6 +6,15 @@ import org.junit.jupiter.api.Test
 
 class AutoFollowTest {
     @Test
+    fun onlyExplicitStartMovesFromUnrelatedTab() {
+        assertEquals("b", followDestination(false, "x", null, "b", "", localStart = true))
+        assertEquals("b", followDestination(false, "", null, "b", "", localStart = true))
+        assertNull(followDestination(false, "x", null, "b", "query", localStart = true))
+        assertNull(followDestination(true, "x", null, "b", "", localStart = true))
+        assertNull(followDestination(false, "x", null, "b", ""))
+    }
+
+    @Test
     fun onlyFollowFromPreviousGroupOrAllWhenIdle() {
         assertEquals("b", followDestination(false, "a", "a", "b", ""))
         assertEquals("a", followDestination(false, "a", "a", "a", ""))

@@ -1,5 +1,10 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -136,6 +141,9 @@ private fun serverProtocolDescription(profile: ProfileItem): String {
     return parts.joinToString(" / ")
 }
 
+private class ProfileFlash(val guid: String)
+private val LocalProfileFlash = compositionLocalOf<ProfileFlash?> { null }
+
 @Composable
 fun GroupPagerPage(
     groupId: String,
@@ -173,19 +181,33 @@ fun GroupPagerPage(
         )
     }
 
-    ServerListPage(
-        rows = groupState.rows,
-        selectedGuid = selectedGuid,
-        locateTarget = groupLocateTarget,
-        canReorder = canReorder,
-        doubleColumnDisplay = doubleColumnDisplay,
-        actions = actions,
-        onLocateHandled = { groupLocateTarget?.let { mainViewModel.onAction(MainAction.LocateHandled(it)) } },
-        onMoveServer = { from, to ->
-            mainViewModel.onAction(MainAction.MoveServer(groupId, from, to))
-        },
-        contentPadding = contentPadding
-    )
+    val flash = remember(groupId) { mutableStateOf<ProfileFlash?>(null) }
+    LaunchedEffect(flash.value) {
+        if (flash.value != null) {
+            kotlinx.coroutines.delay(1000)
+            flash.value = null
+        }
+    }
+    CompositionLocalProvider(LocalProfileFlash provides flash.value) {
+        ServerListPage(
+            rows = groupState.rows,
+            selectedGuid = selectedGuid,
+            locateTarget = groupLocateTarget,
+            canReorder = canReorder,
+            doubleColumnDisplay = doubleColumnDisplay,
+            actions = actions,
+            onLocateHandled = {
+                groupLocateTarget?.let {
+                    flash.value = ProfileFlash(it.serverGuid)
+                    mainViewModel.onAction(MainAction.LocateHandled(it))
+                }
+            },
+            onMoveServer = { from, to ->
+                mainViewModel.onAction(MainAction.MoveServer(groupId, from, to))
+            },
+            contentPadding = contentPadding
+        )
+    }
 }
 
 private class ServerRowActions(
@@ -413,6 +435,14 @@ private fun ServerListItem(
     } else {
         stringResource(R.string.server_test_delay_value, row.testDelayMillis)
     }
+    val flash = LocalProfileFlash.current?.takeIf { it.guid == row.guid }
+    val highlight = remember(row.guid) { Animatable(0f) }
+    LaunchedEffect(flash) {
+        if (flash != null) {
+            highlight.snapTo(0.24f)
+            highlight.animateTo(0f, tween(900))
+        } else highlight.snapTo(0f)
+    }
     val selectedStateDescription = if (isSelected) {
         stringResource(R.string.acc_selected_server)
     } else {
@@ -422,6 +452,7 @@ private fun ServerListItem(
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = highlight.value))
             .semantics {
                 if (selectedStateDescription != null) {
                     stateDescription = selectedStateDescription

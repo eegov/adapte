@@ -72,9 +72,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.PatternSyntaxException
 
 internal fun followDestination(
-    browsing: Boolean, current: String, previous: String?, next: String, query: String
+    browsing: Boolean, current: String, previous: String?, next: String, query: String,
+    localStart: Boolean = false
 ): String? = when {
-    browsing || query.isNotEmpty() || previous.isNullOrEmpty() || next.isEmpty() -> null
+    browsing || query.isNotEmpty() || next.isEmpty() -> null
+    localStart -> next
+    previous.isNullOrEmpty() -> null
     current.isEmpty() -> ""
     current == previous -> next
     else -> null
@@ -266,19 +269,22 @@ class MainViewModel(
                 if (event.started) toastSuccess(R.string.toast_services_success)
                 val guid = event.profile.guid
                 val previous = uiState.value.activeProfile
+                val localStart = event.started && expectedStart == guid && screenVisible
                 if (event.started) {
-                    browsing = false
+                    expectedStart = null
+                    if (localStart) browsing = false
                     history.value = TierHistory()
                 }
                 if (previous?.guid != guid) cancelFollow()
                 updateRunningState(true, event.started || uiState.value.activeProfile?.guid != guid, guid)
                 if (event.started || previous?.guid != guid || profileJob?.isActive != true) {
-                    resolveActiveProfile(guid, previous?.groupId.takeIf { event.profile.autoSwitch && screenVisible && !browsing })
+                    resolveActiveProfile(guid, previous?.groupId.takeIf { event.profile.autoSwitch && screenVisible && !browsing }, localStart)
                 }
             }
             MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
 
             is MainServiceEvent.StateStartFailure -> {
+                expectedStart = null
                 if (!event.message.isNullOrBlank()) {
                     toastError(event.message)
                 } else {
@@ -1142,6 +1148,12 @@ class MainViewModel(
     // ---------- Running state ----------
     private var profileJob: Job? = null
 
+    private var expectedStart: String? = null
+
+    fun expectProfileStart(guid: String?) {
+        expectedStart = guid
+    }
+
     private var navigationVersion = 0L
     private var browsing = false
     private var screenVisible = false
@@ -1149,10 +1161,14 @@ class MainViewModel(
 
     fun setMainVisible(visible: Boolean) {
         screenVisible = visible
-        if (!visible) cancelFollow()
+        if (!visible) {
+            expectedStart = null
+            cancelFollow()
+        }
     }
 
     fun browseServers() {
+        expectedStart = null
         browsing = true
         cancelFollow()
     }
@@ -1163,10 +1179,10 @@ class MainViewModel(
         _uiState.update { if (it.locateTarget?.automatic == true) it.copy(locateTarget = null) else it }
     }
 
-    private fun followSwitch(previous: String, active: ActiveProfile) {
+    private fun followSwitch(previous: String?, active: ActiveProfile, localStart: Boolean) {
         val state = uiState.value
         val destination = followDestination(
-            browsing, state.selectedGroupId, previous, active.groupId, state.searchQuery
+            browsing, state.selectedGroupId, previous, active.groupId, state.searchQuery, localStart
         ) ?: return
         if (!screenVisible || state.groups.none { it.id == destination } || state.locateTarget != null) return
         followJob = viewModelScope.launch {
@@ -1185,7 +1201,7 @@ class MainViewModel(
         }
     }
 
-    private fun resolveActiveProfile(guid: String, previous: String?) {
+    private fun resolveActiveProfile(guid: String, previous: String?, localStart: Boolean) {
         profileJob?.cancel()
         val version = navigationVersion
         profileJob = viewModelScope.launch {
@@ -1204,7 +1220,9 @@ class MainViewModel(
                     selectedGuid = if (selectionBeforeRead == state.selectedGuid) selected else state.selectedGuid
                 )
             }
-            if (previous != null && version == navigationVersion) uiState.value.activeProfile?.let { followSwitch(previous, it) }
+            if ((localStart || previous != null) && version == navigationVersion) {
+                uiState.value.activeProfile?.let { followSwitch(previous, it, localStart) }
+            }
         }
     }
 
