@@ -1,17 +1,38 @@
 package com.v2ray.ang.service
 
 import com.v2ray.ang.dto.TierEvent
+import com.v2ray.ang.dto.TierEventKind
 import com.v2ray.ang.dto.TierHistory
 
 internal class TierJournal {
+    companion object {
+        const val MAX_EVENTS = 100
+        private const val MAX_PROTECTED_DECISIONS = 40
+    }
+
     private val events = ArrayDeque<TierEvent>()
     private var nextRecovery = 0L
     private var confirming = false
     private var version = System.nanoTime()
 
+    private fun isProbe(kind: TierEventKind): Boolean =
+        kind == TierEventKind.CHECK || kind == TierEventKind.DOWNLOAD
+
     @Synchronized
     fun add(event: TierEvent) {
-        if (events.size == 100) events.removeFirst()
+        if (events.size >= MAX_EVENTS) {
+            val probeIndex = if (isProbe(event.kind)) {
+                events.indexOfFirst { isProbe(it.kind) }
+            } else {
+                val decisions = events.count { !isProbe(it.kind) }
+                if (decisions < MAX_PROTECTED_DECISIONS) events.indexOfFirst { isProbe(it.kind) } else 0
+            }
+            if (probeIndex > 0) {
+                events.removeAt(probeIndex)
+            } else {
+                events.removeFirst()
+            }
+        }
         events.addLast(event)
         version++
     }
