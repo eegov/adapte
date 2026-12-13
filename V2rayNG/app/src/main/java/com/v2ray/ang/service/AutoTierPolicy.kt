@@ -11,6 +11,18 @@ import kotlinx.coroutines.launch
 
 internal data class TierGroup(val id: String, val profiles: List<String>)
 
+internal enum class ProbePurpose {
+    ACTIVE,
+    FAILOVER,
+    RECOVERY_SEARCH,
+    RECOVERY_CONFIRM
+}
+
+internal data class PolicyOutcome(
+    val target: String,
+    val recovery: Boolean
+)
+
 internal class AutoTierPolicy(
     private val settings: AutoTierSettings = AutoTierSettings(),
     private val onSearching: (Boolean) -> Unit = {}
@@ -18,6 +30,9 @@ internal class AutoTierPolicy(
     companion object {
         const val SAMPLE_BYTES = 64 * 1024
         const val MAX_CANDIDATES = 3
+        const val RECOVERY_CONFIRM_DELAY_MS = 10_000L
+        const val RECOVERY_MAX_CHECK_MS = 2_000L
+        const val RECOVERY_CONFIRM_MAX_AGE_MS = 60_000L
 
         fun fullSample(input: java.io.InputStream): Boolean {
             val buffer = ByteArray(8192)
@@ -38,35 +53,118 @@ internal class AutoTierPolicy(
 
         fun isEligibleGroup(prevProfile: String?, nextProfile: String?): Boolean =
             prevProfile.isNullOrBlank() && nextProfile.isNullOrBlank()
+
+        fun recoveryLatencyAcceptable(candidateCheckMs: Long, activeCheckMs: Long?): Boolean {
+            if (candidateCheckMs < 0L) return false
+            if (activeCheckMs != null && (activeCheckMs < 0L || activeCheckMs >= 1_500L)) return true
+            return candidateCheckMs < RECOVERY_MAX_CHECK_MS
+        }
     }
 
     private var failures = 0
-    private var nextDownload = 0L
-    var nextRecovery = 0L
-        private set
-    val confirming get() = recovering != null
+    private var nextDownload = Long.MIN_VALUE
+    private var nextRecoveryAt = Long.MIN_VALUE
+    val nextRecovery: Long get() = if (nextRecoveryAt == Long.MIN_VALUE) 0L else nextRecoveryAt.coerceAtLeast(0L)
+    val inFailure: Boolean get() = failures > 0
+    val confirming: Boolean get() = recovering != null
+    val recoveringGuid: String? get() = recovering
     private var recovering: String? = null
+    private var recoveringAt: Long = Long.MIN_VALUE
+    var immediateRecoveryArmed: Boolean = false
+        private set
     private val lastTried = mutableMapOf<String, String>()
     private var lastGroup: String? = null
 
-    val interval get() = (if (failures > 0) settings.retrySeconds else settings.intervalSeconds) * 1000L
+    val interval: Long get() = (if (failures > 0) settings.retrySeconds else settings.intervalSeconds) * 1000L
+
+    fun sleepInterval(now: Long): Long {
+        val base = interval
+        if (failures > 0 || !confirming || nextRecoveryAt == Long.MIN_VALUE) return base
+        val wait = (nextRecoveryAt - now).coerceAtLeast(1L)
+        return minOf(base, wait)
+    }
+
+    fun confirmDelayMs(): Long = minOf(settings.recoverySeconds * 1000L, RECOVERY_CONFIRM_DELAY_MS)
+
+    fun armImmediateRecovery() {
+        immediateRecoveryArmed = true
+        recovering = null
+        recoveringAt = Long.MIN_VALUE
+        nextRecoveryAt = Long.MIN_VALUE
+    }
+
+    fun invalidateRecovering(keepTimer: Boolean = true) {
+        recovering = null
+        recoveringAt = Long.MIN_VALUE
+        if (!keepTimer) {
+            nextRecoveryAt = Long.MIN_VALUE
+        }
+    }
+
+    fun preserveRecoveryFrom(other: AutoTierPolicy) {
+        nextRecoveryAt = other.nextRecoveryAt
+        immediateRecoveryArmed = other.immediateRecoveryArmed
+        lastTried.clear()
+        lastTried.putAll(other.lastTried)
+    }
 
     suspend fun evaluate(
         active: String,
         groups: List<TierGroup>,
         now: Long,
         probe: suspend (guid: String, download: Boolean) -> Boolean
-    ): String? {
+    ): String? = evaluateDecision(active, groups, now) { guid, download, _ ->
+        probe(guid, download)
+    }?.target
+
+    suspend fun evaluateDecision(
+        active: String,
+        groups: List<TierGroup>,
+        now: Long,
+        clock: () -> Long = { now },
+        preferredFirst: (groupId: String, candidates: List<String>, purpose: ProbePurpose) -> List<String> = { _, _, _ -> emptyList() },
+        probe: suspend (guid: String, download: Boolean, purpose: ProbePurpose) -> Boolean
+    ): PolicyOutcome? {
         val rank = groups.indexOfFirst { active in it.profiles }
-        if (rank < 0 || groups.none { group -> group.profiles.any { it != active } }) return null
-        val download = failures > 0 || now >= nextDownload
-        if (!probe(active, download)) {
+        if (rank < 0 || groups.none { group -> group.profiles.any { it != active } }) {
             recovering = null
+            recoveringAt = Long.MIN_VALUE
+            nextRecoveryAt = Long.MIN_VALUE
+            immediateRecoveryArmed = false
+            return null
+        }
+        val download = failures > 0 || nextDownload == Long.MIN_VALUE || now >= nextDownload
+        if (!probe(active, download, ProbePurpose.ACTIVE)) {
             failures = (failures + 1).coerceAtMost(2)
-            if (failures < 2) return null
+            if (failures < 2) {
+                val confirmation = recovering
+                val preferred = if (rank > 0) groups.take(rank) else emptyList()
+                if (confirmation != null &&
+                    nextRecoveryAt != Long.MIN_VALUE &&
+                    now >= nextRecoveryAt &&
+                    recoveringAt != Long.MIN_VALUE &&
+                    now - recoveringAt <= RECOVERY_CONFIRM_MAX_AGE_MS &&
+                    preferred.any { confirmation in it.profiles }
+                ) {
+                    recovering = null
+                    recoveringAt = Long.MIN_VALUE
+                    nextRecoveryAt = now + settings.recoverySeconds * 1000L
+                    if (probe(confirmation, true, ProbePurpose.RECOVERY_CONFIRM)) {
+                        failures = 0
+                        immediateRecoveryArmed = false
+                        return PolicyOutcome(confirmation, recovery = true)
+                    }
+                }
+                return null
+            }
+            val priorityCandidate = recovering?.takeIf { cand -> groups.take(rank).any { cand in it.profiles } }
+            recovering = null
+            recoveringAt = Long.MIN_VALUE
+            immediateRecoveryArmed = false
             return try {
                 onSearching(true)
-                findWorking(groups, active, probe)
+                findWorking(groups, active, ProbePurpose.FAILOVER, priorityCandidate, preferredFirst, probe)
+                    ?.let { PolicyOutcome(it, recovery = false) }
             } finally {
                 onSearching(false)
             }
@@ -74,58 +172,134 @@ internal class AutoTierPolicy(
 
         failures = 0
         if (download) nextDownload = now + settings.downloadSeconds * 1000L
-        if (rank == 0) return null
-        if (nextRecovery == 0L) nextRecovery = now + settings.recoverySeconds * 1000L
-        if (now < nextRecovery) return null
-        nextRecovery = now + settings.recoverySeconds * 1000L
+        if (rank == 0) {
+            recovering = null
+            recoveringAt = Long.MIN_VALUE
+            nextRecoveryAt = Long.MIN_VALUE
+            immediateRecoveryArmed = false
+            return null
+        }
+
         val preferred = groups.take(rank)
+        if (recovering != null && (
+                recoveringAt == Long.MIN_VALUE ||
+                now - recoveringAt > RECOVERY_CONFIRM_MAX_AGE_MS ||
+                preferred.none { recovering in it.profiles }
+            )
+        ) {
+            recovering = null
+            recoveringAt = Long.MIN_VALUE
+        }
+
+        val immediate = immediateRecoveryArmed
+        if (immediate) {
+            immediateRecoveryArmed = false
+            nextRecoveryAt = now
+        } else if (nextRecoveryAt == Long.MIN_VALUE) {
+            nextRecoveryAt = now + settings.recoverySeconds * 1000L
+        }
+        if (now < nextRecoveryAt) return null
+
         val confirmation = recovering
         recovering = null
+        recoveringAt = Long.MIN_VALUE
         if (confirmation != null && preferred.any { confirmation in it.profiles }) {
-            return confirmation.takeIf { probe(it, true) }
+            nextRecoveryAt = now + settings.recoverySeconds * 1000L
+            return if (probe(confirmation, true, ProbePurpose.RECOVERY_CONFIRM)) {
+                PolicyOutcome(confirmation, recovery = true)
+            } else {
+                null
+            }
         }
-        recovering = findWorking(preferred, active, probe)
+
+        val found = findWorking(preferred, active, ProbePurpose.RECOVERY_SEARCH, null, preferredFirst, probe)
+        val finishedAt = clock()
+        if (found != null) {
+            recovering = found
+            recoveringAt = finishedAt
+            nextRecoveryAt = finishedAt + confirmDelayMs()
+        } else {
+            nextRecoveryAt = finishedAt + settings.recoverySeconds * 1000L
+        }
         return null
     }
 
     private suspend fun findWorking(
         groups: List<TierGroup>,
         active: String,
-        probe: suspend (String, Boolean) -> Boolean
+        purpose: ProbePurpose,
+        priorityCandidate: String?,
+        preferredFirst: (groupId: String, candidates: List<String>, purpose: ProbePurpose) -> List<String>,
+        probe: suspend (String, Boolean, ProbePurpose) -> Boolean
     ): String? {
         val start = (groups.indexOfFirst { it.id == lastGroup } + 1) % groups.size
         val batch = mutableMapOf<Int, MutableList<String>>()
+        val cachedQueues = mutableMapOf<Int, ArrayDeque<String>>()
         var remaining = MAX_CANDIDATES
         lastGroup = null
 
-        fun addCandidate(rank: Int): Boolean {
-            val group = groups[rank]
-            val profiles = group.profiles.filterNot { it == active }
-            if (profiles.isEmpty()) return false
-            val previous = lastTried[group.id]
-            val guid = profiles[(profiles.indexOf(previous) + 1) % profiles.size]
+        fun addSpecific(rank: Int, guid: String): Boolean {
             val selected = batch.getOrPut(rank) { mutableListOf() }
             if (guid in selected) return false
             selected.add(guid)
-            lastTried[group.id] = guid
             remaining--
             return true
         }
 
+        if (priorityCandidate != null && priorityCandidate != active) {
+            val pRank = groups.indexOfFirst { priorityCandidate in it.profiles }
+            if (pRank >= 0 && remaining > 0) {
+                addSpecific(pRank, priorityCandidate)
+            }
+        }
+
+        fun addCandidate(rank: Int): Boolean {
+            if (remaining <= 0) return false
+            val group = groups[rank]
+            val profiles = group.profiles.filterNot { it == active }.distinct()
+            if (profiles.isEmpty()) return false
+            val selected = batch.getOrPut(rank) { mutableListOf() }
+            val cached = cachedQueues.getOrPut(rank) {
+                ArrayDeque(preferredFirst(group.id, profiles, purpose).filter { it in profiles && it !in selected })
+            }
+            while (cached.isNotEmpty()) {
+                val cand = cached.removeFirst()
+                if (cand !in selected) {
+                    selected.add(cand)
+                    remaining--
+                    return true
+                }
+            }
+            val previous = lastTried[group.id]
+            val startIndex = (profiles.indexOf(previous) + 1) % profiles.size
+            for (step in profiles.indices) {
+                val guid = profiles[(startIndex + step) % profiles.size]
+                if (guid !in selected) {
+                    selected.add(guid)
+                    lastTried[group.id] = guid
+                    remaining--
+                    return true
+                }
+            }
+            return false
+        }
+
         for (offset in groups.indices) {
+            if (remaining == 0) break
             val rank = (start + offset) % groups.size
+            if (batch[rank]?.isNotEmpty() == true) continue
             if (addCandidate(rank) && remaining == 0) {
                 lastGroup = groups[rank].id
                 break
             }
         }
-        val fillOrder = batch.keys.sortedBy { active in groups[it].profiles }
+        val fillOrder = (batch.keys + groups.indices).distinct().sortedBy { active in groups[it].profiles }
         while (remaining > 0) {
             if (fillOrder.none { addCandidate(it) }) break
         }
         val winner = coroutineScope {
-            val checks = batch.toSortedMap().values.map { profiles ->
-                async { firstWorking(profiles, probe) }
+            val checks = batch.toSortedMap().values.filter { it.isNotEmpty() }.map { profiles ->
+                async { firstWorking(profiles, purpose, probe) }
             }
             try {
                 checks.firstNotNullOfOrNull { it.await() }
@@ -139,11 +313,12 @@ internal class AutoTierPolicy(
 
     private suspend fun firstWorking(
         profiles: List<String>,
-        probe: suspend (String, Boolean) -> Boolean
+        purpose: ProbePurpose,
+        probe: suspend (String, Boolean, ProbePurpose) -> Boolean
     ): String? = coroutineScope {
         val results = Channel<String?>(profiles.size)
         val jobs = profiles.map { guid ->
-            launch { results.send(guid.takeIf { probe(it, true) }) }
+            launch { results.send(guid.takeIf { probe(it, true, purpose) }) }
         }
         try {
             profiles.firstNotNullOfOrNull { results.receive() }

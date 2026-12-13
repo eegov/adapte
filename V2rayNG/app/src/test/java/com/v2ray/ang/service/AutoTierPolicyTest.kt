@@ -84,7 +84,7 @@ class AutoTierPolicyTest {
     @Test
     fun `recovery needs two spaced confirmations for the same profile`() = runBlocking {
         val preferred = mutableListOf<Long>()
-        for (now in listOf(0L, 30000L, 90000L, 120000L, 180000L)) {
+        for (now in listOf(0L, 30000L, 90000L, 99999L, 100000L)) {
             val result = policy.evaluate("b", tiers, now) { guid, bulk ->
                 if (guid == "a") {
                     assertTrue(bulk)
@@ -92,16 +92,38 @@ class AutoTierPolicyTest {
                 }
                 true
             }
-            assertEquals(if (now == 180000L) "a" else null, result)
+            assertEquals(if (now == 100000L) "a" else null, result)
         }
-        assertEquals(listOf(90000L, 180000L), preferred)
+        assertEquals(listOf(90000L, 100000L), preferred)
     }
 
     @Test
     fun `failed recovery is not sticky`() = runBlocking {
-        for (now in listOf(0L, 90000L, 180000L, 270000L)) {
-            assertNull(policy.evaluate("b", tiers, now) { guid, _ -> guid == "b" || now != 180000L })
+        for (now in listOf(0L, 90000L, 100000L, 190000L)) {
+            assertNull(policy.evaluate("b", tiers, now) { guid, _ -> guid == "b" || now != 100000L })
         }
+    }
+
+    @Test
+    fun `immediate recovery checks on first cycle and confirms after short pause`() = runBlocking {
+        val fast = AutoTierPolicy(AutoTierSettings(recoverySeconds = 90))
+        fast.armImmediateRecovery()
+        val probed = mutableListOf<Long>()
+        assertNull(fast.evaluate("b", tiers, 0L) { guid, _ ->
+            if (guid == "a") probed.add(0L)
+            true
+        })
+        assertTrue(fast.confirming)
+        assertEquals(10000L, fast.sleepInterval(0L))
+        assertNull(fast.evaluate("b", tiers, 9999L) { guid, _ ->
+            if (guid == "a") probed.add(9999L)
+            true
+        })
+        assertEquals("a", fast.evaluate("b", tiers, 10000L) { guid, _ ->
+            if (guid == "a") probed.add(10000L)
+            true
+        })
+        assertEquals(listOf(0L, 10000L), probed)
     }
 
     @Test
@@ -197,10 +219,15 @@ class AutoTierPolicyTest {
         assertEquals(12000L, policy.interval)
         assertEquals(listOf(4000L, 24000L), downloads)
         val recovery = AutoTierPolicy(settings) { error("Healthy recovery must remain silent") }
-        for (now in listOf(0L, 14999L, 15000L, 29999L, 30000L)) {
+        for (now in listOf(0L, 14999L, 15000L, 24999L, 25000L)) {
             val result = recovery.evaluate("b", tiers, now) { _, _ -> true }
-            assertEquals(if (now == 30000L) "a" else null, result)
+            assertEquals(if (now == 25000L) "a" else null, result)
         }
+        val shortRecovery = AutoTierPolicy(AutoTierSettings(recoverySeconds = 5))
+        shortRecovery.armImmediateRecovery()
+        assertNull(shortRecovery.evaluate("b", tiers, 0L) { _, _ -> true })
+        assertEquals(5000L, shortRecovery.sleepInterval(0L))
+        assertEquals("a", shortRecovery.evaluate("b", tiers, 5000L) { _, _ -> true })
     }
 
     @Test
