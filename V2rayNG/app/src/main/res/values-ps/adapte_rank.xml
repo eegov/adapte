@@ -1,0 +1,4 @@
+<resources>
+    <string name="tier_rank_hint">یوه یا څو ډلې وټاکئ او د لومړیتوب لپاره یې راکش کړئ. Adapté د ډلې سرورونه پرتله کوي. د سرعت ازموینه د Cloudflare ډاټا کاروي. د بندولو لپاره ټولې ټاکنې لرې کړئ.</string>
+    <string name="tier_faster">چټک سرور</string>
+</resources>

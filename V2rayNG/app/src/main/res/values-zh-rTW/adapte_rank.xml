@@ -1,0 +1,4 @@
+<resources>
+    <string name="tier_rank_hint">選取一個或多個群組，拖曳調整優先順序。Adapté 會比較群組內的伺服器。測速使用 Cloudflare 流量。取消全選可停用。</string>
+    <string name="tier_faster">更快的伺服器</string>
+</resources>

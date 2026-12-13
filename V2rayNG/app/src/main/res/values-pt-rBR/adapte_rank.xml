@@ -1,0 +1,4 @@
+<resources>
+    <string name="tier_rank_hint">Selecione um ou mais grupos e arraste para ordenar. Adapté compara servidores do grupo. Os testes usam dados da Cloudflare. Desmarque tudo para desativar.</string>
+    <string name="tier_faster">Servidor mais rápido</string>
+</resources>

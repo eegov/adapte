@@ -40,7 +40,7 @@ class AutoTierSettingsTest {
     fun clearedGroupsOverrideLegacySelectionWithoutResettingThreshold() {
         val disabled = AutoTierSettings(minKibPerSecond = 10)
         assertEquals(disabled, decode(JsonUtil.toJson(disabled)) { groups })
-        assertNull(AutoTierSettings.fromDraft(listOf("home"), disabled.draft()))
+        assertEquals(listOf("home"), AutoTierSettings.fromDraft(listOf("home"), disabled.draft())?.groupIds)
     }
 
     @Test

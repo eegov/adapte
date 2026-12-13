@@ -3,7 +3,7 @@ package com.v2ray.ang.dto
 import java.io.Serializable
 
 enum class TierEventKind {
-    NETWORK, OFFLINE, CHECK, DOWNLOAD, SEARCH, SWITCH, SWITCH_FAILED, ROLLBACK, RECOVERY
+    NETWORK, OFFLINE, CHECK, DOWNLOAD, SEARCH, FASTER, SWITCH, SWITCH_FAILED, ROLLBACK, RECOVERY
 }
 
 enum class ProbeOutcome { OK, ERROR, TIMEOUT, TLS, SLOW }

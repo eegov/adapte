@@ -1,0 +1,4 @@
+<resources>
+    <string name="tier_rank_hint">Select one or more groups. Drag to set priority. Adapté compares servers within each group. Speed tests use Cloudflare data. Clear all to disable.</string>
+    <string name="tier_faster">Faster server</string>
+</resources>

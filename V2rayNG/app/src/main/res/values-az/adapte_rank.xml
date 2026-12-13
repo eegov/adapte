@@ -1,0 +1,4 @@
+<resources>
+    <string name="tier_rank_hint">Bir və ya bir neçə qrup seçin və prioritetə görə sürükləyin. Adapté qrupdakı serverləri müqayisə edir. Sürət testi Cloudflare trafiki işlədir. Söndürmək üçün bütün seçimləri silin.</string>
+    <string name="tier_faster">Daha sürətli server</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="tier_rank_hint">选择一个或多个组，拖动调整优先级。Adapté 会比较组内服务器。测速使用 Cloudflare 流量。取消全选可停用。</string>
+    <string name="tier_faster">更快的服务器</string>
+</resources>
