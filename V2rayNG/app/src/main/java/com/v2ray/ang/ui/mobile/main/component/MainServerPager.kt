@@ -165,6 +165,7 @@ fun GroupPagerPage(
     groupId: String,
     mainViewModel: MainViewModel,
     byLatency: Boolean,
+    latencyRevision: Long,
     freezeOrder: Boolean,
     locateVersion: Long,
     selectedGuid: String?,
@@ -211,7 +212,7 @@ fun GroupPagerPage(
     val gridState = rememberLazyGridState()
     val frozen by rememberUpdatedState(freezeOrder || flash.value != null)
     val order = remember(groupId, byLatency) { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(groupState.rows, byLatency) {
+    LaunchedEffect(groupState.rows, byLatency, latencyRevision) {
         if (!byLatency) return@LaunchedEffect
         val idle = snapshotFlow { !frozen && !listState.isScrollInProgress && !gridState.isScrollInProgress }
         idle.first { it }

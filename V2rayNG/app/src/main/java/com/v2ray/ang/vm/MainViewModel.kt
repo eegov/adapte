@@ -1142,7 +1142,8 @@ class MainViewModel(
     }
 
     private fun onTestsFinished(requestId: String) {
-        if (testRequests.completeBulk(requestId) == null) return
+        val completed = testRequests.completeBulk(requestId) ?: return
+        if (!completed.reportOnly) _uiState.update { it.copy(latencyRevision = it.latencyRevision + 1) }
         resetTestStatus()
         viewModelScope.launch(ioDispatcher) {
             cacheMutex.withLock { groupDataCache.clear() }
@@ -1204,7 +1205,6 @@ class MainViewModel(
 
     private var navigationVersion = 0L
     private var browsing = false
-    internal val isBrowsingServers get() = browsing
     private var screenVisible = false
     private var followJob: Job? = null
 

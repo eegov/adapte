@@ -89,6 +89,8 @@ internal class FakeAutoTierEnv(
     var switchSucceeds: Boolean = true
     var triggerRollbackOnFail: Boolean = false
     var useLimiter: Boolean = true
+    var checkUrl = "https://check.example/first"
+    override fun delayTestUrl() = checkUrl
     val signals = MutableStateFlow(TierSignal(initialNetwork, true, 0L))
     val switches = mutableListOf<Triple<Long, String, String>>()
     val probeLog = mutableListOf<Triple<Long, String, Boolean>>()
@@ -137,7 +139,7 @@ internal class FakeAutoTierEnv(
         val cfg = profiles[active]?.takeIf(AutoTierPolicy::isEligibleProfile) ?: return null
         val activeGroups = groups.filter { it.id in settings.groupIds }
         if (activeGroups.none { g -> g.profiles.any { it != active } }) return null
-        return TierSnapshot(runToken, active, cfg, net, settings, activeGroups)
+        return TierSnapshot(runToken, active, cfg, net, settings, activeGroups, delayTestUrl())
             .takeIf { it.contains(active, cfg) }
     }
 
@@ -482,6 +484,80 @@ class AutoTierEngineTest {
     }
 
     @Test
+    fun `a response from an old check URL cannot be used for a new URL`() = runBlocking {
+        val clock = VirtualClock()
+        val groups = listOf(TierGroup("single", listOf("a", "b")))
+        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = listOf("single")), groups, "a", "wifi")
+        var attempted = false
+        env.probeHandler = { _, guid, _ ->
+            if (guid == "b") {
+                if (!attempted) {
+                    attempted = true
+                    clock.sleep(500)
+                } else clock.sleep(5_000)
+            }
+            TierSample(50L, ProbeOutcome.OK)
+        }
+        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        clock.advanceBy(200)
+        assertTrue(attempted)
+        env.checkUrl = "https://check.example/second"
+        clock.advanceBy(1_000)
+        val profile = env.profiles.getValue("b")
+        for (url in listOf("https://check.example/first", env.checkUrl)) {
+            val condition = ProbeCondition(url, env.settings.timeoutSeconds)
+            assertEquals(null, engine.cache.freshCheck("b", "wifi", profile, condition, clock.now))
+        }
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `handover during recovery confirmation repeats verification promptly`() = runBlocking {
+        val clock = VirtualClock()
+        val groups = listOf(TierGroup("primary", listOf("p1")), TierGroup("backup", listOf("b1")))
+        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = listOf("primary", "backup")), groups, "b1", "mobile")
+        var downloads = 0
+        env.probeHandler = { net, guid, download ->
+            if (net == "wifi" && guid == "p1" && download && ++downloads == 2) clock.sleep(2_000)
+            TierSample(100L, ProbeOutcome.OK)
+        }
+        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        clock.advanceBy(1_000)
+        env.setNetwork("wifi", isReady = true)
+        clock.advanceBy(10_500)
+        assertEquals(2, downloads)
+        env.setNetwork("wifi", isReady = true, bumpHandover = true)
+        clock.advanceBy(11_000)
+        assertEquals("p1", env.active)
+        assertEquals(4, downloads)
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `discovery leaves a slot for the active check when native calls hang`() = runBlocking {
+        val clock = VirtualClock()
+        val groups = listOf(TierGroup("single", listOf("a", "b", "c", "d")))
+        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = listOf("single"), timeoutSeconds = 2), groups, "a", "wifi")
+        val gate = CompletableDeferred<Unit>()
+        env.probeHandler = { _, guid, _ ->
+            if (guid != "a") withContext(NonCancellable) { gate.await() }
+            TierSample(50L, ProbeOutcome.OK)
+        }
+        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.advanceBy(35_000)
+            assertEquals(2, env.limiter.inFlight)
+            assertTrue(env.probeLog.any { it.second == "a" && it.first >= 30_000 })
+        } finally {
+            gate.complete(Unit)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
     fun `jni limit never exceeds 3 including calls that outlive timeout`() = runBlocking {
         val clock = VirtualClock()
         val ids = (0 until 12).map { "p$it" }
@@ -502,7 +578,6 @@ class AutoTierEngineTest {
         val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
         val job = launch { engine.run(this, env.signals) }
         clock.advanceBy(10_000)
-        // 2 slots are still held by stuck p1 & p2; discovery uses at most 1 remaining slot -> total <= 3
         assertEquals(2, env.limiter.inFlight)
         assertTrue(env.maxObservedNativeConcurrency.get() <= AutoTierPolicy.MAX_CANDIDATES)
         // Verify other peers still get probed via the 1 remaining slot without deadlock
@@ -569,7 +644,7 @@ class AutoTierEngineTest {
                 break
             }
         }
-        assertTrue(initialFinishedAt in 1_000L..65_000L, "Initial pass finished at ${initialFinishedAt}ms")
+        assertTrue(initialFinishedAt in 1_000L..85_000L, "Initial pass finished at ${initialFinishedAt}ms")
         // Zero probes for ineligible p50
         assertFalse(env.probeLog.any { it.second == "p50" })
         // Zero 64 KiB downloads for non-active profiles during background discovery!
@@ -618,8 +693,6 @@ class AutoTierEngineTest {
         // Verify p10 was rechecked after FAILURE_TTL_MS and is now cached OK
         assertTrue(steadyProbes.any { it.second == "p10" }, "Failed node p10 must be rechecked periodically")
         assertTrue(env.maxObservedNativeConcurrency.get() <= AutoTierPolicy.MAX_CANDIDATES)
-        // Verify exact measured budgets on virtual time: initial pass <=60s (measured 47s, 98 peer CHECKs, 0 peer DOWNLOADs),
-        // steady state <=120 peer CHECKs/hour (measured 104/h, 0 peer DOWNLOADs) + healthy active tunnel checks
         assertTrue(initialTotalChecks in 98..105, "Initial total checks=$initialTotalChecks")
         assertTrue(steadyActiveChecks in 100..125, "Steady active checks=$steadyActiveChecks")
         assertTrue(steadyActiveDownloads in 10..14, "Steady active downloads=$steadyActiveDownloads")
@@ -656,8 +729,6 @@ class AutoTierEngineTest {
         clock.advanceBy(1_000)
 
         // Switch to wifi2: p0..p98 are dead, only tail p99 works!
-        // Cycle 1 tests p0..p2 (fail), then idle discovery scans p3..p99 in ~45s,
-        // and next recovery cycle at ~90s picks cached p99 first and confirms 10s later (~100s total vs ~48 min!).
         env.setNetwork("wifi2", true, bumpHandover = true)
         clock.advanceBy(130_000)
         assertEquals("p99", env.active, "Must discover tail p99 and recover within ~2 minutes")

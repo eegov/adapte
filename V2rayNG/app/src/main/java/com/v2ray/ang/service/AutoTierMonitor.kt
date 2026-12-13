@@ -150,7 +150,7 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
             TierGroup(id, MmkvManager.decodeServerList(id))
         }
         if (groups.none { group -> group.profiles.any { it != profile.guid } }) return null
-        return TierSnapshot(profile, profile.guid, profile.config, network, settings, groups)
+        return TierSnapshot(profile, profile.guid, profile.config, network, settings, groups, delayTestUrl())
             .takeIf { it.contains(profile.guid, profile.config) }
     }
 
@@ -169,7 +169,7 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         val url = if (download) {
             "https://speed.cloudflare.com/__down?bytes=${AutoTierPolicy.SAMPLE_BYTES}"
         } else {
-            SettingsManager.getDelayTestUrl()
+            snapshot.checkUrl
         }
         currentCoroutineContext().ensureActive()
         val ms = if (download && active && localProxyAvailable()) {

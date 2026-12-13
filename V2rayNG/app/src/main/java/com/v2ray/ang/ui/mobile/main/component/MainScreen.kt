@@ -160,7 +160,8 @@ fun MainScreen(
                 val currentGroups = latestGroups
                 val state = mainViewModel.uiState.value
                 if (page in currentGroups.indices && state.locateTarget == null && !state.following &&
-                    mainViewModel.isBrowsingServers && currentGroups[page].id != state.selectedGroupId) {
+                    currentGroups[page].id != state.selectedGroupId) {
+                    mainViewModel.browseServers()
                     onAction(MainAction.SelectGroup(currentGroups[page].id))
                 }
             }
@@ -329,6 +330,7 @@ fun MainScreen(
                                 mainViewModel = mainViewModel,
                                 selectedGuid = selectedGuid,
                                 byLatency = uiState.byLatency,
+                                latencyRevision = uiState.latencyRevision,
                                 freezeOrder = touchingRows || pagerState.isScrollInProgress || uiState.isTesting ||
                                     uiState.following || target != null,
                                 locateVersion = uiState.locateVersion,

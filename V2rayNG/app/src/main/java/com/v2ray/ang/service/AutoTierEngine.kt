@@ -31,7 +31,8 @@ internal data class TierSnapshot(
     val config: ProfileItem,
     val network: Any,
     val settings: AutoTierSettings,
-    val groups: List<TierGroup>
+    val groups: List<TierGroup>,
+    val checkUrl: String
 ) {
     fun contains(guid: String, item: ProfileItem): Boolean {
         val group = item.subscriptionId.ifBlank { AppConfig.DEFAULT_SUBSCRIPTION_ID }
@@ -89,6 +90,7 @@ internal class AutoTierEngine(
     }
 
     private var policy = AutoTierPolicy()
+    private var policyCheckUrl: String? = null
     private var policySettings: AutoTierSettings? = null
     private var policyActive: String? = null
     private var policyConfig: ProfileItem? = null
@@ -239,7 +241,10 @@ internal class AutoTierEngine(
 
     private fun syncSnapshotState(snapshot: TierSnapshot) {
         val networkSwitched = policyNetwork != null && policyNetwork != snapshot.network
-        val identityChanged = policySettings != snapshot.settings ||
+        val checkChanged = policyCheckUrl != snapshot.checkUrl
+        if (checkChanged || policySettings != snapshot.settings) cache.clear()
+        policyCheckUrl = snapshot.checkUrl
+        val identityChanged = checkChanged || policySettings != snapshot.settings ||
             policyActive != snapshot.active ||
             policyConfig != snapshot.config ||
             policyNetwork != snapshot.network
@@ -544,7 +549,7 @@ internal class AutoTierEngine(
             if (remaining <= 0L) break
             if (!stillCurrent(snapshot)) throw StaleProbe()
 
-            val freeSlots = (AutoTierPolicy.MAX_CANDIDATES - env.inFlightNativeProbes()).coerceAtLeast(0)
+            val freeSlots = (AutoTierPolicy.MAX_CANDIDATES - 1 - env.inFlightNativeProbes()).coerceAtLeast(0)
             if (freeSlots == 0) {
                 sleep(minOf(1_000L, remaining))
                 continue
@@ -595,7 +600,7 @@ internal class AutoTierEngine(
     private class StaleProbe : Exception()
 
     private fun checkCondition(snapshot: TierSnapshot): ProbeCondition =
-        ProbeCondition(url = env.delayTestUrl(), timeoutSeconds = snapshot.settings.timeoutSeconds, minKibPerSecond = 0)
+        ProbeCondition(url = snapshot.checkUrl, timeoutSeconds = snapshot.settings.timeoutSeconds, minKibPerSecond = 0)
 
     private fun downloadCondition(snapshot: TierSnapshot): ProbeCondition =
         ProbeCondition(

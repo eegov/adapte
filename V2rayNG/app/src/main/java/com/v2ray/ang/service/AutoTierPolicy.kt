@@ -146,10 +146,11 @@ internal class AutoTierPolicy(
                     now - recoveringAt <= RECOVERY_CONFIRM_MAX_AGE_MS &&
                     preferred.any { confirmation in it.profiles }
                 ) {
+                    val passed = probe(confirmation, true, ProbePurpose.RECOVERY_CONFIRM)
                     recovering = null
                     recoveringAt = Long.MIN_VALUE
                     nextRecoveryAt = now + settings.recoverySeconds * 1000L
-                    if (probe(confirmation, true, ProbePurpose.RECOVERY_CONFIRM)) {
+                    if (passed) {
                         failures = 0
                         immediateRecoveryArmed = false
                         return PolicyOutcome(confirmation, recovery = true)
@@ -201,11 +202,12 @@ internal class AutoTierPolicy(
         if (now < nextRecoveryAt) return null
 
         val confirmation = recovering
-        recovering = null
-        recoveringAt = Long.MIN_VALUE
         if (confirmation != null && preferred.any { confirmation in it.profiles }) {
+            val passed = probe(confirmation, true, ProbePurpose.RECOVERY_CONFIRM)
+            recovering = null
+            recoveringAt = Long.MIN_VALUE
             nextRecoveryAt = now + settings.recoverySeconds * 1000L
-            return if (probe(confirmation, true, ProbePurpose.RECOVERY_CONFIRM)) {
+            return if (passed) {
                 PolicyOutcome(confirmation, recovery = true)
             } else {
                 null
