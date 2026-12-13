@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,7 +49,7 @@ import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 @Composable
@@ -116,30 +117,35 @@ fun MainScreen(
         pageCount = { groups.size.coerceAtLeast(1) }
     )
 
+    val activity = LocalActivity.current
     LifecycleStartEffect(mainViewModel) {
         mainViewModel.setMainVisible(true)
-        onStopOrDispose { mainViewModel.setMainVisible(false) }
-    }
-
-    val autoTarget = uiState.locateTarget?.takeIf { it.automatic }
-    LaunchedEffect(autoTarget, groups) {
-        if (autoTarget == null) return@LaunchedEffect
-        val index = groups.indexOfFirst { it.id == autoTarget.groupId }
-        if (index < 0 || showSearch || pagerState.isScrollInProgress || drawerState.targetValue == DrawerValue.Open ||
-            showDelAllConfirm || showDelDuplicateConfirm || showDelInvalidConfirm || showSubscriptionUpdateDialog ||
-            showRemoveConfirm != null || shareTarget != null || shareQRCodeBitmap != null) {
-            mainViewModel.browseServers()
-        } else {
-            pagerState.animateScrollToPage(index)
+        onStopOrDispose {
+            if (activity?.isChangingConfigurations != true) mainViewModel.setMainVisible(false)
         }
     }
 
-    LaunchedEffect(groups, uiState.selectedGroupId) {
-        if (groups.isEmpty() || autoTarget != null) return@LaunchedEffect
-        val selectedIndex = groups.indexOfFirst { it.id == uiState.selectedGroupId }
-            .takeIf { it >= 0 } ?: 0
-        if (!pagerState.isScrollInProgress && pagerState.settledPage != selectedIndex) {
-            pagerState.scrollToPage(selectedIndex)
+    var touchingRows by remember { mutableStateOf(false) }
+    val target = uiState.locateTarget
+    val blocked = touchingRows || showSearch || drawerState.targetValue == DrawerValue.Open ||
+        showDelAllConfirm || showDelDuplicateConfirm || showDelInvalidConfirm || showSubscriptionUpdateDialog ||
+        showRemoveConfirm != null || shareTarget != null || shareQRCodeBitmap != null
+    val groupIds = groups.map { it.id }
+    LaunchedEffect(target, uiState.locateVersion, groupIds, blocked, uiState.selectedGroupId, uiState.following) {
+        if (groups.isEmpty()) return@LaunchedEffect
+        if (target != null) {
+            if (blocked) return@LaunchedEffect
+            val index = groupIds.indexOf(target.groupId)
+            if (index < 0) return@LaunchedEffect
+            // A previous programmatic scroll may still be unwinding. Only user input opts out.
+            pagerState.animateScrollToPage(index)
+            if (mainViewModel.uiState.value.locateTarget === target && pagerState.settledPage == index &&
+                mainViewModel.uiState.value.selectedGroupId != target.groupId) {
+                onAction(MainAction.SelectGroup(target.groupId))
+            }
+        } else if (!touchingRows && !uiState.following && !pagerState.isScrollInProgress) {
+            val index = groupIds.indexOf(uiState.selectedGroupId)
+            if (index >= 0 && pagerState.settledPage != index) pagerState.scrollToPage(index)
         }
     }
 
@@ -149,10 +155,13 @@ fun MainScreen(
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }
-            .distinctUntilChanged()
+            .drop(1)
             .collect { page ->
                 val currentGroups = latestGroups
-                if (page in currentGroups.indices) {
+                val state = mainViewModel.uiState.value
+                if (page in currentGroups.indices && state.locateTarget == null && !state.following &&
+                    currentGroups[page].id != state.selectedGroupId) {
+                    mainViewModel.browseServers()
                     onAction(MainAction.SelectGroup(currentGroups[page].id))
                 }
             }
@@ -215,6 +224,10 @@ fun MainScreen(
             topBar = {
                 MainTopBar(
                     onDiagnostics = { diagnostics = true },
+                    byLatency = uiState.byLatency,
+                    onToggleLatency = mainViewModel::toggleLatencyOrder,
+                    canTestGroup = !uiState.isTesting && uiState.selectedGroupId.isNotEmpty(),
+                    onTestGroup = { tcp -> mainViewModel.testReport(uiState.selectedGroupId, tcp) },
                     isLoading = isLoading,
                     showSearch = showSearch,
                     searchQuery = searchQuery,
@@ -236,7 +249,10 @@ fun MainScreen(
                             MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
                             MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
                             MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                            MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
+                            MainMoreMenuAction.LocateSelected -> {
+                                showSearch = false
+                                onAction(MainAction.LocateSelectedServer)
+                            }
                             MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
                             MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
                             MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
@@ -285,17 +301,22 @@ fun MainScreen(
                             modifier = Modifier.fillMaxSize().pointerInput(mainViewModel) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                    if (mainViewModel.uiState.value.locateTarget?.automatic == true) {
-                                        mainViewModel.browseServers()
+                                    touchingRows = true
+                                    try {
+                                        val state = mainViewModel.uiState.value
+                                        if (state.following || state.locateTarget != null) mainViewModel.browseServers()
+                                        var dragged = false
+                                        do {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!dragged && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                                dragged = true
+                                                mainViewModel.browseServers()
+                                            }
+                                        } while (change.pressed)
+                                    } finally {
+                                        touchingRows = false
                                     }
-                                    do {
-                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                            mainViewModel.browseServers()
-                                            break
-                                        }
-                                    } while (change.pressed)
                                 }
                             },
                             userScrollEnabled = true,
@@ -308,13 +329,21 @@ fun MainScreen(
                                 groupId = group.id,
                                 mainViewModel = mainViewModel,
                                 selectedGuid = selectedGuid,
+                                byLatency = uiState.byLatency,
+                                latencyRevision = uiState.latencyRevision,
+                                freezeOrder = touchingRows || pagerState.isScrollInProgress || uiState.isTesting ||
+                                    uiState.following || target != null,
+                                locateVersion = uiState.locateVersion,
                                 locateTarget = uiState.locateTarget?.takeIf {
-                                    group.id == uiState.selectedGroupId && page == pagerState.settledPage &&
+                                    !blocked && bottomBarHeightPx > 0 && group.id == uiState.selectedGroupId && page == pagerState.settledPage &&
                                         !pagerState.isScrollInProgress
                                 },
                                 doubleColumnDisplay = doubleColumnDisplay,
                                 searchQuery = searchQuery,
-                                onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                onSelectServer = { guid ->
+                                    mainViewModel.browseServers()
+                                    onAction(MainAction.SelectServer(guid))
+                                },
                                 onEditServer = { guid, profile -> onAction(MainAction.EditServer(guid, profile)) },
                                 onShareServer = { guid, profile ->
                                     shareTarget = Triple(guid, profile, false)
@@ -340,7 +369,10 @@ fun MainScreen(
                     } else active?.name.orEmpty(),
                     groupName = groups.firstOrNull { it.id.isNotEmpty() && it.id == active?.groupId }?.remarks.orEmpty(),
                     isRunning = isRunning,
-                    onAction = onAction,
+                    onAction = { action ->
+                        if (action == MainAction.LocateSelectedServer) showSearch = false
+                        onAction(action)
+                    },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .onSizeChanged { bottomBarHeightPx = it.height }

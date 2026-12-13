@@ -8,6 +8,14 @@ enum class TierEventKind {
 
 enum class ProbeOutcome { OK, ERROR, TIMEOUT, TLS, SLOW }
 
+data class TierDecision(
+    val previousGuid: String,
+    val previousCheckMs: Long? = null,
+    val candidateCheckMs: Long? = null,
+    val candidateDownloadMs: Long? = null,
+    val recovery: Boolean = false
+) : Serializable
+
 data class TierEvent(
     val kind: TierEventKind,
     val time: Long = System.currentTimeMillis(),
@@ -15,7 +23,8 @@ data class TierEvent(
     val groupId: String = "",
     val rank: Int = 0,
     val elapsed: Long = -1,
-    val outcome: ProbeOutcome = ProbeOutcome.OK
+    val outcome: ProbeOutcome = ProbeOutcome.OK,
+    val decision: TierDecision? = null
 ) : Serializable
 
 data class TierHistory(

@@ -18,8 +18,20 @@ internal data class ServerReport(val rows: List<ReportRow>) {
     val failed = rows.size - missing - passed
     val timeout = rows.count { it.result == ProbeOutcome.TIMEOUT }
 
-    fun byLatency(): List<ReportRow> =
-        rows.sortedBy { if (it.result == ProbeOutcome.OK) it.test.testDelayMillis else Long.MAX_VALUE }
+    // Only the most recently tested known method is comparable. Legacy results keep their position in the tail.
+    private val method = rows.asSequence().map { it.test }
+        .filter { it.method == "TCP" || it.method == "HTTP" }
+        .maxByOrNull { it.testedAt }?.method
+
+    fun byLatency(): List<ReportRow> = rows.sortedBy {
+        if (method != null && it.test.method == method && it.result == ProbeOutcome.OK) it.test.testDelayMillis
+        else Long.MAX_VALUE
+    }
+
+    fun displayOrder(): List<String> = rows.asSequence()
+        .filter { method != null && it.test.method == method && it.result == ProbeOutcome.OK && it.test.testDelayMillis > 0 }
+        .sortedBy { it.test.testDelayMillis }
+        .map { it.guid }.toList()
 
     fun sortedGuids(current: List<String>): List<String> {
         val delays = rows.filter { it.result == ProbeOutcome.OK }.associate { it.guid to it.test.testDelayMillis }

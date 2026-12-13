@@ -15,4 +15,16 @@
     <string name="diag_offline">Sem rede</string>
     <string name="diag_download">Transferência</string>
     <string name="diag_empty">Sem eventos</string>
+    <string name="by_latency">Por latência</string>
+    <string name="diag_full_group">Testar todo o grupo sem guardar</string>
+    <string name="diag_filtered">Apenas resultados da pesquisa</string>
+    <string name="diag_saved">Resultados guardados</string>
+    <string name="diag_http">HTTP pelo perfil</string>
+    <string name="diag_previous_http">HTTP pelo perfil anterior</string>
+    <string name="diag_probe">Teste de 64 KiB</string>
+    <string name="diag_switch_time">Tempo de mudança</string>
+    <string name="diag_returned">Regresso confirmado</string>
+    <string name="diag_starting">A iniciar…</string>
+    <string name="traffic_proxy">Proxy</string>
+    <string name="traffic_direct">Direto</string>
 </resources>

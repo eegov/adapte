@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -69,16 +70,29 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.PatternSyntaxException
 
+internal fun MainUiState.followOrigin(next: RunningProfile, visible: Boolean, browsing: Boolean): ActiveProfile? =
+    activeProfile?.takeIf {
+        visible && !browsing && searchQuery.isEmpty() && next.autoSwitch && it.guid != next.guid &&
+            (following || selectedGroupId.isEmpty() || it.groupId.isEmpty() || it.groupId == selectedGroupId)
+    }
+
+internal fun MainUiState.showsTarget(target: LocateTarget): Boolean =
+    locateTarget === target && selectedGroupId == target.groupId &&
+        (!target.automatic || activeProfile?.guid == target.serverGuid)
+
 internal fun followDestination(
     browsing: Boolean, current: String, previous: String?, next: String, query: String,
-    localStart: Boolean = false
+    localStart: Boolean = false, continuing: Boolean = false
 ): String? = when {
     browsing || query.isNotEmpty() || next.isEmpty() -> null
     localStart -> next
-    previous.isNullOrEmpty() -> null
+    previous == null -> null
+    continuing -> if (current.isEmpty()) "" else next
+    previous.isEmpty() -> null
     current.isEmpty() -> ""
     current == previous -> next
     else -> null
@@ -269,17 +283,21 @@ class MainViewModel(
             is MainServiceEvent.StateRunning -> {
                 if (event.started) toastSuccess(R.string.toast_services_success)
                 val guid = event.profile.guid
-                val previous = uiState.value.activeProfile
+                val before = uiState.value
+                val previous = before.activeProfile
                 val localStart = event.started && expectedStart == guid && screenVisible
                 if (event.started) {
                     expectedStart = null
                     if (localStart) browsing = false
                     history.value = TierHistory()
                 }
-                if (previous?.guid != guid) cancelFollow()
-                updateRunningState(true, event.started || uiState.value.activeProfile?.guid != guid, guid)
-                if (event.started || previous?.guid != guid || profileJob?.isActive != true) {
-                    resolveActiveProfile(guid, previous?.groupId.takeIf { event.profile.autoSwitch && screenVisible && !browsing }, localStart)
+                val changed = previous?.guid != guid
+                val continuing = before.following
+                if (changed || localStart) cancelFollow()
+                updateRunningState(true, event.started || changed, guid)
+                if (changed || localStart || profileJob?.isActive != true) {
+                    val origin = before.followOrigin(event.profile, screenVisible, browsing)
+                    resolveActiveProfile(guid, origin, localStart, continuing)
                 }
             }
             MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
@@ -629,11 +647,14 @@ class MainViewModel(
                 groupServerFlows.keys.removeAll { it !in validIds }
                 groupLoadMutexes.keys.removeAll { it !in validIds }
 
+                val selectedGuid = getSelectServer()
+                ensureActive()
                 _uiState.update {
+                    // A gesture or a confirmed switch may have selected another valid tab during reload.
                     it.copy(
                         groups = groups,
-                        selectedGroupId = selectedGroup,
-                        selectedGuid = getSelectServer(),
+                        selectedGroupId = it.selectedGroupId.takeIf(validIds::contains) ?: selectedGroup,
+                        selectedGuid = selectedGuid,
                     )
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
@@ -843,6 +864,7 @@ class MainViewModel(
     }
 
     private fun sortByTestResultsAsync() {
+        val version = navigationVersion
         launchLoading {
             withContext(ioDispatcher) {
                 try {
@@ -853,7 +875,14 @@ class MainViewModel(
                     val firstServer = loadGroup(selectedGroup).firstOrNull()?.guid
                     if (firstServer != null) {
                         val target = LocateTarget(selectedGroup, firstServer)
-                        _uiState.update { it.copy(locateTarget = target) }
+                        withContext(Dispatchers.Main) {
+                            if (version == navigationVersion && !uiState.value.following && uiState.value.locateTarget == null) {
+                                followJob = viewModelScope.launch {
+                                    _uiState.update { it.copy(locateTarget = target) }
+                                    expireTarget(target)
+                                }
+                            }
+                        }
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -951,7 +980,7 @@ class MainViewModel(
         val groupId = action.groupId
         val groupFlow = groupUiFlows[groupId] ?: return
         val current = groupFlow.value
-        if (!current.canReorder(groupId, uiState.value.searchQuery)) return
+        if (uiState.value.byLatency || !current.canReorder(groupId, uiState.value.searchQuery)) return
         groupFlow.value = current.moveServer(action.fromGuid, action.toGuid) ?: return
         // Keep immediate D-pad feedback, but apply queued moves by GUID to the stored index.
         val previousPersistenceJob = serverOrderPersistenceJobs[groupId]
@@ -1006,83 +1035,73 @@ class MainViewModel(
     private val lastReport = MutableStateFlow<MainTestRequests.Bulk?>(null)
     internal val reportRun = lastReport.asStateFlow()
 
-    internal suspend fun readReport(group: String, run: String?): ServerReport = withContext(ioDispatcher) {
+    fun toggleLatencyOrder() {
+        _uiState.update { it.copy(byLatency = !it.byLatency) }
+    }
+
+    internal suspend fun latencyOrder(rows: List<ServerRowUiModel>) = withContext(ioDispatcher) {
+        ServerReport(rows.map { row ->
+            ensureActive()
+            ReportRow(row.guid, row.remarks, decodeAffiliationInfo(row.guid) ?: ServerAffiliationInfo())
+        }).displayOrder()
+    }
+
+    internal suspend fun readReport(group: String, run: MainTestRequests.Bulk?): ServerReport = withContext(ioDispatcher) {
         ServerReport(getServerGuidList(group).distinct().map { id ->
-            val test = if (run == null) decodeAffiliationInfo(id) else reportResults[id]
+            val test = if (run?.reportOnly == true) reportResults[id] else decodeAffiliationInfo(id)
             ReportRow(id, decodeServerConfig(id)?.remarks.orEmpty(), test ?: ServerAffiliationInfo())
-        }).forRun(run)
+        }).forRun(run?.id)
     }
 
     internal suspend fun eventNames(ids: Set<String>) = withContext(ioDispatcher) {
         ids.associateWith { decodeServerConfig(it)?.remarks.orEmpty() }
     }
 
-    internal fun testReport(group: String, tcp: Boolean, ids: List<String>) {
-        if (testRequests.isTesting || ids.isEmpty() || group.isEmpty()) return
-        val request = testRequests.beginBulk(group)
+    internal fun testReport(group: String, tcp: Boolean) {
+        if (testRequests.isTesting || group.isEmpty()) return
+        val request = testRequests.beginBulk(group, reportOnly = true)
         reportResults.clear()
         lastReport.value = request
         _uiState.update { it.copy(isTesting = true, status = MainStatus.Testing) }
         sendMsg2TestService(TestServiceMessage(
             key = AppConfig.MSG_MEASURE_CONFIG_START, subscriptionId = group,
-            serverGuids = ids, onlyTcp = tcp, reportOnly = true
+            serverGuids = emptyList(), onlyTcp = tcp, reportOnly = true
         ), request.id)
     }
 
-    internal suspend fun sortReport(group: String, report: ServerReport) {
-        if (testRequests.isTesting || group.isEmpty()) return
-        try {
-            withContext(ioDispatcher) {
-                MmkvManager.sortProfileIndex(group, report::sortedGuids)
-                cacheMutex.withLock { groupDataCache.clear() }
-            }
-            reloadAllGroups(uiState.value.groups.map { it.id })
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            LogUtil.e(AppConfig.TAG, "Diagnostics: sort failed group=$group", error)
-            toastError(R.string.toast_failure)
-        }
-    }
-
     fun testAllRealPing(onlyTcp: Boolean = false) {
-        lastReport.value = null
         cancelAllPing()
         val groupId = uiState.value.selectedGroupId
-        val servers = currentServers()
-        if (servers.isEmpty()) {
-            return
-        }
-        val serverGuids = servers.map { it.guid }
-        mutableServerGroupState(groupId).update { current ->
-            current.copy(
-                servers = current.servers.map { server ->
-                    if (server.testDelayMillis == 0L) server
-                    else server.copy(testDelayMillis = 0L)
-                },
-                rows = current.rows.map { row ->
-                    if (row.testDelayMillis == 0L) row
-                    else row.copy(testDelayMillis = 0L)
-                }
-            )
-        }
-        val request = testRequests.beginBulk(groupId)
-        val message = TestServiceMessage(
-            key = AppConfig.MSG_MEASURE_CONFIG_START,
-            subscriptionId = groupId,
-            serverGuids = if (uiState.value.searchQuery.isNotEmpty()) serverGuids else emptyList(),
-            onlyTcp = onlyTcp
-        )
-        _uiState.update {
-            it.copy(
-                isTesting = true,
-                status = MainStatus.Testing
-            )
-        }
+        val query = uiState.value.searchQuery.trim()
+        val request = testRequests.beginBulk(groupId, filtered = query.isNotEmpty())
+        reportResults.clear()
+        lastReport.value = request
+        _uiState.update { it.copy(isTesting = true, status = MainStatus.Testing) }
         bulkTestJob = viewModelScope.launch {
+            // Search rendering is debounced. Use the submitted query even before the rows catch up.
+            val serverGuids = withContext(ioDispatcher) {
+                applyKeywordFilter(loadGroup(groupId), query).map { it.guid }
+            }
+            if (serverGuids.isEmpty()) {
+                onTestsFinished(request.id)
+                return@launch
+            }
+            val resetGuids = serverGuids.toHashSet()
+            mutableServerGroupState(groupId).update { current ->
+                val reset = resetGuids.associateWith { 0L }
+                current.copy(
+                    servers = applyTestDelayResults(current.servers, reset),
+                    rows = applyTestDelayResultsToRows(current.rows, reset)
+                )
+            }
+            val message = TestServiceMessage(
+                key = AppConfig.MSG_MEASURE_CONFIG_START,
+                subscriptionId = groupId,
+                serverGuids = if (request.filtered) serverGuids else emptyList(),
+                onlyTcp = onlyTcp
+            )
             withContext(ioDispatcher) {
                 clearAllTestDelayResults(serverGuids)
-                val resetGuids = serverGuids.toHashSet()
                 cacheMutex.withLock {
                     groupDataCache[groupId]?.let { cached ->
                         groupDataCache[groupId] = cached.map { server ->
@@ -1123,7 +1142,8 @@ class MainViewModel(
     }
 
     private fun onTestsFinished(requestId: String) {
-        if (testRequests.completeBulk(requestId) == null) return
+        val completed = testRequests.completeBulk(requestId) ?: return
+        if (!completed.reportOnly) _uiState.update { it.copy(latencyRevision = it.latencyRevision + 1) }
         resetTestStatus()
         viewModelScope.launch(ioDispatcher) {
             cacheMutex.withLock { groupDataCache.clear() }
@@ -1135,28 +1155,36 @@ class MainViewModel(
         cancelFollow()
         browsing = false
         filterConfig("")
-        viewModelScope.launch(ioDispatcher) {
-            val selected = uiState.value.activeProfile?.guid ?: getSelectServer() ?: return@launch
+        val active = uiState.value.activeProfile
+        if (active != null) _uiState.update { it.copy(following = true) }
+        followJob = viewModelScope.launch(ioDispatcher) {
+            val selected = active?.guid ?: getSelectServer() ?: return@launch
             val profile = decodeServerConfig(selected)
             val groupId = profile?.let { locateProfileGroupId(it.subscriptionId, uiState.value.groups) }
             if (groupId == null) {
-                withContext(Dispatchers.Main) { toast(R.string.toast_server_not_found_in_group) }
+                withContext(Dispatchers.Main) {
+                    _uiState.update { it.copy(following = false) }
+                    toast(R.string.toast_server_not_found_in_group)
+                }
                 return@launch
             }
-            updateGroupUi(groupId, loadGroup(groupId, forceRefresh = true))
+            val servers = loadGroup(groupId, forceRefresh = true)
+            ensureActive()
+            updateGroupUi(groupId, servers)
             if (_uiState.value.selectedGroupId != groupId) {
                 setSelectedSubscriptionId(groupId)
             }
             val target = LocateTarget(groupId, selected)
-            _uiState.update {
-                it.copy(selectedGroupId = groupId, locateTarget = target)
+            withContext(Dispatchers.Main) {
+                _uiState.update { it.copy(selectedGroupId = groupId, locateTarget = target) }
+                expireTarget(target)
             }
         }
     }
 
     private fun consumeLocateTarget(target: LocateTarget) {
         _uiState.update { state ->
-            if (state.locateTarget == target) state.copy(locateTarget = null) else state
+            if (state.showsTarget(target)) state.copy(locateTarget = null, following = false) else state
         }
     }
 
@@ -1167,6 +1195,12 @@ class MainViewModel(
 
     fun expectProfileStart(guid: String?) {
         expectedStart = guid
+    }
+
+    // A missing/deleted row never acknowledges a locate. Bound its lifetime independently of composition.
+    private suspend fun expireTarget(target: LocateTarget) {
+        withTimeoutOrNull(10_000) { uiState.first { it.locateTarget !== target } }
+        if (uiState.value.locateTarget === target) cancelFollow()
     }
 
     private var navigationVersion = 0L
@@ -1195,38 +1229,43 @@ class MainViewModel(
     private fun cancelFollow() {
         navigationVersion++
         followJob?.cancel()
-        _uiState.update { if (it.locateTarget?.automatic == true) it.copy(locateTarget = null) else it }
+        _uiState.update { it.copy(locateTarget = null, following = false, locateVersion = navigationVersion) }
     }
 
-    private fun followSwitch(previous: String?, active: ActiveProfile, localStart: Boolean) {
+    private fun followSwitch(previous: String?, active: ActiveProfile, localStart: Boolean, continuing: Boolean) {
         val state = uiState.value
         val destination = followDestination(
-            browsing, state.selectedGroupId, previous, active.groupId, state.searchQuery, localStart
-        ) ?: return
-        if (!screenVisible || state.groups.none { it.id == destination } || state.locateTarget != null) return
+            browsing, state.selectedGroupId, previous, active.groupId, state.searchQuery, localStart, continuing
+        )
+        if (!screenVisible || destination == null || state.locateTarget != null) {
+            _uiState.update { it.copy(following = false) }
+            return
+        }
         followJob = viewModelScope.launch {
-            val found = withContext(ioDispatcher) {
+            val target = LocateTarget(destination, active.guid, automatic = true)
+            withContext(ioDispatcher) {
                 val servers = loadGroup(destination, forceRefresh = true)
+                ensureActive()
                 updateGroupUi(destination, servers)
-                servers.any { it.guid == active.guid }
             }
-            if (!found) return@launch
-            _uiState.update {
-                if (it.activeProfile != active || it.selectedGroupId != state.selectedGroupId ||
-                    it.searchQuery.isNotEmpty() || it.groups.none { group -> group.id == destination } ||
-                    it.locateTarget != null) it
-                else it.copy(locateTarget = LocateTarget(destination, active.guid, automatic = true))
-            }
+            _uiState.update { it.copy(locateTarget = target) }
+            expireTarget(target)
         }
     }
 
-    private fun resolveActiveProfile(guid: String, previous: String?, localStart: Boolean) {
+    private fun resolveActiveProfile(guid: String, previous: ActiveProfile?, localStart: Boolean, continuing: Boolean) {
         profileJob?.cancel()
         val version = navigationVersion
+        val shouldFollow = localStart || previous != null
+        if (shouldFollow) _uiState.update { it.copy(following = true) }
         profileJob = viewModelScope.launch {
             val selectionBeforeRead = uiState.value.selectedGuid
-            val (profile, selected) = withContext(ioDispatcher) {
-                decodeServerConfig(guid) to getSelectServer()
+            val (profile, selected, origin) = withContext(ioDispatcher) {
+                // A second confirmation can arrive before the first profile lookup completes.
+                val group = previous?.groupId?.ifEmpty {
+                    decodeServerConfig(previous.guid)?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
+                }
+                Triple(decodeServerConfig(guid), getSelectServer(), group ?: previous?.groupId)
             }
             _uiState.update { state ->
                 if (state.activeProfile?.guid != guid) state
@@ -1239,8 +1278,8 @@ class MainViewModel(
                     selectedGuid = if (selectionBeforeRead == state.selectedGuid) selected else state.selectedGuid
                 )
             }
-            if ((localStart || previous != null) && version == navigationVersion) {
-                uiState.value.activeProfile?.let { followSwitch(previous, it, localStart) }
+            if (shouldFollow && version == navigationVersion) {
+                uiState.value.activeProfile?.let { followSwitch(origin, it, localStart, continuing) }
             }
         }
     }

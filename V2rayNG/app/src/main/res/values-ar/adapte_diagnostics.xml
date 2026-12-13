@@ -15,4 +15,16 @@
     <string name="diag_offline">دون اتصال</string>
     <string name="diag_download">تنزيل</string>
     <string name="diag_empty">لا أحداث</string>
+    <string name="by_latency">حسب زمن الاستجابة</string>
+    <string name="diag_full_group">اختبار المجموعة كاملة دون حفظ</string>
+    <string name="diag_filtered">نتائج البحث فقط</string>
+    <string name="diag_saved">النتائج المحفوظة</string>
+    <string name="diag_http">HTTP عبر الملف الشخصي</string>
+    <string name="diag_previous_http">HTTP عبر الملف السابق</string>
+    <string name="diag_probe">اختبار 64 كيبي بايت</string>
+    <string name="diag_switch_time">مدة التبديل</string>
+    <string name="diag_returned">تم تأكيد العودة</string>
+    <string name="diag_starting">جارٍ التشغيل…</string>
+    <string name="traffic_proxy">الوكيل</string>
+    <string name="traffic_direct">مباشر</string>
 </resources>

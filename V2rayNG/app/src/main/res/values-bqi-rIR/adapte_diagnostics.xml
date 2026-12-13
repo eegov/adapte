@@ -15,4 +15,16 @@
     <string name="diag_offline">شبکه نی</string>
     <string name="diag_download">دانلود</string>
     <string name="diag_empty">رویدادی نی</string>
+    <string name="by_latency">و ترتیب دیرکرد</string>
+    <string name="diag_full_group">آزمایش همه گروه بی ذخیره</string>
+    <string name="diag_filtered">فقط نتیجه‌یل جستجو</string>
+    <string name="diag_saved">نتیجه‌یل ذخیره وابی</string>
+    <string name="diag_http">HTTP ز راه پروفایل</string>
+    <string name="diag_previous_http">HTTP ز راه پروفایل قبلی</string>
+    <string name="diag_probe">آزمایش ۶۴ کیبی‌بایت</string>
+    <string name="diag_switch_time">زمان جابه‌جایی</string>
+    <string name="diag_returned">برگشت تأیید وابید</string>
+    <string name="diag_starting">د حال شروع…</string>
+    <string name="traffic_proxy">پروکسی</string>
+    <string name="traffic_direct">مستقیم</string>
 </resources>

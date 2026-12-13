@@ -15,4 +15,16 @@
     <string name="diag_offline">অফলাইন</string>
     <string name="diag_download">ডাউনলোড</string>
     <string name="diag_empty">কোনো ঘটনা নেই</string>
+    <string name="by_latency">বিলম্ব অনুযায়ী</string>
+    <string name="diag_full_group">সংরক্ষণ ছাড়া পুরো গ্রুপ পরীক্ষা করুন</string>
+    <string name="diag_filtered">শুধু অনুসন্ধানের ফলাফল</string>
+    <string name="diag_saved">সংরক্ষিত ফলাফল</string>
+    <string name="diag_http">প্রোফাইলের মাধ্যমে HTTP</string>
+    <string name="diag_previous_http">আগের প্রোফাইলের মাধ্যমে HTTP</string>
+    <string name="diag_probe">৬৪ KiB পরীক্ষা</string>
+    <string name="diag_switch_time">বদলের সময়</string>
+    <string name="diag_returned">ফেরা নিশ্চিত হয়েছে</string>
+    <string name="diag_starting">শুরু হচ্ছে…</string>
+    <string name="traffic_proxy">প্রক্সি</string>
+    <string name="traffic_direct">সরাসরি</string>
 </resources>
