@@ -21,6 +21,7 @@ class ServerReportTest {
         assertEquals(1, current.failed)
         assertEquals(1, current.timeout)
         assertEquals(2, current.missing)
+        assertEquals(listOf("c", "a", "b", "d"), current.byLatency().map { it.guid })
         assertEquals(listOf("c", "a", "b", "d", "new"), current.sortedGuids(listOf("a", "b", "c", "d", "new")))
     }
 }

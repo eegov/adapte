@@ -18,6 +18,9 @@ internal data class ServerReport(val rows: List<ReportRow>) {
     val failed = rows.size - missing - passed
     val timeout = rows.count { it.result == ProbeOutcome.TIMEOUT }
 
+    fun byLatency(): List<ReportRow> =
+        rows.sortedBy { if (it.result == ProbeOutcome.OK) it.test.testDelayMillis else Long.MAX_VALUE }
+
     fun sortedGuids(current: List<String>): List<String> {
         val delays = rows.filter { it.result == ProbeOutcome.OK }.associate { it.guid to it.test.testDelayMillis }
         return current.sortedBy { delays[it] ?: Long.MAX_VALUE }

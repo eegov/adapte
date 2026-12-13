@@ -75,8 +75,9 @@ private fun Report(vm: MainViewModel, state: MainUiState) {
     val timeout = stringResource(R.string.diag_timeout)
     val unknown = stringResource(R.string.diag_unknown)
     val formatter = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
-    val rows = remember(report, filter) {
-        report.rows.filter {
+    val rows = remember(report, filter, state.isTesting) {
+        val ordered = if (state.isTesting) report.rows else report.byLatency()
+        ordered.filter {
             when (filter) {
                 1 -> it.result == ProbeOutcome.OK
                 2 -> it.result != null && it.result != ProbeOutcome.OK
