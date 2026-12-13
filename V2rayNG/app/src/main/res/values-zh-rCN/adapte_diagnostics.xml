@@ -15,4 +15,16 @@
     <string name="diag_offline">离线</string>
     <string name="diag_download">下载</string>
     <string name="diag_empty">暂无事件</string>
+    <string name="by_latency">按延迟排序</string>
+    <string name="diag_full_group">测试整组且不保存</string>
+    <string name="diag_filtered">仅搜索结果</string>
+    <string name="diag_saved">已保存的结果</string>
+    <string name="diag_http">通过配置的 HTTP 请求</string>
+    <string name="diag_previous_http">通过原配置的 HTTP 请求</string>
+    <string name="diag_probe">64 KiB 探测</string>
+    <string name="diag_switch_time">切换耗时</string>
+    <string name="diag_returned">已确认返回</string>
+    <string name="diag_starting">正在启动…</string>
+    <string name="traffic_proxy">代理</string>
+    <string name="traffic_direct">直连</string>
 </resources>

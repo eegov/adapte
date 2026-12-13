@@ -15,4 +15,16 @@
     <string name="diag_offline">آفلاین</string>
     <string name="diag_download">بارگیری</string>
     <string name="diag_empty">رویدادی نیست</string>
+    <string name="by_latency">بر اساس تأخیر</string>
+    <string name="diag_full_group">آزمایش کل گروه بدون ذخیره</string>
+    <string name="diag_filtered">فقط نتایج جستجو</string>
+    <string name="diag_saved">نتایج ذخیره‌شده</string>
+    <string name="diag_http">HTTP از طریق نمایه</string>
+    <string name="diag_previous_http">HTTP از طریق نمایه قبلی</string>
+    <string name="diag_probe">آزمایش ۶۴ کیبی‌بایت</string>
+    <string name="diag_switch_time">زمان تعویض</string>
+    <string name="diag_returned">بازگشت تأیید شد</string>
+    <string name="diag_starting">در حال راه‌اندازی…</string>
+    <string name="traffic_proxy">پروکسی</string>
+    <string name="traffic_direct">مستقیم</string>
 </resources>

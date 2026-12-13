@@ -29,12 +29,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.min
 
 internal data class NotificationStatus(
     val search: String? = null,
     val speed: String? = null,
     val idle: Boolean = false,
+    val profile: String? = null,
+    val connected: Boolean = false,
 ) {
     val text: String?
         get() = when {
@@ -42,6 +43,10 @@ internal data class NotificationStatus(
             speed == null -> search
             else -> "$search\n$speed"
         }
+
+    fun title(starting: String, running: String): String = search ?: if (connected) running else starting
+
+    val expanded: String get() = listOfNotNull(profile, speed).joinToString("\n")
 
     fun onProfileChange() = if (idle) this else withoutSpeed()
 
@@ -53,7 +58,6 @@ object NotificationManager {
     private const val NOTIFICATION_PENDING_INTENT_CONTENT = 0
     private const val NOTIFICATION_PENDING_INTENT_STOP_V2RAY = 1
     private const val NOTIFICATION_PENDING_INTENT_RESTART_V2RAY = 2
-    private const val NOTIFICATION_ICON_THRESHOLD = 3000
     private const val QUERY_INTERVAL_MS = 3000L
 
     private var lastQueryTime = 0L
@@ -66,7 +70,11 @@ object NotificationManager {
     @Synchronized
     fun startSpeedNotification() {
         val service = getService() ?: return
-        if (mBuilder == null || speedNotificationJob?.isActive == true) return
+        if (mBuilder == null) return
+        // showNotification can precede startLoop. Confirm the daemon before showing a connected title,
+        // even when speed sampling is disabled or a previous loop is still active.
+        if (!status.connected && CoreServiceManager.isRunning()) publish(status.copy(connected = true))
+        if (speedNotificationJob?.isActive == true) return
         if (service.getSystemService(PowerManager::class.java)?.isInteractive == false) return
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) != true) return
         if (!CoreServiceManager.isRunning()) return
@@ -105,7 +113,10 @@ object NotificationManager {
 
         // Reset last query time to avoid querying stats too soon after showing the notification
         lastQueryTime = SystemClock.elapsedRealtime()
-        status = status.onProfileChange()
+        status = status.onProfileChange().copy(
+            profile = currentConfig?.remarks?.lineSequence()?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() },
+            connected = false
+        )
 
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
@@ -131,9 +142,16 @@ object NotificationManager {
                 ""
             }
 
+        val publicVersion = NotificationCompat.Builder(service, channelId)
+            .setSmallIcon(R.drawable.ic_stat_adapte)
+            .setContentTitle(service.getString(R.string.app_name))
+            .setShowWhen(false)
+            .build()
         mBuilder = NotificationCompat.Builder(service, channelId)
-            .setSmallIcon(R.drawable.ic_stat_name)
-            .setContentTitle(currentConfig?.remarks ?: service.getString(R.string.app_name))
+            .setSmallIcon(R.drawable.ic_stat_adapte)
+            .setColor(Color.rgb(67, 79, 164))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .setShowWhen(false)
@@ -189,7 +207,6 @@ object NotificationManager {
         speedNotificationJob?.let {
             it.cancel()
             speedNotificationJob = null
-            mBuilder?.setSmallIcon(R.drawable.ic_stat_name)
             publish(status.withoutSpeed())
         }
     }
@@ -216,9 +233,11 @@ object NotificationManager {
     }
 
     private fun applyStatus(next: NotificationStatus) {
-        val text = next.text
-        mBuilder?.setStyle(NotificationCompat.BigTextStyle().bigText(text))
-        mBuilder?.setContentText(text)
+        val service = getService() ?: return
+        val title = next.title(service.getString(R.string.diag_starting), service.getString(R.string.connection_connected_tv))
+        mBuilder?.setContentTitle(title)
+            ?.setContentText(next.profile ?: next.speed)
+            ?.setStyle(NotificationCompat.BigTextStyle().bigText(next.expanded))
     }
 
     private fun publish(next: NotificationStatus) {
@@ -244,21 +263,9 @@ object NotificationManager {
         return mNotificationManager
     }
 
-    /**
-     * Appends the speed string to the given text.
-     * @param text The text to append to.
-     * @param name The name of the tag.
-     * @param up The uplink speed.
-     * @param down The downlink speed.
-     */
-    private fun appendSpeedString(text: StringBuilder, name: String?, up: Double, down: Double) {
-        var n = name ?: "no tag"
-        n = n.take(min(n.length, 6))
-        text.append(n)
-        for (i in n.length..6 step 2) {
-            text.append("\t")
-        }
-        text.append("•  ${up.toLong().toSpeedString()}↑  ${down.toLong().toSpeedString()}↓\n")
+    private fun appendSpeedString(text: StringBuilder, name: String, up: Double, down: Double) {
+        text.append(name).append("   ↓ ").append(down.toLong().toSpeedString())
+            .append("   ↑ ").append(up.toLong().toSpeedString()).append('\n')
     }
 
     private fun updateSpeedNotificationOnce(job: Job) {
@@ -302,25 +309,19 @@ object NotificationManager {
             if (builder !== mBuilder || job !== speedNotificationJob || !job.isActive) return
             lastQueryTime = queryTime
             if (zeroSpeed && status.idle) return
+            val service = getService() ?: return
             val text = StringBuilder()
             appendSpeedString(
-                text, AppConfig.TAG_PROXY,
+                text, service.getString(R.string.traffic_proxy),
                 proxyUplink / sinceLastQueryInSeconds,
                 proxyDownlink / sinceLastQueryInSeconds
             )
 
             appendSpeedString(
-                text, AppConfig.TAG_DIRECT,
+                text, service.getString(R.string.traffic_direct),
                 directUplink / sinceLastQueryInSeconds,
                 directDownlink / sinceLastQueryInSeconds
             )
-            val icon = when {
-                proxyTotal < NOTIFICATION_ICON_THRESHOLD && directTotal < NOTIFICATION_ICON_THRESHOLD ->
-                    R.drawable.ic_stat_name
-                proxyTotal > directTotal -> R.drawable.ic_stat_proxy
-                else -> R.drawable.ic_stat_direct
-            }
-            builder.setSmallIcon(icon)
             publish(status.copy(speed = text.toString().trimEnd(), idle = zeroSpeed))
         }
     }

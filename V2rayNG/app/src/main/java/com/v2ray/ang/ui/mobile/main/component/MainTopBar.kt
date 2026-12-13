@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -39,9 +47,14 @@ fun MainTopBar(
     onMenuClick: () -> Unit,
     onAction: (MainAction) -> Unit,
     onDiagnostics: () -> Unit,
+    byLatency: Boolean,
+    onToggleLatency: () -> Unit,
+    canTestGroup: Boolean,
+    onTestGroup: (Boolean) -> Unit,
     onMoreMenuAction: (MainMoreMenuAction) -> Unit
 ) {
     var showImportMenu by remember { mutableStateOf(false) }
+    var chooseMethod by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     val importMenuScrollState = rememberScrollState()
     val moreMenuScrollState = rememberScrollState()
@@ -97,7 +110,7 @@ fun MainTopBar(
                 }
             }
             Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                IconButton(onClick = { showMenu = true }) {
+                IconButton(onClick = { chooseMethod = false; showMenu = true }) {
                     Icon(painterResource(R.drawable.ic_more_vert_24dp), contentDescription = stringResource(R.string.acc_more))
                 }
                 DropdownMenu(
@@ -109,14 +122,35 @@ fun MainTopBar(
                         .heightIn(max = maxMenuHeight)
                         .verticalScrollbar(moreMenuScrollState)
                 ) {
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = { androidx.compose.material3.Text(stringResource(R.string.diag_title)) },
-                        onClick = {
-                            showMenu = false
-                            onDiagnostics()
-                        }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.diag_title)) },
+                        onClick = { showMenu = false; onDiagnostics() }
                     )
-                    MoreMenuContent { action ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.diag_full_group)) },
+                        enabled = canTestGroup,
+                        onClick = { chooseMethod = !chooseMethod }
+                    )
+                    if (chooseMethod) {
+                        listOf(false, true).forEach { tcp ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(if (tcp) R.string.title_ping_all_server
+                                    else R.string.title_real_ping_all_server)) },
+                                enabled = canTestGroup,
+                                onClick = { showMenu = false; onTestGroup(tcp) }
+                            )
+                        }
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.by_latency)) },
+                        trailingIcon = { Checkbox(checked = byLatency, onCheckedChange = null) },
+                        modifier = Modifier.semantics {
+                            role = Role.Checkbox
+                            toggleableState = ToggleableState(byLatency)
+                        },
+                        onClick = { showMenu = false; onToggleLatency() }
+                    )
+                    if (!chooseMethod) MoreMenuContent(byLatency) { action ->
                         showMenu = false
                         onMoreMenuAction(action)
                     }

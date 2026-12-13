@@ -15,4 +15,16 @@
     <string name="diag_offline">Нет сети</string>
     <string name="diag_download">Загрузка</string>
     <string name="diag_empty">Событий нет</string>
+    <string name="by_latency">По задержке</string>
+    <string name="diag_full_group">Проверить всю группу без сохранения</string>
+    <string name="diag_filtered">Только результаты поиска</string>
+    <string name="diag_saved">Сохранённые результаты</string>
+    <string name="diag_http">HTTP через профиль</string>
+    <string name="diag_previous_http">HTTP через прежний профиль</string>
+    <string name="diag_probe">Проба 64 КиБ</string>
+    <string name="diag_switch_time">Переключение</string>
+    <string name="diag_returned">Возврат подтверждён</string>
+    <string name="diag_starting">Запуск…</string>
+    <string name="traffic_proxy">Прокси</string>
+    <string name="traffic_direct">Напрямую</string>
 </resources>
