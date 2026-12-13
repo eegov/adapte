@@ -94,12 +94,16 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
     private suspend fun monitor(workers: CoroutineScope) {
         var policy = AutoTierPolicy()
         var previous: Snapshot? = null
+        var ranking = TierRanking()
+        var pendingConfig: ProfileItem? = null
+        var cooldownUntil = 0L
         while (currentCoroutineContext().isActive) {
             var activeGuid: String? = null
             try {
                 val snapshot = readSnapshot()
                 activeGuid = snapshot?.profile?.guid
                 if (previous != snapshot) {
+                    ranking = TierRanking()
                     journal.recovery()
                     policy = AutoTierPolicy(snapshot?.settings ?: AutoTierSettings()) {
                         if (it) journal.add(TierEvent(TierEventKind.SEARCH))
@@ -111,12 +115,18 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
                     val tested = ConcurrentHashMap<String, ProfileItem>()
                     val events = java.util.concurrent.ConcurrentLinkedQueue<TierEvent>()
                     val confirming = policy.confirming
-                    val target = policy.evaluate(
+                    var target = policy.evaluate(
                         snapshot.profile.guid, snapshot.groups, SystemClock.elapsedRealtime()
                     ) { guid, download ->
                         if (!stillCurrent(snapshot)) throw StaleProbe()
                         val item = eligible(guid) ?: return@evaluate false
                         if (!snapshot.contains(guid, item)) return@evaluate false
+                        if (download && guid != snapshot.profile.guid && policy.nextRecovery > 0 &&
+                            events.firstOrNull()?.outcome == ProbeOutcome.OK) {
+                            val latency = measure(workers, snapshot, guid, false)
+                            events.add(latency)
+                            if (latency.elapsed !in 0L..1499L || eligible(guid) != item) return@evaluate false
+                        }
                         val result = measure(workers, snapshot, guid, download)
                         events.add(result)
                         val passed = result.outcome == ProbeOutcome.OK
@@ -124,6 +134,37 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
                         passed
                     }
                     if (!stillCurrent(snapshot)) throw StaleProbe()
+                    val optimizing = target == null
+                    val current = events.firstOrNull { it.guid == snapshot.profile.guid }
+                    val now = SystemClock.elapsedRealtime()
+                    if (current == null || (current.kind == TierEventKind.DOWNLOAD && current.outcome != ProbeOutcome.OK) || confirming || policy.confirming || target != null) {
+                        ranking = TierRanking()
+                    } else if (now >= cooldownUntil) {
+                        val active = snapshot.profile.guid
+                        val group = snapshot.groups.first { active in it.profiles }
+                        val backups = snapshot.groups.dropWhile { it != group }.drop(1)
+                        val pending = ranking.pending
+                        if (pending != null && pendingConfig != eligible(pending)) ranking = TierRanking()
+                        val checked = ConcurrentHashMap<String, ProfileItem>()
+                        val delay = current.elapsed.takeIf { current.kind == TierEventKind.CHECK }
+                        val limit = snapshot.settings.timeoutSeconds * 1000L
+                        target = kotlinx.coroutines.withTimeoutOrNull(3 * limit + 1000L) {
+                            ranking.choose(active, group.profiles, now, delay, backups) { id, download ->
+                                if (!stillCurrent(snapshot)) throw StaleProbe()
+                                val item = eligible(id) ?: return@choose -1L
+                                if (!snapshot.contains(id, item)) return@choose -1L
+                                if (id == pending && item != pendingConfig) return@choose -1L
+                                if (download && checked[id] != item) return@choose -1L
+                                val result = measure(workers, snapshot, id, download)
+                                events.add(result)
+                                if (result.outcome != ProbeOutcome.OK || eligible(id) != item) return@choose -1L
+                                if (download) tested[id] = item else checked[id] = item
+                                result.elapsed
+                            }
+                        }
+                        pendingConfig = ranking.pending?.let { checked[it] }
+                        if (!stillCurrent(snapshot)) throw StaleProbe()
+                    }
                     events.forEach(journal::add)
                     journal.recovery(policy.nextRecovery, policy.confirming)
                     if (policy.confirming && !confirming) journal.add(TierEvent(TierEventKind.RECOVERY))
@@ -136,12 +177,19 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
                             job.isActive && canCommitSwitch(snapshot, target, candidate)
                         }
                         if (switched || restored || stillCurrent(snapshot)) {
-                            journal.add(snapshot.event(target, if (switched) TierEventKind.SWITCH else TierEventKind.SWITCH_FAILED,
+                            val kind = when {
+                                !switched -> TierEventKind.SWITCH_FAILED
+                                optimizing -> TierEventKind.FASTER
+                                else -> TierEventKind.SWITCH
+                            }
+                            journal.add(snapshot.event(target, kind,
                                 SystemClock.elapsedRealtime() - started, if (switched) ProbeOutcome.OK else ProbeOutcome.ERROR))
                             if (restored) journal.add(snapshot.event(snapshot.profile.guid, TierEventKind.ROLLBACK, -1, ProbeOutcome.OK))
                         }
                         job.ensureActive()
                         if (switched) {
+                            cooldownUntil = SystemClock.elapsedRealtime() + 120_000L
+                            ranking = TierRanking()
                             journal.recovery()
                             previous = null
                             policy = AutoTierPolicy(snapshot.settings) {
@@ -162,7 +210,7 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
                 LogUtil.w(AppConfig.TAG, "VPN auto tiers: evaluation failed profile=$activeGuid type=${e.javaClass.simpleName}")
                 previous = null
             }
-            delay(policy.interval)
+            delay(if (ranking.needsConfirmation) minOf(policy.interval, 10_000L) else policy.interval)
         }
     }
 
@@ -195,7 +243,7 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         }
         if (AutoTierSettings.load() != snapshot.settings) return false
         val selected = snapshot.settings.groupIds
-        if (selected.size < 2) return false
+        if (selected.isEmpty()) return false
         val targetGroup = candidate.subscriptionId.ifBlank { AppConfig.DEFAULT_SUBSCRIPTION_ID }
         if (targetGroup !in selected) return false
         val sub = MmkvManager.decodeSubscription(targetGroup) ?: return false
@@ -207,7 +255,7 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         if (CoreServiceManager.isCoreReloading) return null
         val settings = AutoTierSettings.load()
         val selected = settings.groupIds
-        if (selected.size < 2) return null
+        if (selected.isEmpty()) return null
         val profile = CoreServiceManager.runningVpn ?: return null
         if (MmkvManager.getSelectServer() != profile.guid || eligible(profile.guid) != profile.config) return null
         val network = connectivity.activeNetwork ?: return null
@@ -218,7 +266,7 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
             if (!AutoTierPolicy.isEligibleGroup(sub.prevProfile, sub.nextProfile)) return@mapNotNull null
             TierGroup(id, MmkvManager.decodeServerList(id))
         }
-        if (groups.size < 2) return null
+        if (groups.none { group -> group.profiles.any { it != profile.guid } }) return null
         return Snapshot(profile, network, settings, groups).takeIf { it.contains(profile.guid, profile.config) }
     }
 

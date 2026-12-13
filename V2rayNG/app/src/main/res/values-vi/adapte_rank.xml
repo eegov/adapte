@@ -1,0 +1,4 @@
+<resources>
+    <string name="tier_rank_hint">Chọn ít nhất một nhóm và kéo để đặt ưu tiên. Adapté so sánh máy chủ trong nhóm. Kiểm tra tốc độ dùng dữ liệu Cloudflare. Bỏ chọn tất cả để tắt.</string>
+    <string name="tier_faster">Máy chủ nhanh hơn</string>
+</resources>

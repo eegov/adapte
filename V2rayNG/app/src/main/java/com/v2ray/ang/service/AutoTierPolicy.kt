@@ -58,7 +58,7 @@ internal class AutoTierPolicy(
         probe: suspend (guid: String, download: Boolean) -> Boolean
     ): String? {
         val rank = groups.indexOfFirst { active in it.profiles }
-        if (rank < 0 || groups.size < 2) return null
+        if (rank < 0 || groups.none { group -> group.profiles.any { it != active } }) return null
         val download = failures > 0 || now >= nextDownload
         if (!probe(active, download)) {
             recovering = null

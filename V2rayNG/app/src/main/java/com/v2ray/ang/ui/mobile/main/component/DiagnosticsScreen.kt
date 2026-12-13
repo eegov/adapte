@@ -201,6 +201,7 @@ private fun History(vm: MainViewModel, state: MainUiState) {
                 TierEventKind.SEARCH -> R.string.auto_tier_searching
                 TierEventKind.CHECK -> R.string.connection_test_pending
                 TierEventKind.DOWNLOAD -> R.string.diag_download
+                TierEventKind.FASTER -> R.string.tier_faster
                 TierEventKind.SWITCH -> R.string.diag_switch
                 TierEventKind.SWITCH_FAILED -> R.string.diag_failed
                 TierEventKind.ROLLBACK -> R.string.diag_restored

@@ -29,7 +29,7 @@ internal data class AutoTierSettings(
 
     fun draft() = Field.entries.mapTo(ArrayList()) { it.read(this).toString() }
 
-    private fun valid() = groupIds.distinct() == groupIds && groupIds.size != 1 && groupIds.all { it.isNotBlank() } &&
+    private fun valid() = groupIds.distinct() == groupIds && groupIds.all { it.isNotBlank() } &&
         Field.entries.all { it.read(this) in it.range }
 
     fun save(): Boolean {

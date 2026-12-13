@@ -1,0 +1,4 @@
+<resources>
+    <string name="tier_rank_hint">এক বা একাধিক গ্রুপ বেছে টেনে অগ্রাধিকার দিন। Adapté গ্রুপের সার্ভার তুলনা করে। গতি পরীক্ষায় Cloudflare ডেটা লাগে। বন্ধ করতে সব নির্বাচন সরান।</string>
+    <string name="tier_faster">দ্রুততর সার্ভার</string>
+</resources>

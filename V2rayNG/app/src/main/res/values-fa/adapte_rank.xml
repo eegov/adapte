@@ -1,0 +1,4 @@
+<resources>
+    <string name="tier_rank_hint">یک یا چند گروه را انتخاب و برای اولویت جابه‌جا کنید. Adapté سرورهای گروه را مقایسه می‌کند. تست سرعت از ترافیک Cloudflare استفاده می‌کند. برای خاموش کردن همه را لغو کنید.</string>
+    <string name="tier_faster">سرور سریع‌تر</string>
+</resources>

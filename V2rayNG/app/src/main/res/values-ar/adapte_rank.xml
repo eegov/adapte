@@ -1,0 +1,4 @@
+<resources>
+    <string name="tier_rank_hint">اختر مجموعة أو أكثر واسحب لترتيب الأولوية. يقارن Adapté الخوادم داخل المجموعة. تستهلك اختبارات السرعة بيانات Cloudflare. ألغ كل التحديدات للتعطيل.</string>
+    <string name="tier_faster">خادم أسرع</string>
+</resources>

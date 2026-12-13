@@ -86,8 +86,8 @@ internal fun AutoTierScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
-                Text(stringResource(R.string.auto_tiers_hint), style = MaterialTheme.typography.bodyMedium,
-                    color = if (selected.size == 1) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.tier_rank_hint), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             itemsIndexed(selected, key = { _, id -> id }) { index, id ->
                 ReorderableItem(reorder, key = id) { dragging ->
@@ -140,7 +140,7 @@ internal fun AutoTierScreen(
                     title = stringResource(R.string.title_advanced),
                     expanded = expanded, onExpandedChange = onExpandedChange
                 )
-                if (!expanded && settings == null && selected.size != 1) {
+                if (!expanded && settings == null) {
                     Text(stringResource(R.string.acc_invalid_field_value), color = MaterialTheme.colorScheme.error)
                 }
             }

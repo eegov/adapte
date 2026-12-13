@@ -1,0 +1,4 @@
+<resources>
+    <string name="tier_rank_hint">یه یا چند گروه انتخاب کن و سی اولویت جابه‌جا کن. Adapté سرورای گروه مقایسه ایکنه. تست سرعت ترافیک Cloudflare مصرف ایکنه. سی خاموش کردن همه رو بردار.</string>
+    <string name="tier_faster">سرور سریع‌تر</string>
+</resources>
