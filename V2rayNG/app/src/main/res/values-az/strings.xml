@@ -367,6 +367,10 @@
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
     <string name="sub_setting_request_headers">Sorğu Başlıqları (JSON formatında)</string>
     <string name="sub_setting_filter">Qeyd filtri (müntəzəm ifadə / regex)</string>
+    <string name="sub_setting_filter_include">Tərkibində var</string>
+    <string name="sub_setting_filter_exclude">Tərkibində yoxdur</string>
+    <string name="sub_setting_filter_include_hint">Hər sətirdə bir ifadə, regex olmadan olduğu kimi axtarılır. Ad onlardan hər hansı birini ehtiva edərsə, uyğun gəlir. Böyük və kiçik hərflər fərqləndirilmir.</string>
+    <string name="sub_setting_filter_exclude_hint">Hər sətirdə bir ifadə, regex olmadan olduğu kimi axtarılır. Onlardan hər hansı birini ehtiva edən ad buraxılır. Böyük və kiçik hərflər fərqləndirilmir.</string>
     <string name="sub_setting_enable">Yenilənməni aktivləşdir</string>
     <string name="sub_auto_update">Avtomatik yenilənməni aktivləşdir</string>
     <string name="sub_allow_insecure_url">Təhlükəsiz olmayan HTTP ünvanına icazə ver</string>
@@ -411,6 +415,8 @@
         <item quantity="other">%1$d resurs faylı yeniləndi</item>
     </plurals>
     <string name="title_update_subscription_result">%1$d konfiqurasiya yeniləndi (%2$d uğurlu, %3$d uğursuz, %4$d ötürüldü)</string>
+    <string name="title_update_subscription_filtered_empty">Filtrlərə uyğun heç nə tapılmadı. Mövcud konfiqurasiyalar saxlanıldı</string>
+    <string name="title_update_subscription_filtered_empty_group">%1$s: Filtrlərə uyğun heç nə tapılmadı. Mövcud konfiqurasiyalar saxlanıldı</string>
     <string name="title_update_subscription_no_subscription">Abunəlik yoxdur</string>
     <string name="toast_server_not_found_in_group">Seçilmiş server cari qrupda tapılmadı</string>
     <string name="title_locate_selected_config">Seçilmiş konfiqurasiyanı tapın</string>

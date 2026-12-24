@@ -364,6 +364,10 @@
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
     <string name="sub_setting_request_headers">Cabeçalhos da requisição (formato JSON)</string>
     <string name="sub_setting_filter">Filtro de observações (expressão regular)</string>
+    <string name="sub_setting_filter_include">Contém</string>
+    <string name="sub_setting_filter_exclude">Não contém</string>
+    <string name="sub_setting_filter_include_hint">Uma frase por linha, procurada tal como escrita, sem regex. O nome passa se contiver qualquer uma delas. Maiúsculas e minúsculas são ignoradas.</string>
+    <string name="sub_setting_filter_exclude_hint">Uma frase por linha, procurada tal como escrita, sem regex. O nome que contiver qualquer uma delas é descartado. Maiúsculas e minúsculas são ignoradas.</string>
     <string name="sub_setting_enable">Ativar atualização</string>
     <string name="sub_auto_update">Ativar atualização automática</string>
     <string name="sub_allow_insecure_url">Permitir endereço HTTP inseguro</string>
@@ -408,6 +412,8 @@
         <item quantity="other">%1$d arquivos de recurso atualizados</item>
     </plurals>
     <string name="title_update_subscription_result">%1$d configurações atualizadas (%2$d com sucesso, %3$d falharam, %4$d ignoradas)</string>
+    <string name="title_update_subscription_filtered_empty">Nenhuma configuração correspondeu aos filtros. As configurações atuais foram mantidas</string>
+    <string name="title_update_subscription_filtered_empty_group">%1$s: Nenhuma configuração correspondeu aos filtros. As configurações atuais foram mantidas</string>
     <string name="title_update_subscription_no_subscription">Nenhuma assinatura</string>
     <string name="toast_server_not_found_in_group">Servidor selecionado não encontrado no grupo atual</string>
     <string name="title_locate_selected_config">Localizar configuração selecionada</string>

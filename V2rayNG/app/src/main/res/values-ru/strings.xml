@@ -366,6 +366,10 @@
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
     <string name="sub_setting_request_headers">Заголовки запроса (формат JSON)</string>
     <string name="sub_setting_filter">Фильтр названий (регулярное выражение)</string>
+    <string name="sub_setting_filter_include">Содержит</string>
+    <string name="sub_setting_filter_exclude">Не содержит</string>
+    <string name="sub_setting_filter_include_hint">По одной фразе в строке, ищется как есть, без regex. Подойдёт название, где есть любая из них. Регистр не важен.</string>
+    <string name="sub_setting_filter_exclude_hint">По одной фразе в строке, ищется как есть, без regex. Название с любой из них будет пропущено. Регистр не важен.</string>
     <string name="sub_setting_enable">Использовать обновление</string>
     <string name="sub_auto_update">Использовать автообновление</string>
     <string name="sub_allow_insecure_url">Разрешать незащищённые HTTP-адреса</string>
@@ -414,6 +418,8 @@
         <item quantity="other">Обновлено %1$d файла ресурсов</item>
     </plurals>
     <string name="title_update_subscription_result">Обновлено профилей: %1$d (успешно: %2$d, ошибки: %3$d, пропущено: %4$d)</string>
+    <string name="title_update_subscription_filtered_empty">По фильтрам ничего не найдено. Текущие конфигурации сохранены</string>
+    <string name="title_update_subscription_filtered_empty_group">%1$s: По фильтрам ничего не найдено. Текущие конфигурации сохранены</string>
     <string name="title_update_subscription_no_subscription">Нет подписок</string>
     <string name="toast_server_not_found_in_group">Выбранный профиль не найден в текущей группе</string>
     <string name="title_locate_selected_config">Найти выбранный профиль</string>

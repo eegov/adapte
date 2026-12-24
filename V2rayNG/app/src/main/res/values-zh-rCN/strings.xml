@@ -366,6 +366,10 @@
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
     <string name="sub_setting_request_headers">请求头（JSON 格式）</string>
     <string name="sub_setting_filter">别名正则过滤</string>
+    <string name="sub_setting_filter_include">包含</string>
+    <string name="sub_setting_filter_exclude">不包含</string>
+    <string name="sub_setting_filter_include_hint">每行一个短语，按原文匹配，不使用正则表达式。名称包含其中任意一个即通过。不区分大小写。</string>
+    <string name="sub_setting_filter_exclude_hint">每行一个短语，按原文匹配，不使用正则表达式。名称包含其中任意一个即被排除。不区分大小写。</string>
     <string name="sub_setting_enable">启用更新</string>
     <string name="sub_auto_update">启用自动更新</string>
     <string name="sub_allow_insecure_url">允许不安全的 HTTP 地址</string>
@@ -408,6 +412,8 @@
         <item quantity="other">已更新 %1$d 个资源文件</item>
     </plurals>
     <string name="title_update_subscription_result">更新了 %1$d 个配置（%2$d 个成功，%3$d 个失败，%4$d 个跳过）</string>
+    <string name="title_update_subscription_filtered_empty">未找到符合筛选条件的配置，已保留当前配置</string>
+    <string name="title_update_subscription_filtered_empty_group">%1$s：未找到符合筛选条件的配置，已保留当前配置</string>
     <string name="title_update_subscription_no_subscription">无订阅</string>
     <string name="toast_server_not_found_in_group">当前分组中未找到选中的服务器</string>
     <string name="title_locate_selected_config">定位所选配置</string>

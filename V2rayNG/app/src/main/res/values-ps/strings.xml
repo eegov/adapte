@@ -307,6 +307,10 @@
     <string name="sub_setting_url">اختیاري URL</string>
     <string name="sub_setting_request_headers">د غوښتنې سرلیکونه (د JSON بڼه)</string>
     <string name="sub_setting_filter">د یادښت فلټر (منظم اظهار / regex)</string>
+    <string name="sub_setting_filter_include">لري</string>
+    <string name="sub_setting_filter_exclude">نه لري</string>
+    <string name="sub_setting_filter_include_hint">په هره کرښه کې یوه جمله، پرته له regex لکه څنګه چې لیکل شوې لټول کېږي. هغه نوم چې په کې هره یوه وي، منل کېږي. د تورو لوی او کوچنی والی مهم نه دی.</string>
+    <string name="sub_setting_filter_exclude_hint">په هره کرښه کې یوه جمله، پرته له regex لکه څنګه چې لیکل شوې لټول کېږي. هغه نوم چې په کې هره یوه وي، پرېښودل کېږي. د تورو لوی او کوچنی والی مهم نه دی.</string>
     <string name="sub_setting_enable">تازه کول فعالول</string>
     <string name="sub_auto_update">اتوماتيک تازه کول فعالول</string>
     <string name="sub_allow_insecure_url">ناخوندي HTTP پتې ته اجازه ورکول</string>
@@ -338,6 +342,8 @@
         <item quantity="other">د منابعو %1$d فایلونه تازه شول</item>
     </plurals>
     <string name="title_update_subscription_result">%1$d کانفیګونه تازه شول (%2$d بریالي، %3$d ناکام، %4$d پرېښودل شول)</string>
+    <string name="title_update_subscription_filtered_empty">د فلټرونو سره هېڅ ترتیب سمون ونه خوړ. اوسني ترتیبونه وساتل شول</string>
+    <string name="title_update_subscription_filtered_empty_group">%1$s: د فلټرونو سره هېڅ ترتیب سمون ونه خوړ. اوسني ترتیبونه وساتل شول</string>
     <string name="title_update_subscription_no_subscription">هېڅ ګډون نشته</string>
     <string name="toast_server_not_found_in_group">ټاکل شوی سرور په اوسنۍ ډله کې ونه موندل شو</string>
     <string name="title_locate_selected_config">ټاکل شوی کانفیګ موندل</string>

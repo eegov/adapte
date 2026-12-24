@@ -37,12 +37,22 @@ object NotificationHelper {
         channelType: NotificationChannelType,
         context: Context,
         title: String,
-        content: String
+        content: String,
+        notificationId: Int = channelType.notificationId,
+        bigText: Boolean = false,
+        tag: String? = null,
     ) {
         ensureChannelCreated(channelType, context)
         val notificationManager = getNotificationManager(context)
         val builder = buildNotificationBuilder(channelType, context, title, content)
-        notificationManager.notify(channelType.notificationId, builder.build())
+        if (bigText) {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(content))
+        }
+        if (tag != null) {
+            notificationManager.notify(tag, notificationId, builder.build())
+        } else {
+            notificationManager.notify(notificationId, builder.build())
+        }
     }
 
     /**
@@ -115,6 +125,17 @@ object NotificationHelper {
     ) {
         getNotificationManager(context).cancel(channelType.notificationId)
         builderCache.remove(channelType.notificationId)  // Clean up cache
+    }
+
+    /**
+     * Cancels a single tagged notification without affecting foreground or other channel notifications.
+     */
+    fun cancel(
+        context: Context,
+        tag: String,
+        notificationId: Int,
+    ) {
+        getNotificationManager(context).cancel(tag, notificationId)
     }
 
     // ====== Private helper methods ======

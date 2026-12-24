@@ -366,6 +366,10 @@
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
     <string name="sub_setting_request_headers">Request Headers (JSON format)</string>
     <string name="sub_setting_filter">Remarks filter (regular expression)</string>
+    <string name="sub_setting_filter_include">Contains</string>
+    <string name="sub_setting_filter_exclude">Does not contain</string>
+    <string name="sub_setting_filter_include_hint">One phrase per line, matched as typed, not as a regex. A name passes if it contains any of them. Case is ignored.</string>
+    <string name="sub_setting_filter_exclude_hint">One phrase per line, matched as typed, not as a regex. A name that contains any of them is skipped. Case is ignored.</string>
     <string name="sub_setting_enable">Enable update</string>
     <string name="sub_auto_update">Enable automatic update</string>
     <string name="sub_allow_insecure_url">Allow insecure HTTP address</string>
@@ -410,6 +414,8 @@
         <item quantity="other">Updated %1$d asset files</item>
     </plurals>
     <string name="title_update_subscription_result">Updated %1$d configs (%2$d success, %3$d failed, %4$d skipped)</string>
+    <string name="title_update_subscription_filtered_empty">No configs matched the filters. Existing configurations were kept</string>
+    <string name="title_update_subscription_filtered_empty_group">%1$s: No configs matched the filters. Existing configurations were kept</string>
     <string name="title_update_subscription_no_subscription">No subscriptions</string>
     <string name="toast_server_not_found_in_group">Selected server not found in current group</string>
     <string name="title_locate_selected_config">Find selected configuration</string>

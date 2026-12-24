@@ -366,6 +366,10 @@
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
     <string name="sub_setting_request_headers">هدر درخاست (قالوو JSON)</string>
     <string name="sub_setting_filter">فیلتر نیشتنا وا regex</string>
+    <string name="sub_setting_filter_include">داره</string>
+    <string name="sub_setting_filter_exclude">ناره</string>
+    <string name="sub_setting_filter_include_hint">هر خط یه عبارت، بی regex همونجۊر که نیسنه گشته ابۊ. اگه نیشتنا یکیشونه داشته بۊ، قبول ابۊ. حرف گپ و کۊچیر فرقی ناره.</string>
+    <string name="sub_setting_filter_exclude_hint">هر خط یه عبارت، بی regex همونجۊر که نیسنه گشته ابۊ. اگه نیشتنا یکیشونه داشته بۊ، کنار گذاشته ابۊ. حرف گپ و کۊچیر فرقی ناره.</string>
     <string name="sub_setting_enable">ره وندن ورۊ کردن</string>
     <string name="sub_auto_update">ره وندن ورۊ کردن خوتکار</string>
     <string name="sub_allow_insecure_url">موجاز کردن نشۊوی HTTP نا ٱمن</string>
@@ -410,6 +414,8 @@
         <item quantity="other">%1$d فایل بونچک جوقرافیایی ورۊ وابی</item>
     </plurals>
     <string name="title_update_subscription_result">%1$d کانفیگ ورۊ وابی (مووفق: %2$d، شکست خرده: %3$d، رڌ وابیڌه: %4$d)</string>
+    <string name="title_update_subscription_filtered_empty">هیچ کانفیگی وا فیلتریا جور نبی. کانفیگیا الان موندن</string>
+    <string name="title_update_subscription_filtered_empty_group">%1$s: هیچ کانفیگی وا فیلتریا جور نبی. کانفیگیا الان موندن</string>
     <string name="title_update_subscription_no_subscription">بؽ اشتراک</string>
     <string name="toast_server_not_found_in_group">سرور پسند وابیڌه من بونکۊ سکویی نجۊرست</string>
     <string name="title_locate_selected_config">کانفیگ پسند وابیڌه ن بجۊرین</string>

@@ -9,7 +9,9 @@ import com.v2ray.ang.R
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.dto.RealPingEvent
 import com.v2ray.ang.dto.SubscriptionUpdateMessage
+import com.v2ray.ang.dto.SubscriptionUpdateResult
 import com.v2ray.ang.dto.entities.SubscriptionCache
+import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.NotificationChannelType
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.handler.AngConfigManager
@@ -27,6 +29,140 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
+
+internal const val FILTERED_EMPTY_NOTIFICATION_ID = 14
+
+internal fun filteredEmptyNotificationTag(subId: String): String =
+    "subscription_filtered_empty:$subId"
+
+private val QUERY_PARAM_REGEX = Regex("""\?\S+=""")
+private val IPV6_LITERAL_REGEX = Regex("""(?i)\[[0-9a-f:]*:[0-9a-f:]*:[0-9a-f:]*]""")
+private val HOST_WITH_PATH_OR_QUERY_REGEX = Regex(
+    """(?i)(?:^|[^\p{L}\p{N}._-])(?:(?:[\p{L}\p{N}-]+\.)+(?:[\p{L}]{2,63}|xn--[a-z0-9-]{2,59})|(?:\d{1,3}\.){3}\d{1,3}|localhost)\.?(?::\d{1,5})?(?:/\S*|\?\S+)"""
+)
+
+internal fun containsNotificationUnsafeUrl(text: String): Boolean {
+    if (text.isBlank()) return false
+    if (text.contains("://")) return true
+    if (text.contains("www.", ignoreCase = true)) return true
+    if (QUERY_PARAM_REGEX.containsMatchIn(text)) return true
+    if (IPV6_LITERAL_REGEX.containsMatchIn(text)) return true
+    return HOST_WITH_PATH_OR_QUERY_REGEX.containsMatchIn(text)
+}
+
+internal fun safeNotificationGroupName(groupName: String): String? {
+    val name = groupName.trim()
+    return name.takeIf { it.isNotEmpty() && !containsNotificationUnsafeUrl(it) }
+}
+
+internal fun formatFilteredEmptyNotificationMessage(
+    groupName: String,
+    filteredEmptyText: () -> String,
+    filteredEmptyForGroupText: (String) -> String,
+): String {
+    val safeName = safeNotificationGroupName(groupName)
+    return if (safeName != null) {
+        filteredEmptyForGroupText(safeName)
+    } else {
+        filteredEmptyText()
+    }
+}
+
+internal fun formatUpdatingNotificationContent(
+    groupName: String,
+    updatingWithNameText: (String) -> String,
+    neutralUpdatingText: () -> String,
+): String {
+    val safeName = safeNotificationGroupName(groupName)
+    return if (safeName != null) {
+        updatingWithNameText(safeName)
+    } else {
+        neutralUpdatingText()
+    }
+}
+
+internal fun formatStageNotificationContent(
+    groupName: String,
+    neutralText: () -> String,
+): String = safeNotificationGroupName(groupName) ?: neutralText()
+
+internal fun formatTestingProgressNotificationContent(
+    progressText: String,
+    groupName: String,
+    progressWithNameText: (progress: String, name: String) -> String,
+): String {
+    val safeName = safeNotificationGroupName(groupName)
+    return if (safeName != null) {
+        progressWithNameText(progressText, safeName)
+    } else {
+        progressText
+    }
+}
+
+internal suspend fun runSubscriptionUpdateBatch(
+    subIds: List<String>,
+    forcedUpdate: Boolean,
+    decodeSubscription: (String) -> SubscriptionItem?,
+    shouldUpdate: () -> Boolean,
+    shouldAutoTest: () -> Boolean,
+    shouldAutoRemoveInvalid: () -> Boolean,
+    shouldAutoSort: () -> Boolean,
+    onUpdating: (SubscriptionCache) -> Unit = {},
+    updateSubscription: (SubscriptionCache) -> SubscriptionUpdateResult,
+    onFilteredEmpty: (SubscriptionCache, String, String) -> Unit,
+    onUpdateSucceeded: (SubscriptionCache, String) -> Unit = { _, _ -> },
+    testServers: suspend (SubscriptionCache) -> Unit,
+    removeInvalidServers: (SubscriptionCache) -> Unit,
+    sortServers: (SubscriptionCache) -> Unit,
+    onFinished: (SubscriptionCache) -> Unit = {},
+) {
+    for (subId in subIds) {
+        val subItem = decodeSubscription(subId) ?: continue
+        if (!subItem.enabled || subItem.url.isEmpty()) {
+            continue
+        }
+
+        val sub = SubscriptionCache(subId, subItem)
+        onUpdating(sub)
+
+        if (forcedUpdate || shouldUpdate()) {
+            val notificationTag = filteredEmptyNotificationTag(subId)
+            val result = updateSubscription(sub)
+            when {
+                result.filteredEmptyCount > 0 -> {
+                    val groupLabel = result.filteredEmptyGroups.firstOrNull { it.isNotBlank() }
+                        ?: subItem.remarks
+                    onFilteredEmpty(sub, notificationTag, groupLabel)
+                    onFinished(sub)
+                    continue
+                }
+
+                result.successCount > 0 && result.configCount > 0 -> {
+                    onUpdateSucceeded(sub, notificationTag)
+                }
+
+                else -> {
+                    // Failed, skipped, or empty non-filter update must not trigger test/remove/sort on old profiles.
+                    onFinished(sub)
+                    continue
+                }
+            }
+        }
+
+        if (shouldAutoTest()) {
+            testServers(sub)
+
+            if (shouldAutoRemoveInvalid()) {
+                removeInvalidServers(sub)
+            }
+            if (shouldAutoSort()) {
+                sortServers(sub)
+            }
+        }
+
+        onFinished(sub)
+    }
+}
 
 class SubscriptionUpdateService : Service() {
 
@@ -97,9 +233,76 @@ class SubscriptionUpdateService : Service() {
         serviceScope.launch {
             updateSemaphore.withPermit {
                 try {
-                    message.subIds.forEach { subId ->
-                        updateSingle(subId, message.forcedUpdate)
-                    }
+                    runSubscriptionUpdateBatch(
+                        subIds = message.subIds,
+                        forcedUpdate = message.forcedUpdate,
+                        decodeSubscription = MmkvManager::decodeSubscription,
+                        shouldUpdate = { MmkvManager.decodeSettingsBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false) },
+                        shouldAutoTest = { MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false) },
+                        shouldAutoRemoveInvalid = { MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false) },
+                        shouldAutoSort = { MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false) },
+                        onUpdating = { sub ->
+                            LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Updating ${sub.guid}")
+                            showNotification(
+                                context = this@SubscriptionUpdateService,
+                                titleResId = R.string.title_pref_auto_update_subscription,
+                                content = formatUpdatingNotificationContent(
+                                    groupName = sub.subscription.remarks,
+                                    updatingWithNameText = { name ->
+                                        getString(R.string.subscription_update_updating, name)
+                                    },
+                                    neutralUpdatingText = {
+                                        getString(R.string.title_sub_update)
+                                    },
+                                )
+                            )
+                        },
+                        updateSubscription = AngConfigManager::updateConfigViaSub,
+                        onFilteredEmpty = { sub, tag, groupLabel ->
+                            LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: filtered empty for ${sub.guid}, skipping test/remove/sort")
+                            val content = formatFilteredEmptyNotificationMessage(
+                                groupName = groupLabel,
+                                filteredEmptyText = { getString(R.string.title_update_subscription_filtered_empty) },
+                                filteredEmptyForGroupText = { name ->
+                                    getString(R.string.title_update_subscription_filtered_empty_group, name)
+                                },
+                            )
+                            showFilteredEmptyNotification(this@SubscriptionUpdateService, tag, content)
+                        },
+                        onUpdateSucceeded = { _, tag ->
+                            NotificationHelper.cancel(
+                                context = this@SubscriptionUpdateService,
+                                tag = tag,
+                                notificationId = FILTERED_EMPTY_NOTIFICATION_ID,
+                            )
+                        },
+                        testServers = ::testSubscriptionServers,
+                        removeInvalidServers = { sub ->
+                            LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: removing invalid servers for ${sub.guid}")
+                            showNotification(
+                                context = this@SubscriptionUpdateService,
+                                titleResId = R.string.title_del_invalid_config,
+                                content = formatStageNotificationContent(sub.subscription.remarks) {
+                                    getString(R.string.app_name)
+                                }
+                            )
+                            AngConfigManager.removeInvalidServer(sub.guid)
+                        },
+                        sortServers = { sub ->
+                            LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: sorting servers for ${sub.guid}")
+                            showNotification(
+                                context = this@SubscriptionUpdateService,
+                                titleResId = R.string.title_sort_by_test_results,
+                                content = formatStageNotificationContent(sub.subscription.remarks) {
+                                    getString(R.string.app_name)
+                                }
+                            )
+                            AngConfigManager.sortByTestResultsForSub(sub.guid)
+                        },
+                        onFinished = { sub ->
+                            LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Finished ${sub.guid}")
+                        },
+                    )
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "SubscriptionUpdateService update failed", e)
                 } finally {
@@ -113,58 +316,15 @@ class SubscriptionUpdateService : Service() {
         }
     }
 
-    private suspend fun updateSingle(subId: String, forcedUpdate: Boolean) {
-        val subItem = MmkvManager.decodeSubscription(subId) ?: return
-        if (!subItem.enabled || subItem.url.isEmpty()) {
-            return
-        }
-
-        val sub = SubscriptionCache(subId, subItem)
-
-        LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Updating $subId")
-        showNotification(
-            context = this,
-            titleResId = R.string.title_pref_auto_update_subscription,
-            content = getString(R.string.subscription_update_updating, subItem.remarks)
-        )
-
-        if (forcedUpdate || MmkvManager.decodeSettingsBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)) {
-            AngConfigManager.updateConfigViaSub(sub)
-        }
-
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)) {
-            testSubscriptionServers(sub)
-
-            if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)) {
-                LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: removing invalid servers for $subId")
-                showNotification(
-                    context = this,
-                    titleResId = R.string.title_del_invalid_config,
-                    content = subItem.remarks
-                )
-                AngConfigManager.removeInvalidServer(subId)
-            }
-            if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)) {
-                LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: sorting servers for $subId")
-                showNotification(
-                    context = this,
-                    titleResId = R.string.title_sort_by_test_results,
-                    content = subItem.remarks
-                )
-                AngConfigManager.sortByTestResultsForSub(subId)
-            }
-        }
-
-        LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Finished $subId")
-    }
-
     private suspend fun testSubscriptionServers(sub: SubscriptionCache) {
         val subId = sub.guid
         LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: starting test phase")
         showNotification(
             context = this,
             titleResId = R.string.title_real_ping_all_server,
-            content = sub.subscription.remarks
+            content = formatStageNotificationContent(sub.subscription.remarks) {
+                getString(R.string.app_name)
+            }
         )
 
         val guids = MmkvManager.decodeServerList(subId)
@@ -191,10 +351,12 @@ class SubscriptionUpdateService : Service() {
     private fun handleWorkerEvent(event: RealPingEvent, remarks: String, onWorkerDone: () -> Unit) {
         when (event) {
             is RealPingEvent.Progress -> {
-                val notificationText = getString(
-                    R.string.subscription_update_progress,
-                    event.text,
-                    remarks
+                val notificationText = formatTestingProgressNotificationContent(
+                    progressText = event.text,
+                    groupName = remarks,
+                    progressWithNameText = { progress, name ->
+                        getString(R.string.subscription_update_progress, progress, name)
+                    },
                 )
                 showNotification(
                     context = this,
@@ -220,6 +382,18 @@ class SubscriptionUpdateService : Service() {
             context,
             context.getString(titleResId),
             content
+        )
+    }
+
+    private fun showFilteredEmptyNotification(context: Context, tag: String, content: String) {
+        NotificationHelper.notify(
+            channelType = NotificationChannelType.SUBSCRIPTION_UPDATE,
+            context = context,
+            title = context.getString(R.string.title_pref_auto_update_subscription),
+            content = content,
+            notificationId = FILTERED_EMPTY_NOTIFICATION_ID,
+            bigText = true,
+            tag = tag,
         )
     }
 }
