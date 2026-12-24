@@ -25,6 +25,7 @@ import com.v2ray.ang.fmt.VlessFmt
 import com.v2ray.ang.fmt.VmessFmt
 import com.v2ray.ang.fmt.WireguardFmt
 import com.v2ray.ang.handler.SettingsChangeManager
+import com.v2ray.ang.util.Base64Util
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
@@ -195,7 +196,7 @@ object AngConfigManager {
      */
     fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int, Int> {
         return try {
-            var count = parseBatchConfig(Utils.decode(server), subid, append)
+            var count = parseBatchConfig(Base64Util.decode(server), subid, append)
             if (count <= 0) {
                 count = parseBatchConfig(server, subid, append)
             }
@@ -205,7 +206,7 @@ object AngConfigManager {
 
             var countSub = parseBatchSubscription(server)
             if (countSub <= 0) {
-                countSub = parseBatchSubscription(Utils.decode(server))
+                countSub = parseBatchSubscription(Base64Util.decode(server))
             }
             if (countSub > 0) {
                 updateConfigViaSubAll()
@@ -744,7 +745,7 @@ object AngConfigManager {
         }
         val filter = SubscriptionNameFilter.compile(subItem)
 
-        var parsed = parseBatchProfiles(Utils.decode(server), subid)
+        var parsed = parseBatchProfiles(Base64Util.decode(server), subid)
         if (parsed.isEmpty()) {
             parsed = parseBatchProfiles(server, subid)
         }

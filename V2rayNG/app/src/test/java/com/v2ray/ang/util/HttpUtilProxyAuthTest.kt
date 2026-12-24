@@ -174,7 +174,7 @@ class HttpUtilProxyAuthTest {
                         targetFile
                     )
 
-                    assertTrue(ok)
+                    assertEquals(HttpUtil.DownloadResult.Success, ok)
                     assertEquals("file-payload-bytes", targetFile.readText(StandardCharsets.UTF_8))
                     assertEquals(listOf(expectedAuth), proxy.connectAuthHeaders.toList())
                     assertEquals(1, target.receivedHeaders.size)
@@ -209,7 +209,7 @@ class HttpUtilProxyAuthTest {
                     okFile
                 )
 
-                assertTrue(ok)
+                assertEquals(HttpUtil.DownloadResult.Success, ok)
                 assertEquals("http-file-bytes", okFile.readText(StandardCharsets.UTF_8))
                 assertEquals(listOf(null, expectedAuth), proxy.httpAuthHeaders.toList())
                 assertEquals(1, target.receivedHeaders.size)
@@ -230,7 +230,7 @@ class HttpUtilProxyAuthTest {
                         failedHttpsFile
                     )
 
-                    assertFalse(ok)
+                    assertEquals(HttpUtil.DownloadResult.Failure, ok)
                     assertFalse(failedHttpsFile.exists())
                     assertEquals(listOf(wrongAuth), proxy.connectAuthHeaders.toList())
                     assertEquals(0, target.receivedHeaders.size)
@@ -251,7 +251,7 @@ class HttpUtilProxyAuthTest {
                     failedHttpFile
                 )
 
-                assertFalse(ok)
+                assertEquals(HttpUtil.DownloadResult.Failure, ok)
                 assertFalse(failedHttpFile.exists())
                 assertEquals(listOf(null, wrongAuth), proxy.httpAuthHeaders.toList())
                 assertEquals(0, target.receivedHeaders.size)
@@ -293,7 +293,7 @@ class HttpUtilProxyAuthTest {
                             ),
                             targetFile
                         )
-                        assertTrue(downloaded)
+                        assertEquals(HttpUtil.DownloadResult.Success, downloaded)
                         assertEquals("redirected-over-tls", targetFile.readText(StandardCharsets.UTF_8))
 
                         assertEquals(listOf(null, expectedAuth, null, expectedAuth), proxy.httpAuthHeaders.toList())
