@@ -37,7 +37,6 @@ data class MainUiState(
     val searchQuery: String = "",
     val byLatency: Boolean = false,
     val latencyRevision: Long = 0,
-    val following: Boolean = false,
     val locateVersion: Long = 0,
     val locateTarget: LocateTarget? = null,
     val confirmRemove: Boolean = false,
