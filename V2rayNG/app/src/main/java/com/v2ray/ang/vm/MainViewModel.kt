@@ -143,12 +143,6 @@ class MainViewModel(
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val safeIntent = intent ?: return
-            if (safeIntent.getIntExtra("key", 0) == AppConfig.MSG_TIER_HISTORY) {
-                if (uiState.value.isRunning) safeIntent.serializable<TierHistory>("content")?.let {
-                    history.value = it
-                }
-                return
-            }
             val requestId = safeIntent.getStringExtra(MessageHelper.EXTRA_REQUEST_ID).orEmpty()
             val event = when (safeIntent.getIntExtra("key", 0)) {
                 AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS -> safeIntent
@@ -246,14 +240,14 @@ class MainViewModel(
     private var testResultFlushJob: Job? = null
     private val pendingTestResults = linkedMapOf<String, Long>()
 
-    private val history = MutableStateFlow(TierHistory())
-    internal val tierHistory = history.asStateFlow()
+    private val tierModel = TierHistoryModel()
+    internal val tierState = tierModel.state
+    internal val tierHistory = tierState.map { it.history }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, TierHistory())
 
     internal fun requestHistory() {
-        val version = history.value.version
-        MessageHelper.sendMsg2ServiceForResult(app, AppConfig.MSG_TIER_HISTORY, version.toString()) { handled ->
-            if (!handled && history.value.version == version) history.value = TierHistory()
-        }
+        if (!uiState.value.isRunning) return
+        tierModel.request { known, receive -> MessageHelper.requestTierHistory(app, known, receive) }
     }
 
     private val testRequests = MainTestRequests()
@@ -289,7 +283,7 @@ class MainViewModel(
                 if (event.started) {
                     expectedStart = null
                     if (localStart) browsing = false
-                    history.value = TierHistory()
+                    tierModel.reset()
                 }
                 val changed = previous?.guid != guid
                 val continuing = before.following
@@ -1288,7 +1282,7 @@ class MainViewModel(
 
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true, guid: String? = null) {
         if (!running) {
-            history.value = TierHistory()
+            tierModel.reset()
             profileJob?.cancel()
             cancelFollow()
         }
@@ -1305,6 +1299,7 @@ class MainViewModel(
     }
 
     override fun onCleared() {
+        tierModel.reset()
         setupGroupJob?.cancel()
         preloadJob?.cancel()
         selectedGroupLoadJob?.cancel()

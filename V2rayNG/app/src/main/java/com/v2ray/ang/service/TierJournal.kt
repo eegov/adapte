@@ -1,8 +1,15 @@
 package com.v2ray.ang.service
 
+import com.v2ray.ang.dto.ProbeOutcome
+import com.v2ray.ang.dto.TierCursor
 import com.v2ray.ang.dto.TierEvent
 import com.v2ray.ang.dto.TierEventKind
-import com.v2ray.ang.dto.TierHistory
+import com.v2ray.ang.dto.TierHistoryReply
+import com.v2ray.ang.dto.TierNextCheck
+import com.v2ray.ang.dto.TierPhase
+import com.v2ray.ang.dto.TierProbeResult
+import com.v2ray.ang.dto.TierStatus
+import kotlin.random.Random
 
 internal class TierJournal {
     companion object {
@@ -13,7 +20,13 @@ internal class TierJournal {
     private val events = ArrayDeque<TierEvent>()
     private var nextRecovery = 0L
     private var confirming = false
-    private var version = System.nanoTime()
+    private val sessionId = Random.nextLong()
+    private var version = 0L
+    private var phase = TierPhase.UNKNOWN
+    private var lastProbe: TierProbeResult? = null
+    private var currentTier: Int? = null
+    private var discovery: DiscoveryWindow? = null
+    private var nextCheck: TierNextCheck? = null
 
     private fun isProbe(kind: TierEventKind): Boolean =
         kind == TierEventKind.CHECK || kind == TierEventKind.DOWNLOAD
@@ -39,13 +52,46 @@ internal class TierJournal {
 
     @Synchronized
     fun recovery(at: Long = 0, pending: Boolean = false) {
-        if (nextRecovery == at && confirming == pending) return
         nextRecovery = at
         confirming = pending
-        version++
     }
 
     @Synchronized
-    fun since(known: Long): TierHistory? = if (known == version) null
-        else TierHistory(events.reversed().sortedByDescending { it.time }, nextRecovery, confirming, version)
+    fun phase(value: TierPhase, tier: Int? = null) {
+        phase = value
+        nextCheck = null
+        if (tier != null || value == TierPhase.UNKNOWN || value == TierPhase.OFFLINE || value == TierPhase.SWITCHING) {
+            currentTier = tier
+            discovery = null
+        }
+    }
+
+    @Synchronized
+    fun coverage(window: DiscoveryWindow) {
+        if (currentTier != null) discovery = window
+    }
+
+    @Synchronized
+    fun waiting(plan: TierNextCheck) {
+        if (currentTier == null) return
+        phase = TierPhase.WAITING
+        nextCheck = plan
+    }
+
+    @Synchronized
+    fun probeCompleted(at: Long, outcome: ProbeOutcome) {
+        if (at >= (lastProbe?.completedAtElapsedMs ?: 0L)) lastProbe = TierProbeResult(at, outcome)
+    }
+
+    @Synchronized
+    fun reply(known: TierCursor, clock: () -> Long): TierHistoryReply {
+        val cursor = TierCursor(sessionId, version)
+        val list = if (known == cursor) null else events.reversed().sortedByDescending { it.time }
+        val now = clock()
+        val status = TierStatus(
+            cursor, now, phase, lastProbe, nextRecovery, confirming,
+            currentTier, discovery?.at(now), nextCheck
+        )
+        return TierHistoryReply(status, list)
+    }
 }

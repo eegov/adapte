@@ -1,7 +1,15 @@
 package com.v2ray.ang.service
 
 import com.v2ray.ang.dto.ProbeOutcome
+import com.v2ray.ang.dto.TierCheckKind
+import com.v2ray.ang.dto.TierCursor
+import com.v2ray.ang.dto.TierDiscoveryCoverage
 import com.v2ray.ang.dto.TierEventKind
+import com.v2ray.ang.dto.TierHistory
+import com.v2ray.ang.dto.TierNextCheck
+import com.v2ray.ang.dto.TierPhase
+import com.v2ray.ang.dto.TierProbeResult
+import com.v2ray.ang.dto.TierWaitReason
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.handler.AutoTierSettings
@@ -198,6 +206,926 @@ internal class FakeAutoTierEnv(
 }
 
 class AutoTierEngineTest {
+    private fun TierJournal.snapshot(): TierHistory {
+        val (status, events) = reply(TierCursor()) { 0L }
+        return TierHistory(requireNotNull(events), status.nextRecovery, status.confirming, status.cursor.version)
+    }
+
+    @Test
+    fun `status follows the engine including unlogged discovery and loss of a usable snapshot`() = runBlocking {
+        val clock = VirtualClock()
+        val journal = TierJournal()
+        val groups = listOf(TierGroup("g", listOf("a", "b")))
+        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = listOf("g")), groups, "a")
+        env.probeHandler = { _, guid, _ ->
+            clock.sleep(if (guid == "a") 50 else 100)
+            if (guid == "a") TierSample(50, ProbeOutcome.OK) else TierSample(-1, ProbeOutcome.TLS)
+        }
+        val engine = AutoTierEngine(env, journal, clock::now, { 10_000L + clock.now }, clock::sleep)
+        fun status() = journal.reply(TierCursor(), clock::now).status
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.drain()
+            assertEquals(TierPhase.EVALUATING, status().phase)
+            assertNull(status().lastProbe)
+            clock.advanceBy(75)
+            assertEquals(TierProbeResult(50, ProbeOutcome.OK), status().lastProbe)
+            clock.advanceBy(75)
+            val active = journal.reply(TierCursor(), clock::now)
+            assertEquals(TierPhase.DISCOVERING, active.status.phase)
+            assertEquals(TierProbeResult(100, ProbeOutcome.OK), active.status.lastProbe)
+            assertEquals(10_100L, requireNotNull(active.events).first().time)
+            clock.advanceBy(100)
+            val idle = journal.reply(active.status.cursor, clock::now)
+            assertNull(idle.events)
+            assertEquals(TierPhase.WAITING, idle.status.phase)
+            assertEquals(1, idle.status.currentTier)
+            assertEquals(TierDiscoveryCoverage(1, 1, 1, 0, 1), idle.status.discovery)
+            assertEquals(TierNextCheck(TierCheckKind.ACTIVE_CYCLE, 30_100L, TierWaitReason.CACHE_EXPIRY), idle.status.nextCheck)
+            assertEquals(TierProbeResult(200, ProbeOutcome.TLS), idle.status.lastProbe)
+            assertEquals(250L, idle.status.respondedAtElapsedMs)
+            env.setNetwork(null, false)
+            clock.drain()
+            assertEquals(TierPhase.OFFLINE, status().phase)
+            assertNull(status().currentTier)
+            assertNull(status().discovery)
+            assertNull(status().nextCheck)
+            env.reloading = true
+            env.setNetwork("wifi1", true)
+            clock.drain()
+            assertEquals(TierPhase.UNKNOWN, status().phase)
+            assertNull(status().currentTier)
+            assertNull(status().discovery)
+            assertNull(status().nextCheck)
+            assertEquals(idle.status.lastProbe, status().lastProbe)
+        } finally {
+            job.cancelAndJoin()
+        }
+        assertEquals(TierPhase.UNKNOWN, status().phase)
+    }
+
+    @Test
+    fun `discovery covers only eligible peers of the current tier and refreshes profile identity`() = runBlocking {
+        val clock = VirtualClock()
+        val journal = TierJournal()
+        val groups = listOf(
+            TierGroup("g", listOf("a", "b", "b", "c", "d", "custom", "misplaced")),
+            TierGroup("reserve", listOf("r", "s"))
+        )
+        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = groups.map { it.id }), groups, "a")
+        env.profiles["custom"] = env.profiles.getValue("custom").copy(configType = EConfigType.CUSTOM)
+        env.profiles["misplaced"] = env.profiles.getValue("misplaced").copy(subscriptionId = "other")
+        env.probeHandler = { _, guid, _ ->
+            if (guid != env.active) clock.sleep(100)
+            TierSample(50, ProbeOutcome.OK)
+        }
+        fun status() = journal.reply(TierCursor(), clock::now).status
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.advanceUntil(99)
+            assertEquals(TierDiscoveryCoverage(3, 0, 0, 0, 0), status().discovery)
+            val known = status().cursor
+            clock.advanceUntil(100)
+            val partial = journal.reply(known, clock::now)
+            assertNull(partial.events)
+            assertEquals(TierDiscoveryCoverage(3, 2, 2, 2, 0), partial.status.discovery)
+            assertFalse(requireNotNull(partial.status.discovery).includesActive)
+            assertEquals(TierNextCheck(TierCheckKind.DISCOVERY, 1100, TierWaitReason.INITIAL_PAUSE), partial.status.nextCheck)
+            clock.advanceUntil(2_300)
+            assertEquals(TierDiscoveryCoverage(3, 3, 3, 3, 0), status().discovery)
+            env.updateProfileVersion("b", "replacement.example")
+            env.profiles.remove("c")
+            env.setNetwork("wifi1", true, bumpHandover = true)
+            clock.drain()
+            assertEquals(TierDiscoveryCoverage(2, 1, 1, 1, 0), status().discovery)
+            env.selectManually("r")
+            env.setNetwork("wifi1", true, bumpHandover = true)
+            clock.drain()
+            assertEquals(2, status().currentTier)
+            assertEquals(TierDiscoveryCoverage(1, 1, 1, 1, 0), status().discovery)
+        } finally {
+            job.cancelAndJoin()
+        }
+        assertNull(status().currentTier)
+        assertNull(status().discovery)
+        assertNull(status().nextCheck)
+    }
+
+    @Test
+    fun `discovery ages during sleep without probing and repeated measurements count peers once`() = runBlocking {
+        val clock = VirtualClock()
+        val journal = TierJournal()
+        val groups = listOf(TierGroup("g", listOf("a", "b", "c")))
+        val settings = AutoTierSettings(intervalSeconds = 120, groupIds = listOf("g"))
+        val env = FakeAutoTierEnv(clock, settings, groups, "a")
+        val cache = TierProbeCache(checkOkTtlMs = 500, failureTtlMs = 300)
+        val scheduler = TierDiscoveryScheduler(cache, initialPassMaxProbes = 0)
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep, cache, scheduler)
+        env.probeHandler = { _, guid, _ ->
+            if (guid != env.active) clock.sleep(100)
+            if (guid == "b") TierSample(-1L, ProbeOutcome.ERROR) else TierSample(50L, ProbeOutcome.OK)
+        }
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.advanceUntil(400)
+            val first = journal.reply(TierCursor(), clock::now).status
+            assertEquals(TierDiscoveryCoverage(2, 2, 2, 1, 1), first.discovery)
+            assertEquals(TierNextCheck(TierCheckKind.DISCOVERY, 90_100, TierWaitReason.BATCH_INTERVAL), first.nextCheck)
+            val probes = env.probeLog.size
+            fun coverage() = journal.reply(first.cursor, clock::now).also { assertNull(it.events) }.status.discovery
+            clock.advanceBy(1)
+            assertEquals(TierDiscoveryCoverage(2, 2, 2, 1, 0), coverage())
+            clock.advanceUntil(600)
+            assertEquals(1, coverage()?.fresh)
+            clock.advanceBy(1)
+            assertEquals(TierDiscoveryCoverage(2, 2, 2, 0, 0), coverage())
+            assertEquals(probes, env.probeLog.size)
+            clock.advanceUntil(90_200)
+            assertEquals(TierDiscoveryCoverage(2, 2, 4, 1, 1), coverage())
+            env.setNetwork("mobile", true)
+            clock.drain()
+            assertEquals(TierDiscoveryCoverage(2, 0, 0, 0, 0), journal.reply(TierCursor(), clock::now).status.discovery)
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun `replacement and removal during refresh invalidate coverage before slots reopen`() = runBlocking {
+        val clock = VirtualClock()
+        val journal = TierJournal()
+        val groups = listOf(TierGroup("g", listOf("a", "b", "c")))
+        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = listOf("g")), groups, "a")
+        var busy = false
+        val observed = object : AutoTierEnv by env {
+            override fun inFlightNativeProbes() = if (busy) 2 else env.inFlightNativeProbes()
+        }
+        val cache = TierProbeCache(checkOkTtlMs = 500)
+        val engine = AutoTierEngine(observed, journal, clock::now, clock::now, clock::sleep, cache)
+        env.probeHandler = { _, guid, _ ->
+            if (guid != env.active) clock.sleep(100)
+            TierSample(50L, ProbeOutcome.OK)
+        }
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.advanceUntil(650)
+            val before = journal.reply(TierCursor(), clock::now).status
+            assertEquals(TierPhase.DISCOVERING, before.phase)
+            assertEquals(TierDiscoveryCoverage(2, 2, 2, 0, 0), before.discovery)
+            env.updateProfileVersion("b", "updated.example")
+            env.profiles.remove("c")
+            busy = true
+            clock.advanceUntil(750)
+            val reply = journal.reply(before.cursor, clock::now)
+            assertNull(reply.events)
+            assertEquals(TierWaitReason.SLOTS_BUSY, reply.status.nextCheck?.reason)
+            assertEquals(before.lastProbe, reply.status.lastProbe)
+            assertEquals(TierDiscoveryCoverage(1, 0, 0, 0, 0), reply.status.discovery)
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun `a ranking check does not count as discovery and polling never reloads profiles`() = runBlocking {
+        val clock = VirtualClock()
+        val journal = TierJournal()
+        val groups = listOf(TierGroup("g", listOf("a", "b", "c")))
+        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = listOf("g")), groups, "a")
+        env.probeHandler = { _, guid, _ -> TierSample(if (guid == "a") 200L else 300L, ProbeOutcome.OK) }
+        var reads = 0
+        val observed = object : AutoTierEnv by env {
+            override fun eligible(guid: String): ProfileItem? {
+                reads++
+                return env.eligible(guid)
+            }
+        }
+        val engine = AutoTierEngine(observed, journal, clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.drain()
+            val initial = journal.reply(TierCursor(), clock::now)
+            val checked = requireNotNull(initial.events).filter { it.kind == TierEventKind.CHECK }.map { it.guid }
+            assertTrue(checked.containsAll(listOf("b", "c")))
+            assertEquals(TierDiscoveryCoverage(2, 0, 0, 0, 0), initial.status.discovery)
+            val before = reads
+            repeat(100) {
+                val reply = journal.reply(initial.status.cursor, clock::now)
+                assertNull(reply.events)
+                assertEquals(initial.status, reply.status)
+            }
+            assertEquals(before, reads)
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun `discovery exactly at the cycle margin is deferred to the active cycle`() = runBlocking {
+        val clock = VirtualClock()
+        val journal = TierJournal()
+        val groups = listOf(TierGroup("g", listOf("a", "b", "c", "d")))
+        val settings = AutoTierSettings(intervalSeconds = 5, groupIds = listOf("g"))
+        val env = FakeAutoTierEnv(clock, settings, groups, "a")
+        env.probeHandler = { _, guid, _ ->
+            if (guid != env.active) clock.sleep(100)
+            TierSample(50L, ProbeOutcome.OK)
+        }
+        val cache = TierProbeCache()
+        val scheduler = TierDiscoveryScheduler(cache, initialBatchPauseMs = 4400)
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep, cache, scheduler)
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.advanceUntil(4999)
+            val plan = journal.reply(TierCursor(), clock::now).status.nextCheck
+            assertEquals(TierNextCheck(TierCheckKind.ACTIVE_CYCLE, 5000, TierWaitReason.CYCLE_MARGIN), plan)
+            assertFalse(env.probeLog.any { it.second == "d" })
+            clock.advanceBy(1)
+            assertTrue(env.probeLog.any { it.first == 5000L && it.second == "a" })
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    private fun handoverEnv(clock: VirtualClock): FakeAutoTierEnv {
+        val groups = listOf(
+            TierGroup("primary", (1..5).map { "p$it" }),
+            TierGroup("backup", (1..196).map { "b$it" })
+        )
+        val settings = AutoTierSettings(10, 2, 4, 20, 60, 16, groups.map { it.id })
+        return FakeAutoTierEnv(clock, settings, groups, "p1", "old")
+    }
+
+    @Test
+    fun `handover retry updates the summary while the first download is still running`() = runBlocking {
+        assertEquals(TierProbeResult(3_100L, ProbeOutcome.TLS), handoverRetryStatus())
+    }
+
+    @Test
+    fun `handover retry cannot update the summary after a network or profile change`() = runBlocking {
+        val previous = TierProbeResult(1_100L, ProbeOutcome.OK)
+        assertEquals(previous, handoverRetryStatus { it.network = "other" })
+        assertEquals(previous, handoverRetryStatus { it.updateProfileVersion("p1", "changed.example") })
+    }
+
+    private suspend fun CoroutineScope.handoverRetryStatus(
+        beforeCompletion: (FakeAutoTierEnv) -> Unit = {}
+    ): TierProbeResult? {
+        val clock = VirtualClock()
+        val env = handoverEnv(clock)
+        val journal = TierJournal()
+        env.probeHandler = { network, guid, _ ->
+            when {
+                network == "old" -> TierSample(50L, ProbeOutcome.OK)
+                guid != "p1" -> {
+                    clock.sleep(100L)
+                    TierSample(100L, ProbeOutcome.OK)
+                }
+                clock.now == 0L -> {
+                    clock.sleep(3_900L)
+                    TierSample(3_900L, ProbeOutcome.OK)
+                }
+                else -> {
+                    clock.sleep(100L)
+                    TierSample(-1L, ProbeOutcome.TLS)
+                }
+            }
+        }
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.drain()
+            env.setNetwork("new", true)
+            clock.advanceUntil(3_099L)
+            val before = journal.reply(TierCursor(), clock::now).status
+            assertEquals(TierProbeResult(1_100L, ProbeOutcome.OK), before.lastProbe)
+            assertEquals(2, env.inFlightNativeProbes())
+            beforeCompletion(env)
+            clock.advanceUntil(3_200L)
+            val reply = journal.reply(before.cursor, clock::now)
+            assertEquals(1, env.inFlightNativeProbes())
+            assertTrue(env.switches.isEmpty())
+            assertNull(reply.events)
+            return reply.status.lastProbe
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun `handover from primary preserves healthy and recovering profiles`() = runBlocking {
+        measureHandover(false, "stable", null, 1)
+        measureHandover(false, "blip", null, 4)
+        measureHandover(false, "slow", null, 4)
+        measureHandover(false, "blocked", 4_000L, 4)
+        measureHandover(false, "bounce", null, 3)
+        measureHandover(false, "reload", 5_000L, 7)
+    }
+
+    @Test
+    fun `handover from backup needs two successful rounds on one stable network`() = runBlocking {
+        measureHandover(true, "stable", 3_950L, 8)
+        measureHandover(true, "stalledBackup", 3_950L, 8)
+        measureHandover(true, "blip", null, 3)
+        measureHandover(true, "slow", null, 3)
+        measureHandover(true, "blocked", null, 3)
+        measureHandover(true, "flaky", null, 7)
+        measureHandover(true, "bounce", 5_950L, 14)
+        measureHandover(true, "reacquired", 5_950L, 13)
+        measureHandover(true, "reload", 3_950L, 13)
+    }
+
+    private suspend fun CoroutineScope.measureHandover(
+        returning: Boolean,
+        scenario: String,
+        expectedAt: Long?,
+        probes: Int
+    ) {
+        val clock = VirtualClock()
+        val env = handoverEnv(clock)
+        if (returning) env.selectManually("b1")
+        val journal = TierJournal()
+        env.probeHandler = { network, guid, download ->
+            val duration = when {
+                network == "old" -> 50L
+                scenario == "stalledBackup" && guid == "b1" -> 4_500L
+                guid.startsWith("b") -> if (download) 800L else 150L
+                scenario == "slow" -> if (download) 3_800L else 3_000L
+                scenario == "blocked" || network == "hop" || (!returning && scenario == "reload") -> 4_500L
+                scenario == "blip" && clock.now < 2_400L -> -150L
+                scenario == "flaky" && clock.now >= 2_000L -> -150L
+                else -> if (download && returning) 800L else 150L
+            }
+            if (network != "old") clock.sleep(kotlin.math.abs(duration))
+            if (duration < 0L) TierSample(-1L, ProbeOutcome.ERROR) else TierSample(duration, ProbeOutcome.OK)
+        }
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        clock.drain()
+        env.probeLog.clear()
+        if (scenario == "bounce") {
+            repeat(2) {
+                env.setNetwork("hop", true)
+                clock.advanceBy(900L)
+                env.setNetwork(null, false)
+                clock.advanceBy(100L)
+            }
+        }
+        env.setNetwork("new", true)
+        if (scenario == "reload") {
+            clock.advanceBy(1_000L)
+            env.setNetwork("new", true, bumpHandover = true)
+        } else if (scenario == "reacquired") {
+            clock.advanceBy(1_500L)
+            env.setNetwork(null, false)
+            clock.advanceBy(500L)
+            env.setNetwork("new", true)
+        }
+        clock.advanceUntil(8_000L)
+        val expected = expectedAt?.let {
+            if (returning) Triple(it, "b1", "p1") else Triple(it, "p1", "b1")
+        }
+        assertEquals(listOfNotNull(expected), env.switches, scenario)
+        // Count starts (including cancelled requests) before ordinary ranking/discovery.
+        val attempts = when {
+            !returning -> env.probeLog.count { it.third }
+            expectedAt != null -> env.probeLog.size
+            scenario == "flaky" -> env.probeLog.takeWhile { it.first <= 3_000L }.size
+            else -> env.probeLog.takeWhile { it.first == 0L }.size
+        }
+        assertEquals(probes, attempts, scenario)
+        assertTrue(env.maxObservedNativeConcurrency.get() <= 3)
+        job.cancelAndJoin()
+    }
+
+    private suspend fun CoroutineScope.withSecondBatchReserve(
+        test: suspend (VirtualClock, FakeAutoTierEnv) -> Unit
+    ) {
+        val clock = VirtualClock()
+        val env = handoverEnv(clock)
+        env.probeHandler = { network, guid, download ->
+            val restricted = network == "restricted" || network == "restricted-again"
+            val blocked = restricted && (guid.startsWith("p") || guid in listOf("b1", "b2"))
+            val duration = when {
+                network == "old" -> 0L
+                blocked -> 100L
+                download -> 650L
+                else -> 120L
+            }
+            clock.sleep(duration)
+            if (blocked) TierSample(-1L, ProbeOutcome.ERROR) else TierSample(duration, ProbeOutcome.OK)
+        }
+        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.drain()
+            env.probeLog.clear()
+            env.setNetwork("restricted", true)
+            clock.advanceBy(12_000L)
+            assertEquals("b3", env.active)
+            assertEquals(Triple(5_950L, "p1", "b3"), env.switches.single())
+            assertEquals(11, env.probeLog.size)
+            env.setNetwork("working", true)
+            clock.advanceBy(3_770L)
+            assertEquals("p1", env.active)
+            assertEquals(clock.now, env.switches.last().first)
+            clock.advanceBy(4_000L)
+            env.probeLog.clear()
+            test(clock, env)
+            assertTrue(env.maxObservedNativeConcurrency.get() <= 3)
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun `repeat return stays fast when backup is found in second batch`() = runBlocking {
+        withSecondBatchReserve { clock, env ->
+            val first = env.switches.last().first
+            env.setNetwork("restricted-again", true)
+            clock.advanceBy(12_000L)
+            assertEquals("b3", env.active)
+            assertEquals(5_950L, env.switches.last().first - first - 4_000L)
+            assertEquals(
+                listOf("p1", "p2", "b1", "p1", "p2", "b1", "b2", "p1", "p3", "b3", "b4"),
+                env.probeLog.map { it.second }
+            )
+            env.probeLog.clear()
+            val start = clock.now
+            assertEquals(16_000L, start - first)
+            env.setNetwork("working-again", true)
+            clock.advanceBy(15_000L)
+            val second = env.switches.drop(3).single()
+            assertEquals(8, env.probeLog.count { it.first <= second.first })
+            assertEquals("p1", second.third)
+            assertEquals(3_770L, second.first - start, "Switches: ${env.switches}")
+        }
+    }
+
+    @Test
+    fun `same live network probes b3 first and still waits for both active failures`() = runBlocking {
+        withSecondBatchReserve { clock, env ->
+            val start = clock.now
+            env.setNetwork("restricted", true)
+            clock.advanceBy(3_099L)
+            assertEquals("p1", env.active)
+            assertEquals(listOf("p1", "p2", "b3", "p1"), env.probeLog.map { it.second })
+            assertTrue(env.probeLog.all { it.third })
+            clock.advanceBy(1L)
+            assertEquals(Triple(start + 3_100L, "p1", "b3"), env.switches.drop(2).single())
+        }
+    }
+
+    @Test
+    fun `ready primary peer still wins against a hinted backup`() = runBlocking {
+        withSecondBatchReserve { clock, env ->
+            val normal = env.probeHandler
+            env.probeHandler = { network, guid, download ->
+                if (guid == "p2") TierSample(80L, ProbeOutcome.OK) else normal(network, guid, download)
+            }
+            env.setNetwork("restricted", true)
+            clock.advanceBy(3_100L)
+            assertEquals(listOf("p1", "p2", "b3", "p1"), env.probeLog.map { it.second })
+            assertEquals("p2", env.active)
+        }
+    }
+
+    @Test
+    fun `failed b3 hint falls back to ordinary search and cannot survive rollback`() = runBlocking {
+        withSecondBatchReserve { clock, env ->
+            val normal = env.probeHandler
+            env.probeHandler = { network, guid, download ->
+                when (guid) {
+                    "b3" -> TierSample(-1L, ProbeOutcome.ERROR)
+                    "b2" -> TierSample(80L, ProbeOutcome.OK)
+                    else -> normal(network, guid, download)
+                }
+            }
+            env.switchSucceeds = false
+            env.triggerRollbackOnFail = true
+            env.setNetwork("restricted", true)
+            clock.advanceBy(3_300L)
+            assertEquals("p1", env.active)
+            assertEquals(listOf("p1", "p2", "b3", "p1", "p2", "b1", "b2"), env.probeLog.map { it.second })
+            env.switchSucceeds = true
+            env.setNetwork("working", true)
+            clock.advanceBy(500L)
+            env.probeLog.clear()
+            env.setNetwork("restricted", true)
+            clock.advanceBy(3_300L)
+            assertEquals(listOf("p1", "p2", "b1", "p1", "p2", "b1", "b2"), env.probeLog.map { it.second })
+            assertEquals("b2", env.active)
+        }
+    }
+
+    @Test
+    fun `reserve hint expires at ten minutes and cannot follow a replaced or removed profile or group`() = runBlocking {
+        for (change in listOf("ttl", "config", "profile", "group")) {
+            withSecondBatchReserve { clock, env ->
+                when (change) {
+                    "ttl" -> {
+                        env.setNetwork(null, false)
+                        clock.advanceUntil(env.switches.first().first + 600_000L)
+                    }
+                    "config" -> env.updateProfileVersion("b3", "replacement.example")
+                    else -> {
+                        val groups = env.groups
+                        val profile = env.profiles.getValue("b3")
+                        if (change == "group") env.groups = groups.take(1) else env.profiles.remove("b3")
+                        env.setNetwork("another", true)
+                        clock.advanceBy(500L)
+                        env.groups = groups
+                        env.profiles["b3"] = profile
+                    }
+                }
+                env.probeLog.clear()
+                val start = clock.now
+                env.setNetwork("restricted", true)
+                clock.advanceBy(6_000L)
+                assertEquals("b1", env.probeLog.first { it.second.startsWith("b") }.second, change)
+                assertEquals(11, env.probeLog.size, change)
+                assertEquals(Triple(start + 5_950L, "p1", "b3"), env.switches.drop(2).single(), change)
+            }
+        }
+    }
+
+    @Test
+    fun `a successful active retry separates the handover search from a later outage`() = runBlocking {
+        val clock = VirtualClock()
+        val env = handoverEnv(clock)
+        // Fit both outages and the next network change inside the original 20 s holdoff.
+        env.settings = env.settings.copy(intervalSeconds = 5)
+        env.selectManually("b1")
+        var recovered = false
+        env.probeHandler = { network, guid, download ->
+            val blocked = network == "restricted" && !recovered &&
+                (guid.startsWith("p") || guid == "b1" || guid == "b2")
+            val duration = when {
+                network == "old" -> 0L
+                blocked -> 100L
+                network == "restricted" -> 50L
+                download -> 650L
+                else -> 120L
+            }
+            clock.sleep(duration)
+            if (blocked) TierSample(-1L, ProbeOutcome.ERROR) else TierSample(duration, ProbeOutcome.OK)
+        }
+        val journal = TierJournal()
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.drain()
+            env.setNetwork("working", true)
+            clock.advanceBy(3_770L)
+            assertEquals("p1", env.active)
+            val first = clock.now
+            env.probeLog.clear()
+            env.setNetwork("restricted", true)
+            clock.advanceBy(3_150L)
+            val search = journal.reply(TierCursor(), clock::now).status
+            assertEquals(TierPhase.SEARCHING, search.phase)
+            assertEquals(TierProbeResult(first + 3_100L, ProbeOutcome.ERROR), search.lastProbe)
+            clock.advanceUntil(first + 4_000L)
+            assertEquals(listOf("p1", "p2", "b1", "p1", "p2", "b1", "b2"), env.probeLog.map { it.second })
+            recovered = true
+            clock.advanceBy(2_000L)
+            assertTrue(journal.snapshot().events.any {
+                it.time > first && it.guid == "p1" && it.kind == TierEventKind.DOWNLOAD && it.outcome == ProbeOutcome.OK
+            })
+            recovered = false
+            clock.advanceUntil(first + 16_000L)
+            assertEquals("b3", env.active)
+            assertTrue(clock.now - env.switches.last().first > AutoTierPolicy.HANDOVER_CONFIRM_MS)
+            env.probeLog.clear()
+            val ready = clock.now
+            env.setNetwork("working-again", true)
+            clock.advanceBy(5_000L)
+            assertEquals("b3", env.active)
+            clock.advanceBy(8_000L)
+            assertEquals(Triple(ready + 12_310L, "b3", "p1"), env.switches.drop(2).single())
+            // The five-second interval adds one ordinary active check during confirmation.
+            assertEquals(11, env.probeLog.size)
+            assertTrue(env.maxObservedNativeConcurrency.get() <= 3)
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    private enum class RepeatReturn { STABLE, DUPLICATE, FLAP, FAILED_CONFIRMATION, SAME_NETWORK_FAILURE }
+
+    @Test
+    fun `repeat return distinguishes a physical handover from a relapse`() = runBlocking {
+        for (scenario in RepeatReturn.entries) {
+            val clock = VirtualClock()
+            val env = handoverEnv(clock)
+            val journal = TierJournal()
+            var failedHere = false
+            var secondRound = false
+            var primaryDownloads = 0
+            env.probeHandler = { network, guid, download ->
+                val primary = guid.startsWith("p")
+                val duration = when {
+                    network == "old" -> 0L
+                    primary && network == "restricted" -> 4_500L
+                    primary && failedHere -> 100L
+                    download -> 650L
+                    else -> 120L
+                }
+                clock.sleep(duration)
+                val failedConfirmation = secondRound && scenario == RepeatReturn.FAILED_CONFIRMATION &&
+                    guid == "p1" && download && ++primaryDownloads == 2
+                if ((primary && failedHere) || failedConfirmation) TierSample(-1L, ProbeOutcome.ERROR)
+                else TierSample(duration, ProbeOutcome.OK)
+            }
+            val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
+            val job = launch { engine.run(this, env.signals) }
+            clock.drain()
+            env.setNetwork("restricted", true)
+            clock.advanceBy(12_000L)
+            assertEquals("b1", env.active)
+            env.probeLog.clear()
+            val firstReady = clock.now
+            env.setNetwork("working", true)
+            clock.advanceBy(5_000L)
+            val first = env.switches.last().first
+            assertEquals("p1", env.active)
+            assertEquals(3_770L, first - firstReady)
+            assertEquals(8, env.probeLog.size)
+            env.probeLog.clear()
+            if (scenario == RepeatReturn.SAME_NETWORK_FAILURE) {
+                failedHere = true
+                clock.advanceUntil(first + 13_000L)
+                failedHere = false
+                clock.advanceBy(4_000L)
+            } else {
+                clock.advanceUntil(first + 4_000L)
+                env.setNetwork("restricted", true)
+                clock.advanceBy(12_000L)
+            }
+            assertEquals(listOf("b1", "p1", "b1"), env.switches.map { it.third })
+            val relapse = scenario == RepeatReturn.SAME_NETWORK_FAILURE
+            assertEquals(if (relapse) 12_850L else 8_000L, env.switches.last().first - first)
+            assertEquals(if (relapse) 5 else 4, env.probeLog.size)
+            env.probeLog.clear()
+            secondRound = true
+            val start = clock.now
+            env.setNetwork("working-again", true)
+            if (scenario == RepeatReturn.DUPLICATE) {
+                repeat(5) {
+                    clock.advanceBy(600L)
+                    env.setNetwork("working-again", true)
+                }
+            } else if (scenario == RepeatReturn.FLAP) {
+                clock.advanceBy(1_800L)
+                assertEquals("b1", env.active)
+                env.setNetwork(null, false)
+                clock.advanceBy(300L)
+                env.setNetwork("stable", true)
+            }
+            val stableAt = if (scenario == RepeatReturn.FLAP) start + 2_100L else start
+            val decisionAt = stableAt + if (relapse) 12_310L else 3_770L
+            clock.advanceUntil(decisionAt - 1L)
+            assertEquals("b1", env.active, scenario.name)
+            val attempts = env.probeLog.size
+            clock.advanceBy(1L)
+            val expected = when (scenario) {
+                RepeatReturn.SAME_NETWORK_FAILURE -> 10
+                RepeatReturn.FLAP -> 13
+                else -> 8
+            }
+            assertEquals(expected, attempts, scenario.name)
+            val events = journal.snapshot().events
+            val firstPass = events.single { it.kind == TierEventKind.RECOVERY && it.time >= stableAt }
+            assertEquals(if (relapse) 1_420L else 770L, firstPass.time - stableAt)
+            val downloads = events.filter { it.guid == "p1" && it.kind == TierEventKind.DOWNLOAD && it.time >= stableAt }
+            assertEquals(2, downloads.size)
+            if (scenario == RepeatReturn.FAILED_CONFIRMATION) {
+                assertEquals(ProbeOutcome.ERROR, downloads.first().outcome)
+                clock.advanceBy(10_000L)
+                assertEquals(3, env.switches.size)
+                assertEquals("b1", env.active)
+            } else {
+                assertTrue(downloads.all { it.outcome == ProbeOutcome.OK })
+                assertEquals(Triple(decisionAt, "b1", "p1"), env.switches.drop(3).single())
+            }
+            assertTrue(env.maxObservedNativeConcurrency.get() <= 3)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun `a second return after rapid reversal must use the ordinary confirmation pause`() = runBlocking {
+        val clock = VirtualClock()
+        val env = handoverEnv(clock)
+        env.selectManually("b1")
+        env.probeHandler = { network, guid, _ ->
+            if (network == "blocked" && guid.startsWith("p")) {
+                clock.sleep(4_500L)
+                TierSample(-1L, ProbeOutcome.TIMEOUT)
+            } else {
+                TierSample(50L, ProbeOutcome.OK)
+            }
+        }
+        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        clock.drain()
+        env.setNetwork("working", true)
+        clock.advanceBy(3_100L)
+        assertEquals("p1", env.active)
+        env.setNetwork("blocked", true)
+        clock.advanceBy(4_100L)
+        assertEquals("b1", env.active)
+        env.setNetwork("working", true)
+        clock.advanceBy(5_000L)
+        assertEquals(listOf("p1", "b1"), env.switches.map { it.third })
+        env.setNetwork("blocked", true)
+        clock.advanceBy(12_000L)
+        assertEquals("b1", env.active)
+        assertEquals(2, env.switches.size)
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `a replacement session cannot confirm the preceding recovery`() = runBlocking {
+        val clock = VirtualClock()
+        val env = handoverEnv(clock)
+        env.selectManually("b1")
+        val journal = TierJournal()
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        clock.drain()
+        env.setNetwork("new", true)
+        clock.advanceBy(1_000L)
+        assertTrue(journal.snapshot().events.any { it.kind == TierEventKind.RECOVERY })
+        env.runToken = Any()
+        clock.advanceBy(10_000L)
+        assertTrue(env.switches.isEmpty())
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `ready backup respects higher priority and failed launch cannot reuse it on retry`() = runBlocking {
+        for (primaryWorks in listOf(true, false)) {
+            val clock = VirtualClock()
+            val env = handoverEnv(clock)
+            val journal = TierJournal()
+            env.switchSucceeds = primaryWorks
+            var backupWorks = true
+            env.triggerRollbackOnFail = true
+            env.probeHandler = { network, guid, _ ->
+                when {
+                    network == "old" -> TierSample(50L, ProbeOutcome.OK)
+                    guid == "b1" && backupWorks -> TierSample(50L, ProbeOutcome.OK)
+                    guid == "p2" && primaryWorks -> {
+                        clock.sleep(500L)
+                        TierSample(500L, ProbeOutcome.OK)
+                    }
+                    else -> {
+                        clock.sleep(100L)
+                        TierSample(-1L, ProbeOutcome.ERROR)
+                    }
+                }
+            }
+            val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
+            val job = launch { engine.run(this, env.signals) }
+            clock.drain()
+            env.probeLog.clear()
+            env.setNetwork("new", true)
+            clock.advanceBy(3_300L)
+            if (primaryWorks) {
+                assertEquals(Triple(3_100L, "p1", "p2"), env.switches.single())
+            } else {
+                val events = journal.snapshot().events
+                val failure = events.single { it.kind == TierEventKind.SWITCH_FAILED }
+                assertEquals("b1", failure.guid)
+                assertEquals(50L, failure.decision?.candidateDownloadMs)
+                assertTrue(events.any { it.kind == TierEventKind.ROLLBACK && it.guid == "p1" })
+                backupWorks = false
+                env.switchSucceeds = true
+                clock.advanceBy(2_000L)
+                assertTrue(env.switches.isEmpty())
+                assertEquals(listOf("p1", "p2", "b1", "b2"), env.probeLog.filter { it.first >= 5_000L }.map { it.second })
+            }
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun `failed early download falls back to the ordinary parallel search`() = runBlocking {
+        val clock = VirtualClock()
+        val env = handoverEnv(clock)
+        env.probeHandler = { network, guid, _ ->
+            when {
+                network == "old" || guid == "b2" -> TierSample(50L, ProbeOutcome.OK)
+                guid == "b1" -> TierSample(-1L, ProbeOutcome.ERROR)
+                else -> {
+                    clock.sleep(100L)
+                    TierSample(-1L, ProbeOutcome.TIMEOUT)
+                }
+            }
+        }
+        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        clock.drain()
+        env.probeLog.clear()
+        env.setNetwork("new", true)
+        clock.advanceBy(3_500L)
+        assertEquals(Triple(3_200L, "p1", "b2"), env.switches.single())
+        assertEquals(listOf("p1", "p2", "b1", "p1", "p2", "b1", "b2"), env.probeLog.map { it.second })
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `brief outage and repeated callbacks do not switch or wait for a stuck backup`() = runBlocking {
+        val clock = VirtualClock()
+        val env = handoverEnv(clock)
+        val gate = CompletableDeferred<Unit>()
+        var attempts = 0
+        env.probeHandler = { network, guid, download ->
+            when {
+                network != "new" || !download -> TierSample(50L, ProbeOutcome.OK)
+                guid == "p1" && ++attempts == 1 -> TierSample(-1L, ProbeOutcome.TIMEOUT)
+                guid == "p1" -> {
+                    clock.sleep(100L)
+                    TierSample(100L, ProbeOutcome.OK)
+                }
+                else -> {
+                    withContext(NonCancellable) { gate.await() }
+                    TierSample(500L, ProbeOutcome.OK)
+                }
+            }
+        }
+        val journal = TierJournal()
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.drain()
+            env.probeLog.clear()
+            env.setNetwork("new", true)
+            clock.advanceBy(1_000L)
+            env.setNetwork("new", true)
+            clock.advanceBy(2_050L)
+            env.setNetwork("new", true)
+            clock.advanceBy(50L)
+            assertEquals(2, attempts)
+            assertEquals(listOf("p2", "b1"), env.probeLog.filter { it.third && it.second != "p1" }.map { it.second })
+            assertEquals(2, env.limiter.inFlight)
+            assertTrue(journal.snapshot().events.any {
+                it.guid == "p1" && it.time == 3_100L && it.outcome == ProbeOutcome.OK
+            })
+            gate.complete(Unit)
+            clock.advanceBy(20_000L)
+            assertTrue(env.switches.isEmpty())
+            assertFalse(journal.snapshot().events.any { it.kind == TierEventKind.SEARCH })
+            assertTrue(env.maxObservedNativeConcurrency.get() <= 3)
+        } finally {
+            gate.complete(Unit)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun `a prepared backup cannot survive changes during confirmation or stop`() = runBlocking {
+        for (change in listOf("network", "manual", "run", "settings", "profile", "stop")) {
+            val clock = VirtualClock()
+            val env = handoverEnv(clock)
+            var attempts = 0
+            env.probeHandler = { network, guid, download ->
+                when {
+                    network != "new" || !download -> TierSample(50L, ProbeOutcome.OK)
+                    guid == "p1" && ++attempts == 1 -> TierSample(-1L, ProbeOutcome.TIMEOUT)
+                    guid == "p1" && attempts == 2 -> {
+                        clock.sleep(1_000L)
+                        TierSample(-1L, ProbeOutcome.TIMEOUT)
+                    }
+                    guid == "b1" && env.profiles.getValue(guid).server == "b1.example" ->
+                        TierSample(200L, ProbeOutcome.OK)
+                    guid == "p1" || guid == "p3" -> TierSample(50L, ProbeOutcome.OK)
+                    else -> TierSample(-1L, ProbeOutcome.ERROR)
+                }
+            }
+            val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+            val job = launch { engine.run(this, env.signals) }
+            clock.drain()
+            env.setNetwork("new", true)
+            clock.advanceBy(3_500L)
+            assertTrue(env.probeLog.contains(Triple(1_000L, "b1", true)), change)
+            when (change) {
+                "network" -> env.setNetwork("next", true)
+                "manual" -> env.selectManually("p3")
+                "run" -> env.runToken = Any()
+                "settings" -> env.settings = env.settings.copy(timeoutSeconds = 3)
+                "profile" -> env.updateProfileVersion("b1", "changed.example")
+                "stop" -> job.cancelAndJoin()
+            }
+            clock.advanceBy(8_000L)
+            assertTrue(env.switches.isEmpty(), change)
+            assertEquals(if (change == "manual") "p3" else "p1", env.active, change)
+            job.cancelAndJoin()
+        }
+    }
+
     @Test
     fun `a late loss from the old network cannot pause the new upstream`() {
         val upstream = TierUpstream<String>()
@@ -237,24 +1165,25 @@ class AutoTierEngineTest {
         env.setNetwork("mobile", true, bumpHandover = true)
         clock.advanceBy(10_000)
         assertEquals("b1", env.active)
-        val failoverEvent = requireNotNull(journal.since(0)).events.first { it.kind == TierEventKind.SWITCH }
+        val backup = journal.reply(TierCursor(), clock::now).status
+        assertEquals(2, backup.currentTier)
+        assertEquals(TierWaitReason.SWITCHED, backup.nextCheck?.reason)
+        val failoverEvent = journal.snapshot().events.first { it.kind == TierEventKind.SWITCH }
         assertEquals("b1", failoverEvent.guid)
         assertEquals("p1", failoverEvent.decision?.previousGuid)
         assertNull(failoverEvent.decision?.candidateCheckMs)
         assertEquals(300L, failoverEvent.decision?.candidateDownloadMs)
         assertEquals(false, failoverEvent.decision?.recovery)
 
-        // Return to normal wifi2 -> checks primary in first cycle, confirms after <=10s + probe time
         val returnedAt = clock.now
         env.setNetwork("wifi2", true, bumpHandover = true)
-        clock.advanceBy(5_000)
+        clock.advanceBy(3_000)
         assertEquals("b1", env.active, "Must not switch blindly on first probe")
-        clock.advanceBy(10_000)
-        assertEquals("p1", env.active, "Must recover to primary after short confirmation pause")
-        val recoveryDuration = env.switches.last().first - returnedAt
-        assertTrue(recoveryDuration in 10_000L..13_000L, "Expected ~10s + probes, got $recoveryDuration")
-
-        val recoveryEvent = requireNotNull(journal.since(0)).events.first { it.kind == TierEventKind.SWITCH }
+        clock.advanceBy(2_000)
+        assertEquals("p1", env.active)
+        assertEquals(3_420L, env.switches.last().first - returnedAt)
+        assertEquals(1, journal.reply(TierCursor(), clock::now).status.currentTier)
+        val recoveryEvent = journal.snapshot().events.first { it.kind == TierEventKind.SWITCH }
         assertEquals("p1", recoveryEvent.guid)
         val decision = requireNotNull(recoveryEvent.decision)
         assertEquals("b1", decision.previousGuid)
@@ -369,7 +1298,7 @@ class AutoTierEngineTest {
         val job = launch { engine.run(this, env.signals) }
         clock.advanceBy(15_000)
         assertEquals("b2", env.active)
-        assertEquals(90_000L, requireNotNull(journal.since(0)).nextRecovery, "b1->b2 switch must preserve 90s recovery timer")
+        assertEquals(90_000L, journal.snapshot().nextRecovery, "b1->b2 switch must preserve 90s recovery timer")
         // Recovery must NOT have run before 90s (only background CHECK discovery may probe p1, not DOWNLOAD recovery)
         val recoveryDownloadsBefore90s = env.probeLog.count { it.second == "p1" && it.third }
         assertEquals(0, recoveryDownloadsBefore90s, "Normal recovery must respect 90s interval on same network")
@@ -447,18 +1376,21 @@ class AutoTierEngineTest {
                 TierSample(100L, ProbeOutcome.OK)
             }
         }
-        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val journal = TierJournal()
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
         val job = launch { engine.run(this, env.signals) }
         clock.advanceBy(1_000)
 
         // Start probe on wifi2, then switch to wifi3 before stale probe finishes
         env.setNetwork("wifi2", true, bumpHandover = true)
         clock.advanceBy(100)
+        val lastProbe = journal.reply(TierCursor(), clock::now).status.lastProbe
         env.setNetwork("wifi3", true, bumpHandover = true)
         env.selectManually("manual")
         staleGate.complete(Unit)
         clock.advanceBy(2_000)
 
+        assertEquals(lastProbe, journal.reply(TierCursor(), clock::now).status.lastProbe)
         val checkCond = ProbeCondition(env.delayTestUrl(), env.settings.timeoutSeconds)
         assertNull(engine.cache.freshCheck("p1", "wifi3", env.profiles["p1"]!!, checkCond, clock.now))
         assertEquals("manual", env.active)
@@ -484,7 +1416,7 @@ class AutoTierEngineTest {
         env.setNetwork("wifi2", true, bumpHandover = true)
         clock.advanceBy(15_000)
 
-        val events = requireNotNull(journal.since(0)).events
+        val events = journal.snapshot().events
         val failed = events.firstOrNull { it.kind == TierEventKind.SWITCH_FAILED }
         assertNotNull(failed)
         assertEquals("p1", failed!!.guid)
@@ -494,6 +1426,7 @@ class AutoTierEngineTest {
         assertEquals(100L, failed.decision?.candidateDownloadMs)
         assertTrue(events.any { it.kind == TierEventKind.ROLLBACK && it.guid == "b1" })
         assertEquals("b1", env.active)
+        assertEquals(2, journal.reply(TierCursor(), clock::now).status.currentTier)
         job.cancelAndJoin()
     }
 
@@ -540,7 +1473,7 @@ class AutoTierEngineTest {
         val job = launch { engine.run(this, env.signals) }
         clock.advanceBy(1_000)
         env.setNetwork("wifi", isReady = true)
-        clock.advanceBy(10_500)
+        clock.advanceBy(3_500)
         assertEquals(2, downloads)
         env.setNetwork("wifi", isReady = true, bumpHandover = true)
         clock.advanceBy(11_000)
@@ -559,11 +1492,14 @@ class AutoTierEngineTest {
             if (guid != "a") withContext(NonCancellable) { gate.await() }
             TierSample(50L, ProbeOutcome.OK)
         }
-        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val journal = TierJournal()
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
         val job = launch { engine.run(this, env.signals) }
         try {
             clock.advanceBy(35_000)
             assertEquals(2, env.limiter.inFlight)
+            val plan = journal.reply(TierCursor(), clock::now).status.nextCheck
+            assertEquals(TierNextCheck(TierCheckKind.ACTIVE_CYCLE, 60_000, TierWaitReason.SLOTS_BUSY), plan)
             assertTrue(env.probeLog.any { it.second == "a" && it.first >= 30_000 })
         } finally {
             gate.complete(Unit)
@@ -601,6 +1537,67 @@ class AutoTierEngineTest {
         assertEquals(0, env.limiter.inFlight)
         assertTrue(env.maxObservedNativeConcurrency.get() <= AutoTierPolicy.MAX_CANDIDATES)
         job.cancelAndJoin()
+    }
+
+    @Test
+    fun `five plus 196 profiles rotate beyond cached leaders within the existing probe budget`() = runBlocking {
+        val clock = VirtualClock()
+        val primary = (1..5).map { "p$it" }
+        val backup = (1..196).map { "b$it" }
+        val groups = listOf(TierGroup("primary", primary), TierGroup("backup", backup))
+        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = groups.map { it.id }), groups, "b1")
+        // Return samples immediately so only the scheduler advances time. Keep b1 active:
+        // the primary is too slow for recovery and even the fastest peer gains less than 100 ms.
+        env.probeHandler = { _, guid, _ ->
+            val ms = when (guid) {
+                in primary -> 2_200L
+                "b1" -> 200L
+                "b2", "b3", "b4" -> 160L
+                "b196" -> 110L
+                else -> 450L
+            }
+            TierSample(ms, ProbeOutcome.OK)
+        }
+        val journal = TierJournal()
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        val ranked = mutableSetOf<String>()
+        data class Coverage(val unique: Int, val oldestSeconds: Long, val fresh: Int)
+        data class Reading(val minute: Int, val primary: Coverage, val backup: Coverage, val ranked: Int)
+        val readings = mutableListOf<Reading>()
+        fun coverage(ids: List<String>): Coverage {
+            val last = env.probeLog.filter { !it.third && it.second in ids }.associate { it.second to it.first }
+            val ages = last.values.map { clock.now - it }
+            return Coverage(ages.size, ages.max() / 1_000L, ages.count { it <= TierProbeCache.CHECK_OK_TTL_MS })
+        }
+        try {
+            for (minute in 1..60) {
+                clock.advanceUntil(minute * 60_000L)
+                // Discovery is absent from the journal. Sample each minute before old events roll off.
+                journal.snapshot().events.filter {
+                    it.kind == TierEventKind.CHECK && it.guid in backup && it.guid != "b1"
+                }.forEach { ranked.add(it.guid) }
+                if (minute == 2 || minute == 10 || minute == 60) {
+                    readings.add(Reading(minute, coverage(primary), coverage(backup), ranked.size))
+                }
+            }
+            assertEquals(
+                listOf(
+                    Reading(2, Coverage(5, 119L, 5), Coverage(121, 120L, 121), 4),
+                    Reading(10, Coverage(5, 150L, 5), Coverage(133, 600L, 133), 9),
+                    Reading(60, Coverage(5, 90L, 5), Coverage(196, 3_578L, 24), 44)
+                ),
+                readings
+            )
+            assertTrue("b196" in ranked)
+            assertTrue(env.switches.isEmpty())
+            assertFalse(env.probeLog.any { it.third && it.second != "b1" })
+            // 41 ranking rounds, 40 recovery rounds, 120 initial and 40 two-slot discovery batches.
+            assertEquals(41 * 3 + 40 * 3 + 120 + 40 * 2, env.probeLog.count { it.second != "b1" })
+            assertTrue(env.maxObservedNativeConcurrency.get() <= AutoTierPolicy.MAX_CANDIDATES)
+        } finally {
+            job.cancelAndJoin()
+        }
     }
 
     @Test
@@ -676,7 +1673,7 @@ class AutoTierEngineTest {
         clock.advanceUntil(115_000L) // crosses 90s ranking round + 10s confirmation -> switches p0 -> p99
         assertEquals("p99", env.active, "Tail profile p99 must be promoted via cache-guided ranking")
 
-        val snapshot = requireNotNull(journal.since(0))
+        val snapshot = journal.snapshot()
         val fasterEvent = snapshot.events.firstOrNull { it.kind == TierEventKind.FASTER }
         assertNotNull(fasterEvent)
         assertEquals("p99", fasterEvent!!.guid)

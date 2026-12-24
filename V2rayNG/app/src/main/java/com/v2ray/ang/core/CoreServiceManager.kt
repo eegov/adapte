@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.system.OsConstants
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
@@ -19,6 +20,7 @@ import com.v2ray.ang.dto.DelayRequest
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.dto.RunningProfile
 import com.v2ray.ang.dto.OutboundTrafficStat
+import com.v2ray.ang.dto.TierCursor
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.BrowserDialerMode
 import com.v2ray.ang.extension.delay
@@ -58,7 +60,7 @@ import kotlinx.coroutines.flow.update
 object CoreServiceManager {
 
     private val coreController: CoreController = CoreNativeManager.newCoreController(CoreCallback())
-    private val mMsgReceive = ReceiveMessageHandler()
+    private var serviceReceivers: ServiceReceivers? = null
     private var currentConfig: ProfileItem? = null
     private var publishedGuid: String? = null
     internal class RunningVpn(val guid: String, val config: ProfileItem, val content: String) {
@@ -176,10 +178,12 @@ object CoreServiceManager {
         }
 
         val startGen = Any()
-        synchronized(publicationLock) {
+        val previousReceivers = synchronized(publicationLock) {
             generation = startGen
             stopRequested = false
+            serviceReceivers.also { serviceReceivers = null }
         }
+        previousReceivers?.unregister()
 
         try {
             return doStartCoreLoop(service, vpnInterface, startGen)
@@ -198,35 +202,34 @@ object CoreServiceManager {
     @Throws(Exception::class)
     private fun doStartCoreLoop(service: Service, vpnInterface: ParcelFileDescriptor?, startGen: Any): Boolean {
         if (!isActiveSession(startGen, null)) return false
-        val mFilter = IntentFilter(AppConfig.BROADCAST_ACTION_SERVICE)
-        mFilter.addAction(Intent.ACTION_SCREEN_ON)
-        mFilter.addAction(Intent.ACTION_SCREEN_OFF)
-        mFilter.addAction(Intent.ACTION_USER_PRESENT)
-        ContextCompat.registerReceiver(service, mMsgReceive, mFilter, Utils.receiverFlags())
-
-        synchronized(publicationLock) {
-            if (!isActiveSession(startGen, null)) {
-                try {
-                    service.unregisterReceiver(mMsgReceive)
-                } catch (_: Exception) {
+        val receivers = ServiceReceivers(service, runModeLabel(service, vpnInterface))
+        var started = false
+        try {
+            receivers.register {
+                synchronized(publicationLock) {
+                    serviceControl?.get()?.takeIf { serviceReceivers === receivers && it.getService() === service }
                 }
-                return false
             }
-            currentVpnInterface = vpnInterface
-        }
-
-        if (!launchCore(service, vpnInterface, startGen) || !isActiveSession(startGen, null)) {
             synchronized(publicationLock) {
-                if (currentVpnInterface === vpnInterface) currentVpnInterface = null
+                if (!isActiveSession(startGen, null)) return false
+                serviceReceivers = receivers
+                currentVpnInterface = vpnInterface
             }
-            try {
-                service.unregisterReceiver(mMsgReceive)
-            } catch (_: Exception) {
+            if (!launchCore(service, vpnInterface, startGen) || !isActiveSession(startGen, null)) return false
+            startNetworkMonitor(service, startGen)
+            started = isActiveSession(startGen, null)
+            return started
+        } finally {
+            if (!started) {
+                synchronized(publicationLock) {
+                    if (serviceReceivers === receivers) {
+                        serviceReceivers = null
+                        currentVpnInterface = null
+                    }
+                }
+                receivers.unregister()
             }
-            return false
         }
-        startNetworkMonitor(service, startGen)
-        return true
     }
 
     @Throws(Exception::class)
@@ -329,15 +332,18 @@ object CoreServiceManager {
         val stopping = Any()
         val monitor: NetworkMonitor?
         val dialer: IDialerService?
+        val receivers: ServiceReceivers?
         synchronized(publicationLock) {
             generation = stopping
             stopRequested = true
+            receivers = serviceReceivers.also { serviceReceivers = null }
             currentVpnInterface = null
             publishedGuid = null
             runningVpn = null
             monitor = networkMonitor
             dialer = browserDialer.also { browserDialer = null }
         }
+        receivers?.unregister()
         monitor?.unregister()
         synchronized(publicationLock) {
             if (networkMonitor === monitor) networkMonitor = null
@@ -370,12 +376,6 @@ object CoreServiceManager {
 
         MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_STOP_SUCCESS, "")
         NotificationManager.cancelNotification()
-
-        try {
-            service.unregisterReceiver(mMsgReceive)
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to unregister receiver", e)
-        }
 
         return true
     }
@@ -754,20 +754,42 @@ object CoreServiceManager {
         }
     }
 
-    /**
-     * Broadcast receiver for handling messages sent to the service.
-     * Handles registration, service control, and screen events.
-     */
-    private class ReceiveMessageHandler : BroadcastReceiver() {
-        /**
-         * Handles received broadcast messages.
-         * Processes service control messages and screen state changes.
-         * @param ctx The context in which the receiver is running.
-         * @param intent The intent being received.
-         */
+    internal class ServiceReceivers(private val service: Service, private val mode: String) {
+        private val registered = mutableListOf<BroadcastReceiver>()
+
+        fun register(activeControl: () -> ServiceControl?) {
+            val commands = ReceiveMessageHandler(activeControl)
+            val commandFilter = IntentFilter(AppConfig.BROADCAST_ACTION_SERVICE)
+            ContextCompat.registerReceiver(service, commands, commandFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            registered.add(commands)
+
+            val screen = ScreenReceiver(activeControl)
+            val screenFilter = IntentFilter(Intent.ACTION_SCREEN_ON).apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+            ContextCompat.registerReceiver(service, screen, screenFilter, ContextCompat.RECEIVER_EXPORTED)
+            registered.add(screen)
+        }
+
+        @Synchronized
+        fun unregister() {
+            for (receiver in registered) {
+                try {
+                    service.unregisterReceiver(receiver)
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "$mode cleanup: failed to unregister ${receiver.javaClass.simpleName}", e)
+                }
+            }
+            registered.clear()
+        }
+    }
+
+    private class ReceiveMessageHandler(private val activeControl: () -> ServiceControl?) : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
-            val serviceControl = serviceControl?.get() ?: return
-            when (intent?.getIntExtra("key", 0)) {
+            if (intent?.action != AppConfig.BROADCAST_ACTION_SERVICE) return
+            val serviceControl = activeControl() ?: return
+            when (intent.getIntExtra("key", 0)) {
                 AppConfig.MSG_REGISTER_CLIENT -> {
                     synchronized(publicationLock) {
                         val guid = publishedGuid
@@ -781,13 +803,11 @@ object CoreServiceManager {
                 }
 
                 AppConfig.MSG_TIER_HISTORY -> {
+                    if (!isOrderedBroadcast) return
                     val service = serviceControl.getService() as? CoreVpnService ?: return
-                    val known = intent.getStringExtra("content")?.toLongOrNull() ?: 0L
+                    val known = intent.serializable<TierCursor>("content") ?: return
                     val journal = service.tierJournal ?: return
-                    if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
-                    journal.since(known)?.let {
-                        MessageHelper.sendMsg2UI(service, AppConfig.MSG_TIER_HISTORY, it)
-                    }
+                    MessageHelper.replyTierHistory(this, journal.reply(known, SystemClock::elapsedRealtime))
                 }
 
                 AppConfig.MSG_UNREGISTER_CLIENT -> {
@@ -826,7 +846,12 @@ object CoreServiceManager {
                     intent.serializable<DelayRequest>("content")?.let { measureV2rayDelay(it) }
                 }
             }
+        }
+    }
 
+    private class ScreenReceiver(private val activeControl: () -> ServiceControl?) : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            if (activeControl() == null) return
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Screen off")
