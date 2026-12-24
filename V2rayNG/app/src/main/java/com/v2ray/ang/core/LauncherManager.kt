@@ -36,7 +36,13 @@ object LauncherManager {
         return true
     }
 
-    fun startService(context: Context, guid: String? = null) {
+    internal fun startToastResId(proxySharing: Boolean, showStartToast: Boolean): Int? = when {
+        proxySharing -> R.string.toast_warning_pref_proxysharing_short
+        showStartToast -> R.string.toast_services_start
+        else -> null
+    }
+
+    fun startService(context: Context, guid: String? = null, showStartToast: Boolean = true) {
         LogUtil.i(AppConfig.TAG, "LauncherManager: startService from ${context::class.java.simpleName}")
 
         if (guid != null) {
@@ -44,7 +50,7 @@ object LauncherManager {
         }
 
         try {
-            startContextService(context)
+            startContextService(context, showStartToast)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: ${e.message}", e)
             context.toast(e.message ?: e.javaClass.simpleName)
@@ -69,7 +75,7 @@ object LauncherManager {
     }
 
     @Throws(Exception::class)
-    private fun startContextService(context: Context) {
+    private fun startContextService(context: Context, showStartToast: Boolean = true) {
         // Note: isRunning check is removed here to avoid loading Native libraries in the UI process.
         // The check is performed in CoreServiceManager when the service starts in the daemon process.
 
@@ -100,11 +106,10 @@ object LauncherManager {
             Utils.setClipboard(context, context.getString(R.string.toast_allow_insecure_deprecated))
         }
 
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING)) {
-            context.toast(R.string.toast_warning_pref_proxysharing_short)
-        } else {
-            context.toast(R.string.toast_services_start)
-        }
+        startToastResId(
+            proxySharing = MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING),
+            showStartToast = showStartToast
+        )?.let(context::toast)
 
         val isRootMode = SettingsManager.isRootMode()
         if (isRootMode && !RootManager.isRootAvailable()) {

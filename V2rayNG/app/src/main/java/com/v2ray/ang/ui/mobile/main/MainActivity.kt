@@ -204,8 +204,8 @@ open class MainActivity : HelperBaseComponentActivity() {
         ) {
             checkAndRequestPermission(PermissionType.ACCESS_LOCAL_NETWORK) {}
         }
-        mainViewModel.expectProfileStart(mainViewModel.uiState.value.selectedGuid)
-        LauncherManager.startService(this)
+        mainViewModel.cancelPendingLocate()
+        LauncherManager.startService(this, showStartToast = false)
     }
 
     private fun importManually(createConfigType: Int) {
@@ -271,7 +271,6 @@ open class MainActivity : HelperBaseComponentActivity() {
     private fun setSelectServer(guid: String) {
         val selected = mainViewModel.uiState.value.selectedGuid
         if (guid != selected) {
-            if (mainViewModel.uiState.value.isRunning) mainViewModel.expectProfileStart(guid)
             mainViewModel.updateSelectedGuid(guid)
             LauncherManager.restartService(this)
         }

@@ -75,28 +75,51 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.PatternSyntaxException
 
-internal fun MainUiState.followOrigin(next: RunningProfile, visible: Boolean, browsing: Boolean): ActiveProfile? =
-    activeProfile?.takeIf {
-        visible && !browsing && searchQuery.isEmpty() && next.autoSwitch && it.guid != next.guid &&
-            (following || selectedGroupId.isEmpty() || it.groupId.isEmpty() || it.groupId == selectedGroupId)
-    }
-
 internal fun MainUiState.showsTarget(target: LocateTarget): Boolean =
     locateTarget === target && selectedGroupId == target.groupId &&
         (!target.automatic || activeProfile?.guid == target.serverGuid)
 
-internal fun followDestination(
-    browsing: Boolean, current: String, previous: String?, next: String, query: String,
-    localStart: Boolean = false, continuing: Boolean = false
-): String? = when {
-    browsing || query.isNotEmpty() || next.isEmpty() -> null
-    localStart -> next
-    previous == null -> null
-    continuing -> if (current.isEmpty()) "" else next
-    previous.isEmpty() -> null
-    current.isEmpty() -> ""
-    current == previous -> next
-    else -> null
+/** One-shot reveal of the active server when the main screen opens from cold start or background. */
+internal class ActiveServerReveal {
+    private enum class Phase { IDLE, AWAITING_SNAPSHOT, READY }
+
+    private var phase = Phase.IDLE
+
+    fun onAppOpened() {
+        phase = Phase.AWAITING_SNAPSHOT
+    }
+
+    fun onServiceRunning(started: Boolean, autoSwitch: Boolean): Boolean {
+        if (phase != Phase.AWAITING_SNAPSHOT || started || autoSwitch) return false
+        phase = Phase.READY
+        return true
+    }
+
+    fun onServiceStopped() {
+        phase = Phase.IDLE
+    }
+
+    fun cancel() {
+        phase = Phase.IDLE
+    }
+
+    fun consumeTarget(state: MainUiState, screenVisible: Boolean): LocateTarget? {
+        if (phase != Phase.READY || !screenVisible) return null
+        if (state.searchQuery.isNotEmpty()) {
+            phase = Phase.IDLE
+            return null
+        }
+        if (!state.isRunning) return null
+        val active = state.activeProfile ?: return null
+        if (active.missing) {
+            phase = Phase.IDLE
+            return null
+        }
+        if (active.groupId.isEmpty() || state.groups.isEmpty()) return null
+        phase = Phase.IDLE
+        val groupId = locateProfileGroupId(active.groupId, state.groups) ?: return null
+        return LocateTarget(groupId, active.guid, automatic = true)
+    }
 }
 
 internal fun locateProfileGroupId(subscriptionId: String, groups: List<GroupMapItem>): String? {
@@ -289,30 +312,25 @@ class MainViewModel(
     private fun handleServiceEvent(event: MainServiceEvent) {
         when (event) {
             is MainServiceEvent.StateRunning -> {
-                if (event.started) toastSuccess(R.string.toast_services_success)
                 val guid = event.profile.guid
-                val before = uiState.value
-                val previous = before.activeProfile
-                val localStart = event.started && expectedStart == guid && screenVisible
-                if (event.started) {
-                    expectedStart = null
-                    if (localStart) browsing = false
-                    tierModel.reset()
+                val changed = uiState.value.activeProfile?.guid != guid
+                if (event.started) tierModel.reset()
+                if (openReveal.onServiceRunning(started = event.started, autoSwitch = event.profile.autoSwitch)) {
+                    snapshotTimeoutJob?.cancel()
+                    snapshotTimeoutJob = null
                 }
-                val changed = previous?.guid != guid
-                val continuing = before.following
-                if (changed || localStart) cancelFollow()
+                if (changed && uiState.value.locateTarget?.automatic == true) clearLocateTarget()
                 updateRunningState(true, event.started || changed, guid)
                 autoTierModel.runningChanged(event.profile)
-                if (changed || localStart || profileJob?.isActive != true) {
-                    val origin = before.followOrigin(event.profile, screenVisible, browsing)
-                    resolveActiveProfile(guid, origin, localStart, continuing)
+                if (changed || profileJob?.isActive != true) {
+                    resolveActiveProfile(guid)
+                } else {
+                    tryRevealActiveProfile()
                 }
             }
             MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
 
             is MainServiceEvent.StateStartFailure -> {
-                expectedStart = null
                 if (!event.message.isNullOrBlank()) {
                     toastError(event.message)
                 } else {
@@ -666,7 +684,10 @@ class MainViewModel(
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
                 // Added, removed and updated servers all reload the groups.
-                withContext(Dispatchers.Main) { autoTierModel.refresh() }
+                withContext(Dispatchers.Main) {
+                    autoTierModel.refresh()
+                    tryRevealActiveProfile()
+                }
 
                 if (groups.isEmpty()) {
                     cacheMutex.withLock { groupDataCache.clear() }
@@ -873,6 +894,7 @@ class MainViewModel(
     }
 
     private fun sortByTestResultsAsync() {
+        cancelPendingLocate()
         val version = navigationVersion
         launchLoading {
             withContext(ioDispatcher) {
@@ -885,8 +907,8 @@ class MainViewModel(
                     if (firstServer != null) {
                         val target = LocateTarget(selectedGroup, firstServer)
                         withContext(Dispatchers.Main) {
-                            if (version == navigationVersion && !uiState.value.following && uiState.value.locateTarget == null) {
-                                followJob = viewModelScope.launch {
+                            if (version == navigationVersion && uiState.value.locateTarget == null) {
+                                locateJob = viewModelScope.launch {
                                     _uiState.update { it.copy(locateTarget = target) }
                                     expireTarget(target)
                                 }
@@ -948,7 +970,7 @@ class MainViewModel(
     }
 
     fun filterConfig(keyword: String) {
-        if (keyword.isNotEmpty()) browseServers()
+        if (keyword.isNotEmpty()) cancelPendingLocate()
         if (keyword == uiState.value.searchQuery) return
         savedStateHandle[SEARCH_QUERY_KEY] = keyword
         _uiState.update { it.copy(searchQuery = keyword) }
@@ -1169,18 +1191,15 @@ class MainViewModel(
     }
 
     fun triggerLocateSelectedServer() {
-        cancelFollow()
-        browsing = false
+        cancelPendingLocate()
         filterConfig("")
         val active = uiState.value.activeProfile
-        if (active != null) _uiState.update { it.copy(following = true) }
-        followJob = viewModelScope.launch(ioDispatcher) {
+        locateJob = viewModelScope.launch(ioDispatcher) {
             val selected = active?.guid ?: getSelectServer() ?: return@launch
             val profile = decodeServerConfig(selected)
             val groupId = profile?.let { locateProfileGroupId(it.subscriptionId, uiState.value.groups) }
             if (groupId == null) {
                 withContext(Dispatchers.Main) {
-                    _uiState.update { it.copy(following = false) }
                     toast(R.string.toast_server_not_found_in_group)
                 }
                 return@launch
@@ -1201,89 +1220,95 @@ class MainViewModel(
 
     private fun consumeLocateTarget(target: LocateTarget) {
         _uiState.update { state ->
-            if (state.showsTarget(target)) state.copy(locateTarget = null, following = false) else state
+            if (state.showsTarget(target)) state.copy(locateTarget = null) else state
         }
     }
 
     // ---------- Running state ----------
     private var profileJob: Job? = null
 
-    private var expectedStart: String? = null
-
-    fun expectProfileStart(guid: String?) {
-        expectedStart = guid
-    }
-
     // A missing/deleted row never acknowledges a locate. Bound its lifetime independently of composition.
     private suspend fun expireTarget(target: LocateTarget) {
         withTimeoutOrNull(10_000) { uiState.first { it.locateTarget !== target } }
-        if (uiState.value.locateTarget === target) cancelFollow()
+        if (uiState.value.locateTarget === target) clearLocateTarget()
     }
 
     private var navigationVersion = 0L
-    private var browsing = false
     private var screenVisible = false
-    private var followJob: Job? = null
+    private var locateJob: Job? = null
+    private var snapshotTimeoutJob: Job? = null
+    private val openReveal = ActiveServerReveal()
+
+    fun onAppOpened() {
+        openReveal.onAppOpened()
+        snapshotTimeoutJob?.cancel()
+        snapshotTimeoutJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(OPEN_REVEAL_SNAPSHOT_TIMEOUT_MS)
+            openReveal.cancel()
+        }
+        MessageHelper.sendMsg2Service(app, AppConfig.MSG_REGISTER_CLIENT, "")
+    }
 
     fun setMainVisible(visible: Boolean) {
+        if (screenVisible == visible) return
         screenVisible = visible
-        if (visible) autoTierModel.refresh()
-        if (!visible) {
+        if (visible) {
+            autoTierModel.refresh()
+            tryRevealActiveProfile()
+        } else {
             if (testRequests.cancelAutomatic()) {
                 delayDeadline?.cancel()
                 resetTestStatus()
             }
-            expectedStart = null
-            cancelFollow()
+            cancelPendingLocate()
         }
     }
 
-    fun browseServers() {
-        expectedStart = null
-        browsing = true
-        cancelFollow()
+    fun cancelAutoReveal() {
+        openReveal.cancel()
+        snapshotTimeoutJob?.cancel()
+        snapshotTimeoutJob = null
+        if (uiState.value.locateTarget?.automatic == true) clearLocateTarget()
     }
 
-    private fun cancelFollow() {
+    fun cancelPendingLocate() {
+        openReveal.cancel()
+        snapshotTimeoutJob?.cancel()
+        snapshotTimeoutJob = null
+        clearLocateTarget()
+    }
+
+    private fun clearLocateTarget() {
         navigationVersion++
-        followJob?.cancel()
-        _uiState.update { it.copy(locateTarget = null, following = false, locateVersion = navigationVersion) }
+        locateJob?.cancel()
+        locateJob = null
+        if (uiState.value.locateTarget != null) {
+            _uiState.update { it.copy(locateTarget = null, locateVersion = navigationVersion) }
+        }
     }
 
-    private fun followSwitch(previous: String?, active: ActiveProfile, localStart: Boolean, continuing: Boolean) {
-        val state = uiState.value
-        val destination = followDestination(
-            browsing, state.selectedGroupId, previous, active.groupId, state.searchQuery, localStart, continuing
-        )
-        if (!screenVisible || destination == null || state.locateTarget != null) {
-            _uiState.update { it.copy(following = false) }
-            return
-        }
-        followJob = viewModelScope.launch {
-            val target = LocateTarget(destination, active.guid, automatic = true)
-            withContext(ioDispatcher) {
-                val servers = loadGroup(destination, forceRefresh = true)
+    private fun tryRevealActiveProfile() {
+        val target = openReveal.consumeTarget(uiState.value, screenVisible) ?: return
+        locateJob?.cancel()
+        locateJob = viewModelScope.launch {
+            val exists = withContext(ioDispatcher) {
+                val servers = loadGroup(target.groupId, forceRefresh = true)
                 ensureActive()
-                updateGroupUi(destination, servers)
+                updateGroupUi(target.groupId, servers)
+                servers.any { it.guid == target.serverGuid }
             }
+            if (!exists || uiState.value.activeProfile?.guid != target.serverGuid) return@launch
             _uiState.update { it.copy(locateTarget = target) }
             expireTarget(target)
         }
     }
 
-    private fun resolveActiveProfile(guid: String, previous: ActiveProfile?, localStart: Boolean, continuing: Boolean) {
+    private fun resolveActiveProfile(guid: String) {
         profileJob?.cancel()
-        val version = navigationVersion
-        val shouldFollow = localStart || previous != null
-        if (shouldFollow) _uiState.update { it.copy(following = true) }
         profileJob = viewModelScope.launch {
             val selectionBeforeRead = uiState.value.selectedGuid
-            val (profile, selected, origin) = withContext(ioDispatcher) {
-                // A second confirmation can arrive before the first profile lookup completes.
-                val group = previous?.groupId?.ifEmpty {
-                    decodeServerConfig(previous.guid)?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
-                }
-                Triple(decodeServerConfig(guid), getSelectServer(), group ?: previous?.groupId)
+            val (profile, selected) = withContext(ioDispatcher) {
+                decodeServerConfig(guid) to getSelectServer()
             }
             _uiState.update { state ->
                 if (state.activeProfile?.guid != guid) state
@@ -1296,18 +1321,19 @@ class MainViewModel(
                     selectedGuid = if (selectionBeforeRead == state.selectedGuid) selected else state.selectedGuid
                 )
             }
-            if (shouldFollow && version == navigationVersion) {
-                uiState.value.activeProfile?.let { followSwitch(origin, it, localStart, continuing) }
-            }
+            tryRevealActiveProfile()
         }
     }
 
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true, guid: String? = null) {
         if (!running) {
+            openReveal.onServiceStopped()
+            snapshotTimeoutJob?.cancel()
+            snapshotTimeoutJob = null
             tierModel.reset()
             autoTierModel.runningChanged(null)
             profileJob?.cancel()
-            cancelFollow()
+            clearLocateTarget()
         }
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         _uiState.update { state ->
@@ -1469,5 +1495,6 @@ class MainViewModel(
     private companion object {
         const val SEARCH_QUERY_KEY = "main_search_query"
         const val TEST_RESULT_FLUSH_INTERVAL_MS = 500L
+        const val OPEN_REVEAL_SNAPSHOT_TIMEOUT_MS = 3_000L
     }
 }
