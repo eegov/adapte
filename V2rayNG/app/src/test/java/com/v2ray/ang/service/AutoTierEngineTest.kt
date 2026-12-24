@@ -132,6 +132,10 @@ internal class FakeAutoTierEnv(
         signals.value = signals.value.copy(pause = signals.value.pause + 1)
     }
 
+    /** A real rollback starts a new core session. */
+    var rollbackRenewsRun = true
+    val rollbackTimes = mutableListOf<Long>()
+
     fun selectManually(guid: String) {
         active = guid
         runToken = Any()
@@ -194,7 +198,11 @@ internal class FakeAutoTierEnv(
     ): Boolean {
         if (!valid()) return false
         if (!switchSucceeds) {
-            if (triggerRollbackOnFail) onRestored()
+            if (triggerRollbackOnFail) {
+                if (rollbackRenewsRun) runToken = Any()
+                onRestored()
+            }
+            rollbackTimes.add(clock.now)
             return false
         }
         switches.add(Triple(clock.now, active, target))
@@ -1651,6 +1659,33 @@ class AutoTierEngineTest {
         // Stop cleanly
         job.cancelAndJoin()
         assertFalse(job.isActive)
+    }
+
+    @Test
+    fun `a rollback that renews the core session keeps the usual retry pace`() {
+        fun attempts(active: String, groups: List<TierGroup>, renews: Boolean): Pair<List<Long>, Int> = runBlocking {
+            val clock = VirtualClock()
+            val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = groups.map { it.id }), groups, active)
+            env.switchSucceeds = false
+            env.triggerRollbackOnFail = true
+            env.rollbackRenewsRun = renews
+            env.probeHandler = { _, guid, _ -> TierSample(if (guid == "slow") 900L else 50L, ProbeOutcome.OK) }
+            val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+            val job = launch { engine.run(this, env.signals) }
+            clock.advanceBy(600_000L)
+            job.cancelAndJoin()
+            env.rollbackTimes.toList() to env.probeLog.size
+        }
+        val cases = mapOf(
+            "ranking" to ("slow" to listOf(TierGroup("g", listOf("slow", "fast")))),
+            "recovery" to ("r" to listOf(TierGroup("main", listOf("a")), TierGroup("reserve", listOf("r"))))
+        )
+        for ((name, case) in cases) {
+            val same = attempts(case.first, case.second, renews = false)
+            val renewed = attempts(case.first, case.second, renews = true)
+            assertTrue(same.first.isNotEmpty(), name)
+            assertEquals(same.first, renewed.first, name)
+        }
     }
 
     @Test
