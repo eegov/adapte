@@ -1,9 +1,10 @@
-# Adapté: daily merge of 2dust/v2rayNG master into this fork's master.
-# Clean merge -> pushed to master. Conflict -> nothing is pushed, an issue is opened instead.
+# Adapté: daily merge of 2dust/v2rayNG master into the sync/upstream branch, then a PR into dev.
+# Clean merge -> PR, checked by adapte-ci.yml. Conflict -> nothing is pushed, an issue lists the files.
+# Merge that PR with a merge commit: squashing loses the upstream history and repeats old conflicts.
 #
-# Needs the repository secret SYNC_TOKEN: a fine-grained personal access token for this
-# repository with "Contents: read and write" and "Workflows: read and write". GITHUB_TOKEN
-# cannot push commits that touch .github/workflows, and upstream changes those files.
+# Needs the repository secret SYNC_TOKEN: a fine-grained personal access token for this repository
+# with read and write access to Contents, Workflows and Pull requests. GITHUB_TOKEN cannot push
+# commits that touch .github/workflows, and a PR it opens does not start the checks.
 
 name: Sync upstream
 
@@ -20,9 +21,15 @@ concurrency:
   group: sync-upstream
   cancel-in-progress: false
 
+env:
+  BASE: dev
+  SYNC_BRANCH: sync/upstream
+  ISSUE_TITLE: Upstream sync conflict
+
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check token
         env:
@@ -33,64 +40,70 @@ jobs:
             exit 1
           fi
 
-      - name: Checkout master
+      - name: Checkout dev
         uses: actions/checkout@v7
         with:
-          ref: master
+          ref: ${{ env.BASE }}
           fetch-depth: 0
           token: ${{ secrets.SYNC_TOKEN }}
 
       - name: Merge upstream
         id: merge
+        env:
+          UPSTREAM_URL: https://github.com/2dust/v2rayNG.git
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add upstream https://github.com/2dust/v2rayNG.git
-          git fetch --no-tags upstream master
+          export CONFLICTS_FILE="$RUNNER_TEMP/conflicts.txt"
+          bash .github/scripts/sync-upstream.sh
 
-          if git merge-base --is-ancestor upstream/master HEAD; then
-            echo "Already up to date with upstream."
-            echo "result=uptodate" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if git merge --no-edit -m "chore: merge upstream v2rayNG $(git rev-parse --short upstream/master)" upstream/master; then
-            echo "result=merged" >> "$GITHUB_OUTPUT"
-          else
-            git diff --name-only --diff-filter=U > "$RUNNER_TEMP/conflicts.txt"
-            git merge --abort
-            echo "result=conflict" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Push merge
+      - name: Open pull request
         if: steps.merge.outputs.result == 'merged'
-        run: git push origin HEAD:master
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          UPSTREAM: ${{ steps.merge.outputs.upstream }}
+        run: |
+          title="chore: merge upstream v2rayNG $UPSTREAM"
+          number=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base "$BASE" --head "$SYNC_BRANCH" --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --repo "$GITHUB_REPOSITORY" --title "$title"
+          else
+            gh pr create --repo "$GITHUB_REPOSITORY" --base "$BASE" --head "$SYNC_BRANCH" --title "$title" \
+              --body "Daily merge of 2dust/v2rayNG master. Use a merge commit, not squash."
+          fi
+
+      - name: Close resolved conflict issue
+        if: steps.merge.outputs.result == 'merged' || steps.merge.outputs.result == 'uptodate'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$ISSUE_TITLE\" in:title" --json number --jq '.[].number' |
+            while read -r number; do
+              gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Upstream merges cleanly again."
+            done
 
       - name: Open conflict issue
         if: steps.merge.outputs.result == 'conflict'
         env:
           GH_TOKEN: ${{ github.token }}
+          UPSTREAM: ${{ steps.merge.outputs.upstream }}
+          REF: ${{ steps.merge.outputs.ref }}
         run: |
-          title="Upstream sync conflict"
-          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
-          upstream=$(git rev-parse --short upstream/master)
           {
-            echo "Automatic merge of 2dust/v2rayNG master ($upstream) into master failed."
+            echo "Merging \`$REF\` into \`$SYNC_BRANCH\` failed. Upstream is at $UPSTREAM."
             echo
             echo "Conflicting files:"
             echo
             sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/conflicts.txt"
             echo
-            echo "Resolve locally:"
-            echo
-            echo '```'
-            echo 'git fetch upstream'
-            echo 'git merge upstream/master'
-            echo '```'
+            echo "Resolve in \`$SYNC_BRANCH\` (create it from \`$BASE\` if it does not exist), push it and run this workflow again."
           } > "$RUNNER_TEMP/body.md"
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$ISSUE_TITLE\" in:title" --json number --jq '.[0].number')
+          if [ -z "$number" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body-file "$RUNNER_TEMP/body.md"
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            # The body always shows the current state, so a long conflict does not pile up comments.
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
           fi
+          echo "::error::Upstream $UPSTREAM conflicts, see the issue"
           exit 1
