@@ -1,5 +1,6 @@
 # Adapté: daily merge of 2dust/v2rayNG master into the sync/upstream branch, then a PR into dev.
 # Clean merge -> PR, checked by adapte-ci.yml. Conflict -> nothing is pushed, an issue lists the files.
+# To resolve a conflict, push the merge to sync/upstream: the PR opens and the issue closes by itself.
 # Merge that PR with a merge commit: squashing loses the upstream history and repeats old conflicts.
 #
 # Needs the repository secret SYNC_TOKEN: a fine-grained personal access token for this repository
@@ -11,6 +12,10 @@ name: Sync upstream
 on:
   schedule:
     - cron: '17 3 * * *'
+  # A pushed conflict resolution opens the PR, and a merge into dev closes the issue.
+  # A run that has nothing to push does not start another one.
+  push:
+    branches: [dev, sync/upstream]
   workflow_dispatch:
 
 permissions:
@@ -33,10 +38,18 @@ jobs:
     steps:
       - name: Check token
         env:
-          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
         run: |
-          if [ -z "$SYNC_TOKEN" ]; then
+          if [ -z "$GH_TOKEN" ]; then
             echo "::error::Repository secret SYNC_TOKEN is not set"
+            exit 1
+          fi
+          # A PR from dev into dev is never created: GitHub answers 422 when the token may open PRs
+          # and 401 or 403 when it may not. Without this the gap shows up only on the next clean merge.
+          reply=$(gh api -i -X POST "repos/$GITHUB_REPOSITORY/pulls" -f title=check -f head="$BASE" -f base="$BASE" 2>/dev/null || true)
+          status=$(printf '%s\n' "$reply" | awk 'NR == 1 { print $2 }')
+          if [ "$status" != 422 ]; then
+            echo "::error::SYNC_TOKEN cannot open pull requests (HTTP ${status:-none}). It needs Pull requests: read and write"
             exit 1
           fi
 
@@ -106,4 +119,5 @@ jobs:
             gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
           fi
           echo "::error::Upstream $UPSTREAM conflicts, see the issue"
-          exit 1
+          # An unrelated merge into dev must not look broken because of a known conflict.
+          if [ "$GITHUB_EVENT_NAME" != push ]; then exit 1; fi
