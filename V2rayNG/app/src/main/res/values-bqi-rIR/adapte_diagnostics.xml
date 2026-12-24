@@ -59,6 +59,7 @@
     <string name="diag_unknown_profile">پروفایل ناشناس</string>
     <string name="diag_tiers_active">تغییر خودکار فعاله (نشست VPN)</string>
     <string name="diag_tiers_inactive">تغییر خودکار سی پروفایل فعلی فعال نی</string>
+    <string name="diag_tiers_paused">تغییر خودکار واداشته وابیه، سرور سابته</string>
     <string name="diag_tiers_unknown">وضعیت تغییر خودکار ز سرویس تأیید نویده</string>
     <string name="diag_vpn_off_hint">VPN خاموشه. تغییر خودکار فقط وقتی VPN فعاله کار ایکنه.</string>
     <string name="diag_empty_not_ok">د گزارش چیزی ثبت نویده</string>

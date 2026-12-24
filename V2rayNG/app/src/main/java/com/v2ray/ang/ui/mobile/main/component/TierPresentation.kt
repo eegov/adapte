@@ -23,6 +23,7 @@ internal enum class DiagnosticsTab {
 internal enum class AutoTierState {
     ACTIVE,
     INACTIVE,
+    PAUSED,
     UNKNOWN
 }
 
@@ -34,7 +35,7 @@ internal data class DiagnosticsTabState(
     fun applyInitialAutoTier(state: AutoTierState): DiagnosticsTabState = when {
         userChosen || initialResolved -> this
         state == AutoTierState.ACTIVE -> copy(selected = DiagnosticsTab.AUTO_TIERS, initialResolved = true)
-        state == AutoTierState.INACTIVE -> copy(initialResolved = true)
+        state == AutoTierState.INACTIVE || state == AutoTierState.PAUSED -> copy(initialResolved = true)
         else -> this
     }
 
@@ -80,7 +81,8 @@ internal fun presentTierSummary(
 
     val now = status.respondedAtElapsedMs
     val inactive = autoTierState == AutoTierState.INACTIVE
-    val title = when (status.phase) {
+    val paused = autoTierState == AutoTierState.PAUSED
+    val title = if (paused) R.string.diag_tiers_paused else when (status.phase) {
         TierPhase.UNKNOWN -> if (inactive) R.string.diag_tiers_inactive else R.string.diag_phase_unknown
         TierPhase.OFFLINE -> R.string.diag_offline
         TierPhase.EVALUATING -> R.string.diag_phase_evaluating
@@ -94,7 +96,7 @@ internal fun presentTierSummary(
     } else {
         R.string.diag_event_log
     }
-    if (inactive) return TierSummary(title, hasReply = true, logTitle = logTitle)
+    if (inactive || paused) return TierSummary(title, hasReply = true, logTitle = logTitle)
 
     fun remainingSeconds(at: Long): Long = if (at <= now) 0 else (at - now - 1) / 1000 + 1
 
@@ -205,12 +207,14 @@ internal fun resolveAutoTierState(
     isRunning: Boolean,
     activeGroupId: String?,
     configuredGroupIds: List<String>?,
-    history: TierHistory
+    history: TierHistory,
+    paused: Boolean = false
 ): AutoTierState = when {
     !isRunning -> AutoTierState.INACTIVE
     configuredGroupIds == null -> AutoTierState.UNKNOWN
     configuredGroupIds.isEmpty() -> AutoTierState.INACTIVE
     !activeGroupId.isNullOrBlank() && activeGroupId !in configuredGroupIds -> AutoTierState.INACTIVE
+    paused -> AutoTierState.PAUSED
     !activeGroupId.isNullOrBlank() && hasAutoTierActivity(history) -> AutoTierState.ACTIVE
     else -> AutoTierState.UNKNOWN
 }

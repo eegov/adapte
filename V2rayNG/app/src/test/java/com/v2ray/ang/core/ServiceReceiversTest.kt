@@ -123,6 +123,17 @@ class ServiceReceiversTest {
     }
 
     @Test
+    fun pauseCommandWakesTheVpnMonitor() {
+        val (commands, _) = register()
+        whenever(service.getService()).thenReturn(service)
+        val request = mock<Intent>()
+        whenever(request.action).thenReturn(AppConfig.BROADCAST_ACTION_SERVICE)
+        whenever(request.getIntExtra("key", 0)).thenReturn(AppConfig.MSG_TIER_PAUSE)
+        commands.onReceive(service, request)
+        verify(service).onAutoTierPauseChanged()
+    }
+
+    @Test
     fun screenEventsNeverReadCommandExtras() {
         val (commands, screen) = register()
         assertNotSame(commands, screen)

@@ -24,7 +24,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.supervisorScope
 
@@ -39,6 +41,9 @@ internal class TierUpstream<T : Any> {
         current.compareAndSet(network, null)
     }
 }
+
+internal fun tierSignals(network: Flow<Any?>, handover: Flow<Long>, pause: Flow<Long>): Flow<TierSignal> =
+    combine(network, handover, pause) { net, ver, paused -> TierSignal(net, net != null, ver, paused) }
 
 internal class AutoTierMonitor(private val service: CoreVpnService, private val journal: TierJournal) : AutoTierEnv {
     private val connectivity = service.getSystemService(ConnectivityManager::class.java)
@@ -79,12 +84,10 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         } catch (e: RuntimeException) {
             LogUtil.w(AppConfig.TAG, "VPN auto tiers: network registration failed", e)
             polling = true
-            return@supervisorScope engine.run(this, null)
+            return@supervisorScope service.autoTierPauseVersion.collectLatest { engine.run(this, null) }
         }
         try {
-            engine.run(this, combine(upstream.current, CoreServiceManager.handoverVersion) { net, ver ->
-                TierSignal(net, net != null, ver)
-            })
+            engine.run(this, tierSignals(upstream.current, CoreServiceManager.handoverVersion, service.autoTierPauseVersion))
         } finally {
             try {
                 connectivity.unregisterNetworkCallback(callback)
@@ -125,8 +128,8 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         val network = snapshot.network as? Network ?: return false
         if (currentNetwork() != network) return false
         if (AutoTierSettings.load() != snapshot.settings) return false
+        if (!snapshot.settings.enabled) return false
         val selected = snapshot.settings.groupIds
-        if (selected.isEmpty()) return false
         val targetGroup = candidate.subscriptionId.ifBlank { AppConfig.DEFAULT_SUBSCRIPTION_ID }
         if (targetGroup !in selected) return false
         val sub = MmkvManager.decodeSubscription(targetGroup) ?: return false
@@ -137,8 +140,8 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
     override fun snapshot(): TierSnapshot? {
         if (CoreServiceManager.isCoreReloading) return null
         val settings = AutoTierSettings.load()
+        if (!settings.enabled) return null
         val selected = settings.groupIds
-        if (selected.isEmpty()) return null
         val profile = CoreServiceManager.runningVpn ?: return null
         if (MmkvManager.getSelectServer() != profile.guid || eligible(profile.guid) != profile.config) return null
         val network = currentNetwork() ?: return null

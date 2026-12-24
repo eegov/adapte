@@ -59,6 +59,7 @@
     <string name="diag_unknown_profile">Naməlum profil</string>
     <string name="diag_tiers_active">Avtomatik keçid aktivdir (VPN sessiyası)</string>
     <string name="diag_tiers_inactive">Cari profil üçün avtomatik keçid aktiv deyil</string>
+    <string name="diag_tiers_paused">Avtomatik keçid dayandırılıb, server sabitlənib</string>
     <string name="diag_tiers_unknown">Avtomatik keçid vəziyyəti xidmət tərəfindən təsdiqlənməyib</string>
     <string name="diag_vpn_off_hint">VPN söndürülüb. Avtomatik keçid yalnız aktiv VPN sessiyasında işləyir.</string>
     <string name="diag_empty_not_ok">Jurnalda qeyd yoxdur</string>

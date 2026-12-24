@@ -59,6 +59,7 @@
     <string name="diag_unknown_profile">ملف شخصي غير معروف</string>
     <string name="diag_tiers_active">التبديل التلقائي نشط (جلسة VPN)</string>
     <string name="diag_tiers_inactive">التبديل التلقائي غير نشط للملف الحالي</string>
+    <string name="diag_tiers_paused">التبديل التلقائي متوقف مؤقتًا، الخادم مثبّت</string>
     <string name="diag_tiers_unknown">حالة التبديل التلقائي غير مؤكدة من الخدمة</string>
     <string name="diag_vpn_off_hint">VPN متوقف. يعمل التبديل التلقائي فقط أثناء جلسة VPN نشطة.</string>
     <string name="diag_empty_not_ok">لا توجد إدخالات في السجل</string>

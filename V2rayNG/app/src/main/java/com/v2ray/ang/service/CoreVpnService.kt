@@ -29,6 +29,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.lang.ref.SoftReference
 import java.util.concurrent.atomic.AtomicBoolean
@@ -44,6 +47,11 @@ class CoreVpnService : VpnService(), ServiceControl {
     private var autoTierJob: Job? = null
     @Volatile internal var tierJournal: TierJournal? = null
         private set
+    private val _autoTierPauseVersion = MutableStateFlow(0L)
+    internal val autoTierPauseVersion = _autoTierPauseVersion.asStateFlow()
+
+    /** The stored settings hold the pause itself. This only wakes the monitor, which re-reads them. */
+    internal fun onAutoTierPauseChanged() = _autoTierPauseVersion.update { it + 1 }
 
     override fun onCreate() {
         super.onCreate()

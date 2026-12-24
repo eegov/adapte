@@ -59,6 +59,7 @@
     <string name="diag_unknown_profile">Perfil desconhecido</string>
     <string name="diag_tiers_active">Troca automática ativa (sessão VPN)</string>
     <string name="diag_tiers_inactive">Troca automática inativa para o perfil atual</string>
+    <string name="diag_tiers_paused">Troca automática pausada, servidor fixado</string>
     <string name="diag_tiers_unknown">Estado da troca automática não confirmado pelo serviço</string>
     <string name="diag_vpn_off_hint">VPN desligada. A troca automática funciona apenas durante uma sessão VPN ativa.</string>
     <string name="diag_empty_not_ok">Nenhum registro no log</string>

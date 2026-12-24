@@ -73,6 +73,29 @@ class TierPresentationTest {
     }
 
     @Test
+    fun pauseIsShownAsPauseInEveryPhaseWithoutOldDetails() {
+        val groups = listOf("group")
+        val history = TierHistory(nextRecovery = 70_000, confirming = true)
+        fun state(running: Boolean, group: String?, configured: List<String>?) =
+            resolveAutoTierState(running, group, configured, history, paused = true)
+        assertEquals(AutoTierState.PAUSED, state(true, "group", groups))
+        assertEquals(AutoTierState.INACTIVE, state(false, "group", groups))
+        assertEquals(AutoTierState.INACTIVE, state(true, "group", emptyList()))
+        assertEquals(AutoTierState.INACTIVE, state(true, "other", groups))
+        for (phase in TierPhase.entries) {
+            val old = status.copy(phase = phase, currentTier = 2, nextRecovery = 70_000, confirming = true)
+            val summary = presentTierSummary(true, TierHistoryState(history, old), 0, AutoTierState.PAUSED)
+            assertEquals(R.string.diag_tiers_paused, summary.title)
+            assertTrue(summary.hasReply)
+            assertFalse(summary.showDetails)
+            assertNull(summary.recoveryDelaySeconds)
+        }
+        val tab = DiagnosticsTabState().applyInitialAutoTier(AutoTierState.PAUSED)
+        assertEquals(DiagnosticsTab.SERVER_TESTS, tab.selected)
+        assertTrue(tab.initialResolved)
+    }
+
+    @Test
     fun disablingTiersHidesOldDetailsButKeepsDatedHistory() {
         val change = TierEvent(TierEventKind.SWITCH, time = 1_700_000_000_000, rank = 2)
         val history = TierHistory(listOf(change))

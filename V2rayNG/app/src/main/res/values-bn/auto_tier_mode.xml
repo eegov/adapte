@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_tier_mode_auto">স্বয়ংক্রিয়</string>
+    <string name="auto_tier_mode_pinned">পিন করা</string>
+    <string name="auto_tier_mode_pinned_hint">সার্ভার কাজ না করলেও বদলাবে না</string>
+    <string name="auto_tier_mode_off">স্বয়ংক্রিয়: সেট করা নেই</string>
+</resources>

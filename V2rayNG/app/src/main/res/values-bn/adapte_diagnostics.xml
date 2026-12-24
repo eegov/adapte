@@ -59,6 +59,7 @@
     <string name="diag_unknown_profile">অজানা প্রোফাইল</string>
     <string name="diag_tiers_active">স্বয়ংক্রিয় পরিবর্তন সক্রিয় (VPN সেশন)</string>
     <string name="diag_tiers_inactive">বর্তমান প্রোফাইলের জন্য স্বয়ংক্রিয় পরিবর্তন নিষ্ক্রিয়</string>
+    <string name="diag_tiers_paused">স্বয়ংক্রিয় পরিবর্তন বিরতিতে, সার্ভার পিন করা</string>
     <string name="diag_tiers_unknown">সার্ভিস থেকে স্বয়ংক্রিয় পরিবর্তনের অবস্থা নিশ্চিত নয়</string>
     <string name="diag_vpn_off_hint">VPN বন্ধ আছে। স্বয়ংক্রিয় পরিবর্তন শুধু সক্রিয় VPN সেশনে চলে।</string>
     <string name="diag_empty_not_ok">লগে কোনো তথ্য নেই</string>

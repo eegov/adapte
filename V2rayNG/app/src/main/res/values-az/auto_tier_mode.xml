@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_tier_mode_auto">Avto</string>
+    <string name="auto_tier_mode_pinned">Sabitlənib</string>
+    <string name="auto_tier_mode_pinned_hint">Server işləməsə belə, dəyişdirilməyəcək</string>
+    <string name="auto_tier_mode_off">Avto: qurulmayıb</string>
+</resources>

@@ -849,6 +849,8 @@ object CoreServiceManager {
                     MessageHelper.replyTierHistory(this, journal.reply(known, SystemClock::elapsedRealtime))
                 }
 
+                AppConfig.MSG_TIER_PAUSE -> (serviceControl.getService() as? CoreVpnService)?.onAutoTierPauseChanged()
+
                 AppConfig.MSG_UNREGISTER_CLIENT -> {
                     // nothing to do
                 }

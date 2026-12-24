@@ -59,6 +59,7 @@
     <string name="diag_unknown_profile">未知設定檔</string>
     <string name="diag_tiers_active">自動容錯移轉已啟用（VPN 工作階段）</string>
     <string name="diag_tiers_inactive">目前設定檔未啟用自動容錯移轉</string>
+    <string name="diag_tiers_paused">自動切換已暫停，伺服器已固定</string>
     <string name="diag_tiers_unknown">服務尚未確認自動容錯移轉狀態</string>
     <string name="diag_vpn_off_hint">VPN 未開啟。自動容錯移轉日誌僅在 VPN 執行期間記錄。</string>
     <string name="diag_empty_not_ok">日誌中沒有記錄</string>

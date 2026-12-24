@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_tier_mode_auto">Automático</string>
+    <string name="auto_tier_mode_pinned">Fixado</string>
+    <string name="auto_tier_mode_pinned_hint">Não muda, mesmo que o servidor deixe de funcionar</string>
+    <string name="auto_tier_mode_off">Automático: não configurado</string>
+</resources>

@@ -33,11 +33,13 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.ui.mobile.main.ActiveProfile
+import com.v2ray.ang.ui.mobile.main.AutoTierMode
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
@@ -466,6 +468,7 @@ class MainViewModel(
             is MainAction.ShareFullContent -> shareFullContentAsync(action.guid)
             is MainAction.LocateHandled -> consumeLocateTarget(action.target)
             is MainAction.MoveServer -> moveServer(action)
+            is MainAction.SetAutoTiersPaused -> setAutoTiersPaused(action.paused)
             is MainAction.ShareQRCode -> {
                 val bitmap = share2QRCode(action.guid)
                 _uiState.update { it.copy(shareQRCodeBitmap = bitmap) }
@@ -483,6 +486,7 @@ class MainViewModel(
             is MainAction.ImportManually,
             MainAction.RestartService,
             MainAction.LocateSelectedServer,
+            MainAction.ConfigureAutoTiers,
             is MainAction.EditServer -> {
                 // Handled by Activity via its onAction lambda
             }
@@ -511,6 +515,45 @@ class MainViewModel(
                 confirmRemove = getConfirmRemove(),
                 doubleColumnDisplay = getDoubleColumnDisplay()
             )
+        }
+    }
+
+    // ---------- Auto tier pause ----------
+    private val autoTierMutex = Mutex()
+    private var autoTierRequest = 0L
+
+    private fun refreshAutoTierMode() = updateAutoTierMode("load") { AutoTierSettings.load() }
+
+    private fun setAutoTiersPaused(paused: Boolean) {
+        // Show the choice at once, so that a quick second tap asks for the opposite state.
+        _uiState.update { it.copy(autoTierMode = if (paused) AutoTierMode.PINNED else AutoTierMode.AUTO) }
+        updateAutoTierMode("pause") {
+            AutoTierSettings.setPaused(paused).also {
+                MessageHelper.sendMsg2Service(app, AppConfig.MSG_TIER_PAUSE, "")
+            }
+        }
+    }
+
+    // Edits run in request order. Only the newest one publishes, so a slow older read cannot flip the toggle back.
+    private fun updateAutoTierMode(operation: String, edit: () -> AutoTierSettings) = viewModelScope.launch {
+        val request = ++autoTierRequest
+        autoTierMutex.withLock {
+            val mode = withContext(ioDispatcher) {
+                val settings = try {
+                    edit()
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "Main screen: auto tier $operation failed", e)
+                    withContext(Dispatchers.Main) { toastError(R.string.toast_failure) }
+                    AutoTierSettings.load()
+                }
+                val groups = getSubsList()
+                when {
+                    settings.groupIds.none { it in groups } -> AutoTierMode.OFF
+                    settings.paused -> AutoTierMode.PINNED
+                    else -> AutoTierMode.AUTO
+                }
+            }
+            if (request == autoTierRequest) _uiState.update { it.copy(autoTierMode = mode) }
         }
     }
 
@@ -1206,6 +1249,7 @@ class MainViewModel(
 
     fun setMainVisible(visible: Boolean) {
         screenVisible = visible
+        if (visible) refreshAutoTierMode()
         if (!visible) {
             if (testRequests.cancelAutomatic()) {
                 delayDeadline?.cancel()

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_tier_mode_auto">自動</string>
+    <string name="auto_tier_mode_pinned">已固定</string>
+    <string name="auto_tier_mode_pinned_hint">即使伺服器失效也不會切換</string>
+    <string name="auto_tier_mode_off">自動：未設定</string>
+</resources>

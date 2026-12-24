@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_tier_mode_auto">خوتکار</string>
+    <string name="auto_tier_mode_pinned">سابت</string>
+    <string name="auto_tier_mode_pinned_hint">عوض نابو، حتی ٱر سرور ز کار بفته</string>
+    <string name="auto_tier_mode_off">خوتکار: تنظیم نوابیه</string>
+</resources>

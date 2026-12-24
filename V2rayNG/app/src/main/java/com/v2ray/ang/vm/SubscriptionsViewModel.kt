@@ -64,8 +64,7 @@ class SubscriptionsViewModel private constructor(application: Application, loadI
             val sub = MmkvManager.decodeSubscription(id) ?: return@all false
             sub.prevProfile.isNullOrBlank() && sub.nextProfile.isNullOrBlank()
         })
-        check(settings.save())
-        _autoTiers.value = settings
+        _autoTiers.value = AutoTierSettings.saveDraft(settings)
     }
 
     internal fun reloadInBackground() = editStoredList("reload") { reload() }

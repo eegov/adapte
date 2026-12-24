@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_tier_mode_auto">Auto</string>
+    <string name="auto_tier_mode_pinned">Pinned</string>
+    <string name="auto_tier_mode_pinned_hint">Will not switch, even if the server stops working</string>
+    <string name="auto_tier_mode_off">Auto: not set up</string>
+</resources>

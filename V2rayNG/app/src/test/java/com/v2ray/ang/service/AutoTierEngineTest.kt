@@ -124,7 +124,12 @@ internal class FakeAutoTierEnv(
             handoverVersion++
             runToken = Any()
         }
-        signals.value = TierSignal(net, isReady, handoverVersion)
+        signals.value = signals.value.copy(network = net, ready = isReady, handover = handoverVersion)
+    }
+
+    fun setPaused(paused: Boolean) {
+        settings = settings.copy(paused = paused)
+        signals.value = signals.value.copy(pause = signals.value.pause + 1)
     }
 
     fun selectManually(guid: String) {
@@ -144,7 +149,7 @@ internal class FakeAutoTierEnv(
     override fun snapshot(): TierSnapshot? {
         if (reloading || !ready) return null
         val net = network ?: return null
-        if (settings.groupIds.isEmpty()) return null
+        if (!settings.enabled) return null
         val cfg = profiles[active]?.takeIf(AutoTierPolicy::isEligibleProfile) ?: return null
         val activeGroups = groups.filter { it.id in settings.groupIds }
         if (activeGroups.none { g -> g.profiles.any { it != active } }) return null
@@ -199,7 +204,7 @@ internal class FakeAutoTierEnv(
     }
 
     override fun canCommit(snapshot: TierSnapshot, target: String, candidate: ProfileItem): Boolean {
-        return !reloading && ready && network == snapshot.network && runToken === snapshot.run &&
+        return !reloading && ready && settings == snapshot.settings && network == snapshot.network && runToken === snapshot.run &&
             active == snapshot.active && eligible(active) == snapshot.config && eligible(target) == candidate
     }
 
@@ -207,6 +212,145 @@ internal class FakeAutoTierEnv(
 }
 
 class AutoTierEngineTest {
+    private val pauseGroups = listOf(TierGroup("main", listOf("a")), TierGroup("reserve", listOf("r")))
+    private val pauseSettings = AutoTierSettings(groupIds = listOf("main", "reserve"))
+
+    private fun pauseTest(
+        active: String,
+        settings: AutoTierSettings = pauseSettings,
+        body: suspend (VirtualClock, FakeAutoTierEnv, TierJournal) -> Unit
+    ) = runBlocking {
+        val clock = VirtualClock()
+        val journal = TierJournal()
+        val env = FakeAutoTierEnv(clock, settings, pauseGroups, active)
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            body(clock, env, journal)
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun `a pinned server is never probed or replaced even when it is dead and the network changes`() =
+        pauseTest("a", pauseSettings.copy(paused = true)) { clock, env, journal ->
+            env.probeHandler = { _, guid, _ ->
+                if (guid == "a") TierSample(-1, ProbeOutcome.ERROR) else TierSample(50, ProbeOutcome.OK)
+            }
+            clock.advanceBy(600_000)
+            env.setNetwork("lte", true)
+            clock.advanceBy(600_000)
+            env.setNetwork("lte", true, bumpHandover = true)
+            clock.advanceBy(600_000)
+            assertEquals(emptyList<Any>(), env.probeLog)
+            assertEquals(emptyList<Any>(), env.switches)
+            assertEquals(TierPhase.UNKNOWN, journal.reply(TierCursor(), clock::now).status.phase)
+        }
+
+    @Test
+    fun `pausing during a failover search cancels it and resuming checks at once`() = pauseTest("a") { clock, env, journal ->
+        env.probeHandler = { _, guid, _ ->
+            if (guid == "a") TierSample(-1, ProbeOutcome.ERROR) else {
+                clock.sleep(3_000)
+                TierSample(50, ProbeOutcome.OK)
+            }
+        }
+        clock.advanceUntil(6_000)
+        assertEquals("r", env.probeLog.last().second)
+        assertEquals(TierPhase.SEARCHING, journal.reply(TierCursor(), clock::now).status.phase)
+        env.setPaused(true)
+        clock.drain()
+        val probes = env.probeLog.size
+        clock.advanceUntil(100_000)
+        assertEquals(probes, env.probeLog.size)
+        assertEquals(emptyList<Any>(), env.switches)
+
+        env.setPaused(false)
+        clock.drain()
+        assertEquals(Triple(100_000L, "a", true), env.probeLog[probes])
+        clock.advanceUntil(110_000)
+        assertEquals(listOf("a" to "r"), env.switches.map { it.second to it.third })
+    }
+
+    @Test
+    fun `pausing between recovery confirmations drops the first success`() = pauseTest("r") { clock, env, journal ->
+        while (!journal.snapshot().confirming && clock.now < 300_000) clock.advanceBy(500)
+        assertTrue(journal.snapshot().confirming)
+        env.setPaused(true)
+        clock.drain()
+        assertFalse(journal.snapshot().confirming)
+        val probes = env.probeLog.size
+        clock.advanceBy(600_000)
+        assertEquals(probes, env.probeLog.size)
+        assertEquals("r", env.active)
+
+        val resumedAt = clock.now
+        env.setPaused(false)
+        clock.advanceBy(20_000)
+        assertEquals(resumedAt, env.probeLog[probes].first)
+        assertEquals("r", env.active)
+        clock.advanceBy(300_000)
+        assertEquals("a", env.active)
+    }
+
+    @Test
+    fun `a stored pause stops the switch even before its signal arrives`() = pauseTest("a") { clock, env, _ ->
+        env.probeHandler = { _, guid, _ ->
+            if (guid == "a") TierSample(-1, ProbeOutcome.ERROR) else {
+                env.settings = env.settings.copy(paused = true)
+                TierSample(50, ProbeOutcome.OK)
+            }
+        }
+        clock.advanceBy(60_000)
+        assertEquals("r", env.probeLog.last().second)
+        assertEquals(emptyList<Any>(), env.switches)
+    }
+
+    @Test
+    fun `a network change during the pause does not shortcut the failover after resuming`() =
+        pauseTest("a") { clock, env, _ ->
+            clock.advanceUntil(1_000)
+            env.setPaused(true)
+            clock.drain()
+            env.setNetwork("lte", true)
+            clock.advanceUntil(600_000)
+            env.probeHandler = { _, guid, _ ->
+                if (guid == "a") TierSample(-1, ProbeOutcome.ERROR) else TierSample(50, ProbeOutcome.OK)
+            }
+            val probes = env.probeLog.size
+            env.setPaused(false)
+            clock.advanceUntil(604_999)
+            assertEquals(Triple(600_000L, "a", true), env.probeLog[probes])
+            assertEquals(emptyList<Any>(), env.switches)
+            clock.advanceUntil(606_000)
+            assertEquals(listOf("a" to "r"), env.switches.map { it.second to it.third })
+        }
+
+    @Test
+    fun `every pause version change reaches the engine as a new signal`() = runBlocking {
+        val pause = MutableStateFlow(0L)
+        val seen = mutableListOf<TierSignal>()
+        val job = launch { tierSignals(MutableStateFlow("wifi"), MutableStateFlow(4L), pause).collect { seen.add(it) } }
+        repeat(20) { yield() }
+        pause.value = 1L
+        repeat(20) { yield() }
+        job.cancelAndJoin()
+        assertEquals(listOf(TierSignal("wifi", true, 4L, 0L), TierSignal("wifi", true, 4L, 1L)), seen)
+    }
+
+    @Test
+    fun `resuming a healthy server does not wait for the idle interval`() = pauseTest("a") { clock, env, _ ->
+        clock.advanceUntil(10_000)
+        env.setPaused(true)
+        clock.advanceUntil(12_000)
+        val probes = env.probeLog.size
+        env.setPaused(false)
+        clock.drain()
+        assertEquals(12_000L, env.probeLog[probes].first)
+        assertEquals("a", env.probeLog[probes].second)
+    }
+
     private fun TierJournal.snapshot(): TierHistory {
         val (status, events) = reply(TierCursor()) { 0L }
         return TierHistory(requireNotNull(events), status.nextRecovery, status.confirming, status.cursor.version)

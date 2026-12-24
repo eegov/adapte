@@ -47,10 +47,10 @@ internal fun DiagnosticsScreen(vm: MainViewModel, state: MainUiState, close: () 
     BackHandler(onBack = close)
     val tierState by vm.tierState.collectAsStateWithLifecycle()
     val history = tierState.history
-    var configuredGroupIds by remember { mutableStateOf<List<String>?>(null) }
+    var settings by remember { mutableStateOf<AutoTierSettings?>(null) }
     val activeGroupId = state.activeProfile?.groupId
-    val autoTierState = remember(state.isRunning, activeGroupId, configuredGroupIds, history) {
-        resolveAutoTierState(state.isRunning, activeGroupId, configuredGroupIds, history)
+    val autoTierState = remember(state.isRunning, activeGroupId, settings, history) {
+        resolveAutoTierState(state.isRunning, activeGroupId, settings?.groupIds, history, settings?.paused == true)
     }
 
     var selectedTabOrdinal by rememberSaveable { mutableIntStateOf(DiagnosticsTab.SERVER_TESTS.ordinal) }
@@ -89,17 +89,17 @@ internal fun DiagnosticsScreen(vm: MainViewModel, state: MainUiState, close: () 
 
     LaunchedEffect(lifecycle, state.isRunning, tabState.selected) {
         if (!state.isRunning) {
-            configuredGroupIds = null
+            settings = null
         } else {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 visitStartedAt = SystemClock.elapsedRealtime()
                 try {
                     vm.requestHistory()
-                    configuredGroupIds = withContext(Dispatchers.IO) { readConfiguredTierGroups() }
+                    settings = withContext(Dispatchers.IO) { readTierSettings() }
                     while (tabState.selected == DiagnosticsTab.AUTO_TIERS) {
                         delay(2000)
                         vm.requestHistory()
-                        configuredGroupIds = withContext(Dispatchers.IO) { readConfiguredTierGroups() }
+                        settings = withContext(Dispatchers.IO) { readTierSettings() }
                     }
                 } finally {
                     visitStartedAt = null
@@ -149,8 +149,8 @@ internal fun DiagnosticsScreen(vm: MainViewModel, state: MainUiState, close: () 
     }
 }
 
-private fun readConfiguredTierGroups(): List<String>? = try {
-    AutoTierSettings.load().groupIds
+private fun readTierSettings(): AutoTierSettings? = try {
+    AutoTierSettings.load()
 } catch (error: Exception) {
     LogUtil.w(AppConfig.TAG, "Diagnostics: failed to load auto-tier settings", error)
     null

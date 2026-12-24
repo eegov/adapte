@@ -135,6 +135,9 @@ open class MainActivity : HelperBaseComponentActivity() {
             is MainAction.ImportManually -> importManually(action.type)
             MainAction.RestartService -> LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
             MainAction.LocateSelectedServer -> mainViewModel.triggerLocateSelectedServer()
+            MainAction.ConfigureAutoTiers -> settingsActivityLauncher.launch(
+                Intent(this, SubSettingActivity::class.java).putExtra(AppConfig.EXTRA_SHOW_AUTO_TIERS, true)
+            )
             MainAction.Exit -> {
                 LauncherManager.stopService(this)
                 finishAndRemoveTask()

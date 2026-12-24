@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 
-internal data class TierSignal(val network: Any?, val ready: Boolean, val handover: Long = 0)
+internal data class TierSignal(val network: Any?, val ready: Boolean, val handover: Long = 0, val pause: Long = 0)
 
 internal data class TierSample(val elapsed: Long, val outcome: ProbeOutcome)
 
@@ -131,6 +131,7 @@ internal class AutoTierEngine(
     private var lastSignalReady: Boolean? = null
     private var lastSignalNetwork: Any? = null
     private var lastHandoverVersion: Long = Long.MIN_VALUE
+    private var lastPauseVersion: Long? = null
     private var pendingFastRecoveryNetwork: Any? = null
     private var networkReadyAt: Long? = null
     private var nextFastReturnAt = 0L
@@ -164,6 +165,13 @@ internal class AutoTierEngine(
             if (shouldLogNetwork) {
                 journal.add(TierEvent(if (signal.ready) TierEventKind.NETWORK else TierEventKind.OFFLINE, time = wallClock()))
             }
+
+            if (lastPauseVersion != null && signal.pause != lastPauseVersion) {
+                // A network change seen while pinned is old news on resume. Start with an ordinary check.
+                pendingFastRecoveryNetwork = null
+                networkReadyAt = null
+            }
+            lastPauseVersion = signal.pause
 
             if (!signal.ready) {
                 if (networkReadyAt != null && policy.confirming) {

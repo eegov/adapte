@@ -59,6 +59,7 @@
     <string name="diag_unknown_profile">Unknown profile</string>
     <string name="diag_tiers_active">Auto failover active (VPN session)</string>
     <string name="diag_tiers_inactive">Auto failover inactive for current profile</string>
+    <string name="diag_tiers_paused">Auto failover paused, server pinned</string>
     <string name="diag_tiers_unknown">Auto failover state not confirmed by service</string>
     <string name="diag_vpn_off_hint">VPN is off. Auto failover runs only during an active VPN session.</string>
     <string name="diag_empty_not_ok">No entries in the log</string>

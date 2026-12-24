@@ -20,6 +20,9 @@ sealed interface MainStatus {
 
 data class ActiveProfile(val guid: String, val name: String = "", val groupId: String = "", val missing: Boolean = false)
 
+/** What the auto tier toggle shows. OFF means that no existing group is selected. */
+enum class AutoTierMode { OFF, AUTO, PINNED }
+
 /**
  * Main UI state
  */
@@ -30,6 +33,8 @@ data class MainUiState(
     val activeProfile: ActiveProfile? = null,
     val isRunning: Boolean = false,
     val isTesting: Boolean = false,
+    /** Null until the stored settings are read. */
+    val autoTierMode: AutoTierMode? = null,
     val status: MainStatus = MainStatus.Disconnected,
     val searchQuery: String = "",
     val byLatency: Boolean = false,
@@ -65,6 +70,8 @@ sealed interface MainAction {
     data class ImportManually(val type: Int) : MainAction
     data object RestartService : MainAction
     data object LocateSelectedServer : MainAction
+    data class SetAutoTiersPaused(val paused: Boolean) : MainAction
+    data object ConfigureAutoTiers : MainAction
 
     data class SelectGroup(val groupId: String) : MainAction
     data class SelectServer(val guid: String) : MainAction

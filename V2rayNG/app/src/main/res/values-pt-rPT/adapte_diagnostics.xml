@@ -59,6 +59,7 @@
     <string name="diag_unknown_profile">Perfil desconhecido</string>
     <string name="diag_tiers_active">Comutação automática ativa (sessão VPN)</string>
     <string name="diag_tiers_inactive">Comutação automática inativa para o perfil atual</string>
+    <string name="diag_tiers_paused">Comutação automática em pausa, servidor fixado</string>
     <string name="diag_tiers_unknown">Estado da comutação automática não confirmado pelo serviço</string>
     <string name="diag_vpn_off_hint">VPN desligada. A comutação automática funciona apenas durante uma sessão VPN ativa.</string>
     <string name="diag_empty_not_ok">Sem entradas no registo</string>

@@ -51,7 +51,7 @@ import com.v2ray.ang.ui.mobile.main.MainAction
 import kotlinx.coroutines.launch
 
 private val KNOB_SIZE = 56.dp
-private val BAR_MAX_WIDTH = 480.dp
+internal val BAR_MAX_WIDTH = 480.dp
 private const val TEXT_MAX_SP = 14f
 private const val TEXT_MIN_SP = 10f
 private const val TEXT_LINE_HEIGHT_FACTOR = 1.3f

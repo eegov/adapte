@@ -59,6 +59,7 @@
     <string name="diag_unknown_profile">نامعلوم پېژنیال</string>
     <string name="diag_tiers_active">خپلکاره بدلون فعال دی (VPN ناسته)</string>
     <string name="diag_tiers_inactive">خپلکاره بدلون د اوسني پېژنیال لپاره غیر فعال دی</string>
+    <string name="diag_tiers_paused">خپلکاره بدلون درول شوی، سرور ټینګ شوی</string>
     <string name="diag_tiers_unknown">د خپلکاره بدلون حالت د خدمت له خوا نه دی تایید شوی</string>
     <string name="diag_vpn_off_hint">VPN بند دی. خپلکاره بدلون یوازې د فعال VPN ناستې پر مهال کار کوي.</string>
     <string name="diag_empty_not_ok">په لاګ کې هېڅ ثبت نشته</string>
