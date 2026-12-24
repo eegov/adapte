@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_tier_mode_auto">خودکار</string>
+    <string name="auto_tier_mode_pinned">ثابت</string>
+    <string name="auto_tier_mode_pinned_hint">حتی اگر سرور از کار بیفتد، تغییر نمی‌کند</string>
+    <string name="auto_tier_mode_off">خودکار: تنظیم نشده</string>
+    <string name="auto_tier_mode_inactive_server">خودکار: برای این سرور فعال نیست</string>
+    <string name="auto_tier_mode_inactive_mode">خودکار: در این حالت فعال نیست</string>
+</resources>

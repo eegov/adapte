@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_tier_mode_auto">خپلکار</string>
+    <string name="auto_tier_mode_pinned">ټینګ شوی</string>
+    <string name="auto_tier_mode_pinned_hint">نه بدلېږي، حتی که سرور کار پرېږدي</string>
+    <string name="auto_tier_mode_off">خپلکار: نه دی تنظیم شوی</string>
+    <string name="auto_tier_mode_inactive_server">خپلکار: د دې سرور لپاره کار نه کوي</string>
+    <string name="auto_tier_mode_inactive_mode">خپلکار: په دې حالت کې کار نه کوي</string>
+</resources>

@@ -112,6 +112,8 @@ fun SubEditScreen(
     var userAgent by rememberSaveable { mutableStateOf(initial.userAgent.orEmpty()) }
     var requestHeaders by rememberSaveable { mutableStateOf(initial.requestHeaders.orEmpty()) }
     var filter by rememberSaveable { mutableStateOf(initial.filter ?: "") }
+    var filterInclude by rememberSaveable { mutableStateOf(initial.filterInclude.orEmpty()) }
+    var filterExclude by rememberSaveable { mutableStateOf(initial.filterExclude.orEmpty()) }
     var enabled by rememberSaveable { mutableStateOf(initial.enabled) }
     var autoUpdate by rememberSaveable { mutableStateOf(initial.autoUpdate) }
     var updateInterval by rememberSaveable { mutableStateOf(initial.updateInterval.toString()) }
@@ -134,6 +136,8 @@ fun SubEditScreen(
         subItem.userAgent = userAgent
         subItem.requestHeaders = requestHeaders
         subItem.filter = filter
+        subItem.filterInclude = filterInclude
+        subItem.filterExclude = filterExclude
         subItem.enabled = enabled
         subItem.autoUpdate = autoUpdate
         subItem.updateInterval = updateInterval.toLongEx()
@@ -228,6 +232,18 @@ fun SubEditScreen(
             FormTextField(stringResource(R.string.sub_setting_user_agent), userAgent, { userAgent = it })
             FormTextField(stringResource(R.string.sub_setting_request_headers), requestHeaders, { requestHeaders = it })
             FormTextField(stringResource(R.string.sub_setting_filter), filter, { filter = it })
+            FormTextField(
+                label = stringResource(R.string.sub_setting_filter_include),
+                value = filterInclude,
+                onValueChange = { filterInclude = it },
+                supportingText = stringResource(R.string.sub_setting_filter_include_hint)
+            )
+            FormTextField(
+                label = stringResource(R.string.sub_setting_filter_exclude),
+                value = filterExclude,
+                onValueChange = { filterExclude = it },
+                supportingText = stringResource(R.string.sub_setting_filter_exclude_hint)
+            )
             SettingsSwitchItem(
                 title = stringResource(R.string.sub_setting_enable),
                 checked = enabled,

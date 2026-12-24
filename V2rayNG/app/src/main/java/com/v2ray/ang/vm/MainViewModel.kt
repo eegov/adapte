@@ -33,6 +33,7 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
@@ -143,12 +144,6 @@ class MainViewModel(
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val safeIntent = intent ?: return
-            if (safeIntent.getIntExtra("key", 0) == AppConfig.MSG_TIER_HISTORY) {
-                if (uiState.value.isRunning) safeIntent.serializable<TierHistory>("content")?.let {
-                    history.value = it
-                }
-                return
-            }
             val requestId = safeIntent.getStringExtra(MessageHelper.EXTRA_REQUEST_ID).orEmpty()
             val event = when (safeIntent.getIntExtra("key", 0)) {
                 AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS -> safeIntent
@@ -246,15 +241,28 @@ class MainViewModel(
     private var testResultFlushJob: Job? = null
     private val pendingTestResults = linkedMapOf<String, Long>()
 
-    private val history = MutableStateFlow(TierHistory())
-    internal val tierHistory = history.asStateFlow()
+    private val tierModel = TierHistoryModel()
+    internal val tierState = tierModel.state
+    internal val tierHistory = tierState.map { it.history }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, TierHistory())
 
     internal fun requestHistory() {
-        val version = history.value.version
-        MessageHelper.sendMsg2ServiceForResult(app, AppConfig.MSG_TIER_HISTORY, version.toString()) { handled ->
-            if (!handled && history.value.version == version) history.value = TierHistory()
-        }
+        if (!uiState.value.isRunning) return
+        tierModel.request { known, receive -> MessageHelper.requestTierHistory(app, known, receive) }
     }
+
+    private val autoTierModel = AutoTierModeModel(
+        viewModelScope, ioDispatcher,
+        store = {
+            AutoTierSettings.setPaused(it)
+            MessageHelper.sendMsg2Service(app, AppConfig.MSG_TIER_PAUSE, "")
+        },
+        onFailure = {
+            LogUtil.e(AppConfig.TAG, "Main screen: auto tier pause failed", it)
+            toastError(R.string.toast_failure)
+        }
+    )
+    internal val autoTierMode = autoTierModel.mode
 
     private val testRequests = MainTestRequests()
     private var bulkTestJob: Job? = null
@@ -289,12 +297,13 @@ class MainViewModel(
                 if (event.started) {
                     expectedStart = null
                     if (localStart) browsing = false
-                    history.value = TierHistory()
+                    tierModel.reset()
                 }
                 val changed = previous?.guid != guid
                 val continuing = before.following
                 if (changed || localStart) cancelFollow()
                 updateRunningState(true, event.started || changed, guid)
+                autoTierModel.runningChanged(event.profile)
                 if (changed || localStart || profileJob?.isActive != true) {
                     val origin = before.followOrigin(event.profile, screenVisible, browsing)
                     resolveActiveProfile(guid, origin, localStart, continuing)
@@ -472,6 +481,7 @@ class MainViewModel(
             is MainAction.ShareFullContent -> shareFullContentAsync(action.guid)
             is MainAction.LocateHandled -> consumeLocateTarget(action.target)
             is MainAction.MoveServer -> moveServer(action)
+            is MainAction.SetAutoTiersPaused -> autoTierModel.setPaused(action.paused)
             is MainAction.ShareQRCode -> {
                 val bitmap = share2QRCode(action.guid)
                 _uiState.update { it.copy(shareQRCodeBitmap = bitmap) }
@@ -489,6 +499,7 @@ class MainViewModel(
             is MainAction.ImportManually,
             MainAction.RestartService,
             MainAction.LocateSelectedServer,
+            MainAction.ConfigureAutoTiers,
             is MainAction.EditServer -> {
                 // Handled by Activity via its onAction lambda
             }
@@ -654,6 +665,8 @@ class MainViewModel(
                     )
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
+                // Added, removed and updated servers all reload the groups.
+                withContext(Dispatchers.Main) { autoTierModel.refresh() }
 
                 if (groups.isEmpty()) {
                     cacheMutex.withLock { groupDataCache.clear() }
@@ -954,10 +967,12 @@ class MainViewModel(
     fun updateSelectedGuid(guid: String) {
         setSelectServer(guid)
         _uiState.update { it.copy(selectedGuid = guid) }
+        autoTierModel.refresh()
     }
 
     fun refreshSelectedGuid() {
         _uiState.update { it.copy(selectedGuid = getSelectServer()) }
+        autoTierModel.refresh()
     }
 
     fun removeServerAndRefresh(guid: String) {
@@ -1212,6 +1227,7 @@ class MainViewModel(
 
     fun setMainVisible(visible: Boolean) {
         screenVisible = visible
+        if (visible) autoTierModel.refresh()
         if (!visible) {
             if (testRequests.cancelAutomatic()) {
                 delayDeadline?.cancel()
@@ -1288,7 +1304,8 @@ class MainViewModel(
 
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true, guid: String? = null) {
         if (!running) {
-            history.value = TierHistory()
+            tierModel.reset()
+            autoTierModel.runningChanged(null)
             profileJob?.cancel()
             cancelFollow()
         }
@@ -1305,6 +1322,7 @@ class MainViewModel(
     }
 
     override fun onCleared() {
+        tierModel.reset()
         setupGroupJob?.cancel()
         preloadJob?.cancel()
         selectedGroupLoadJob?.cancel()

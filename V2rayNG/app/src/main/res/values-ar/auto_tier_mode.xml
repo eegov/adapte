@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_tier_mode_auto">تلقائي</string>
+    <string name="auto_tier_mode_pinned">مثبّت</string>
+    <string name="auto_tier_mode_pinned_hint">لن يتم التبديل حتى لو توقف الخادم عن العمل</string>
+    <string name="auto_tier_mode_off">تلقائي: غير مُعدّ</string>
+    <string name="auto_tier_mode_inactive_server">تلقائي: لا يعمل مع هذا الخادم</string>
+    <string name="auto_tier_mode_inactive_mode">تلقائي: لا يعمل في هذا الوضع</string>
+</resources>

@@ -366,6 +366,10 @@
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
     <string name="sub_setting_request_headers">سرآیندهای درخواست (قالب JSON)</string>
     <string name="sub_setting_filter">فیلتر عبارت منظم برای نام‌ها</string>
+    <string name="sub_setting_filter_include">شامل</string>
+    <string name="sub_setting_filter_exclude">شامل نباشد</string>
+    <string name="sub_setting_filter_include_hint">هر خط یک عبارت، بدون regex و همان‌طور که نوشته شده جستجو می‌شود. نامی که هر کدام از آن‌ها را داشته باشد پذیرفته می‌شود. بزرگی و کوچکی حروف مهم نیست.</string>
+    <string name="sub_setting_filter_exclude_hint">هر خط یک عبارت، بدون regex و همان‌طور که نوشته شده جستجو می‌شود. نامی که هر کدام از آن‌ها را داشته باشد کنار گذاشته می‌شود. بزرگی و کوچکی حروف مهم نیست.</string>
     <string name="sub_setting_enable">فعال کردن به‌روزرسانی</string>
     <string name="sub_auto_update">فعال سازی به‌روزرسانی خودکار</string>
     <string name="sub_allow_insecure_url">مجاز کردن آدرس HTTP ناامن</string>
@@ -410,6 +414,8 @@
         <item quantity="other">%1$d فایل منبع به‌روزرسانی شد</item>
     </plurals>
     <string name="title_update_subscription_result">بروزرسانی %1$d کانفیگ انجام شد (%2$d موفق، %3$d شکست خورده، %4$d نادیده گرفته شده)</string>
+    <string name="title_update_subscription_filtered_empty">هیچ کانفیگی با فیلترها مطابقت نداشت. پیکربندی‌های فعلی حفظ شدند</string>
+    <string name="title_update_subscription_filtered_empty_group">%1$s: هیچ کانفیگی با فیلترها مطابقت نداشت. پیکربندی‌های فعلی حفظ شدند</string>
     <string name="title_update_subscription_no_subscription">هیچ اشتراکی وجود ندارد</string>
     <string name="toast_server_not_found_in_group">سرور انتخاب‌شده در گروه فعلی پیدا نشد</string>
     <string name="title_locate_selected_config">یافتن پیکربندی انتخاب‌شده</string>
@@ -480,6 +486,9 @@
     <string name="update_now">اکنون به روز رسانی کنید</string>
     <string name="update_check_pre_release">بررسی نسخه پیش از انتشار</string>
     <string name="update_checking_for_update">در حال بررسی برای به‌روزرسانی…</string>
+    <string name="update_no_releases_yet">Adapté هنوز نسخه منتشرشده‌ای ندارد</string>
+    <string name="update_no_stable_releases">Adapté هنوز نسخه پایدار ندارد. برای دیدن نسخه‌های پیش‌انتشار، بررسی نسخه‌های پیش‌انتشار را فعال کنید</string>
+    <string name="update_no_compatible_apk">فایل APK سازگار Adapté در این نسخه پیدا نشد</string>
 
     <string name="title_policy_group_type">نوع گروه خط مشی</string>
     <string name="title_policy_group_subscription_id">از گروه اشتراک</string>

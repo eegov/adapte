@@ -1,6 +1,8 @@
 package com.v2ray.ang.service
 
 import com.v2ray.ang.dto.ProbeOutcome
+import com.v2ray.ang.dto.TierDiscoveryCoverage
+import com.v2ray.ang.dto.TierWaitReason
 import com.v2ray.ang.dto.entities.ProfileItem
 
 internal enum class ProbeMethod {
@@ -25,6 +27,18 @@ internal data class CachedProbe(
     val measuredAt: Long
 )
 
+internal class DiscoveryWindow(
+    private val eligible: Int,
+    private val measurements: Long,
+    private val successes: List<LongRange>,
+    private val failures: List<LongRange>
+) {
+    fun at(now: Long) = TierDiscoveryCoverage(
+        eligible, successes.size + failures.size, measurements,
+        successes.count { now in it }, failures.count { now in it }
+    )
+}
+
 /**
  * Bounded daemon-side in-memory cache of probe measurements using monotonic timestamps.
  * Cache entries only guide candidate selection; every switch still requires fresh probes.
@@ -48,7 +62,9 @@ internal class TierProbeCache(
     private class Slot(
         var check: CachedProbe? = null,
         var download: CachedProbe? = null,
-        var failure: CachedProbe? = null
+        var failure: CachedProbe? = null,
+        var discovery: CachedProbe? = null,
+        var measurements: Long = 0
     )
 
     private val slots = LinkedHashMap<String, Slot>(64, 0.75f, true)
@@ -69,6 +85,7 @@ internal class TierProbeCache(
             if (slot.check?.network != network) slot.check = null
             if (slot.download?.network != network) slot.download = null
             if (slot.failure?.network != network) slot.failure = null
+            if (slot.discovery?.network != network) slot.discovery = null
             if (slot.check == null && slot.download == null && slot.failure == null) {
                 it.remove()
             }
@@ -84,10 +101,21 @@ internal class TierProbeCache(
         condition: ProbeCondition,
         elapsedMs: Long,
         outcome: ProbeOutcome,
-        now: Long
+        now: Long,
+        background: Boolean = false
     ) {
         val entry = CachedProbe(network, profile, method, condition, elapsedMs, outcome, now)
         val slot = slots.getOrPut(guid) { Slot() }
+        val last = slot.discovery
+        if (last != null && (last.network != network || last.profile != profile ||
+                method == ProbeMethod.CHECK && last.condition != condition)
+        ) {
+            slot.discovery = null
+        }
+        if (background && method == ProbeMethod.CHECK) {
+            slot.measurements = if (slot.discovery == null) 1L else slot.measurements + 1
+            slot.discovery = entry
+        }
         if (outcome == ProbeOutcome.OK && elapsedMs >= 0L) {
             when (method) {
                 ProbeMethod.CHECK -> slot.check = entry
@@ -101,6 +129,33 @@ internal class TierProbeCache(
             slot.failure = entry
         }
         trimToBound()
+    }
+
+    @Synchronized
+    fun discoveredProfiles(): Map<String, ProfileItem> = buildMap {
+        for ((guid, slot) in slots) slot.discovery?.let { put(guid, it.profile) }
+    }
+
+    @Synchronized
+    fun discoveryWindow(
+        candidates: Map<String, ProfileItem?>,
+        network: Any,
+        condition: ProbeCondition
+    ): DiscoveryWindow {
+        val successes = mutableListOf<LongRange>()
+        val failures = mutableListOf<LongRange>()
+        var measurements = 0L
+        for ((guid, slot) in slots) {
+            val probe = slot.discovery ?: continue
+            if (probe.network != network || probe.condition != condition || candidates[guid] != probe.profile) continue
+            measurements += slot.measurements
+            if (probe.outcome == ProbeOutcome.OK && probe.elapsedMs >= 0L) {
+                successes.add(probe.measuredAt..(probe.measuredAt + checkOkTtlMs))
+            } else {
+                failures.add(probe.measuredAt..(probe.measuredAt + failureTtlMs))
+            }
+        }
+        return DiscoveryWindow(candidates.size, measurements, successes, failures)
     }
 
     @Synchronized
@@ -271,6 +326,8 @@ internal data class DiscoveryBatch(
     val initialPass: Boolean
 )
 
+internal data class DiscoveryWake(val at: Long, val reason: TierWaitReason)
+
 /**
  * Schedules lightweight CHECK-only background probes with bounded bursts, steady-state rate limits,
  * and round-robin cursors so tail profiles in large subscriptions are never starved.
@@ -362,13 +419,13 @@ internal class TierDiscoveryScheduler(
         }
     }
 
-    fun nextWakeAt(
+    fun nextWake(
         candidates: List<String>,
         network: Any,
         profileOf: (String) -> ProfileItem?,
         condition: ProbeCondition,
         now: Long
-    ): Long? {
+    ): DiscoveryWake? {
         if (candidates.isEmpty()) return null
         if (networkKey != network) onNetworkChanged(network)
 
@@ -379,21 +436,27 @@ internal class TierDiscoveryScheduler(
                 cache.isUnseenForCheck(guid, network, profile, condition)
             }
             if (hasUnseen) {
-                return if (nextInitialBatchAt == Long.MIN_VALUE) now else maxOf(now, nextInitialBatchAt)
+                return if (nextInitialBatchAt > now) DiscoveryWake(nextInitialBatchAt, TierWaitReason.INITIAL_PAUSE)
+                else DiscoveryWake(now, TierWaitReason.DUE)
             }
         }
 
         pruneSteadyWindow(now)
         val earliestExpiry = cache.nextExpiryAt(candidates, network, profileOf, condition, now) ?: return null
         var wake = maxOf(now, earliestExpiry)
+        var reason = if (earliestExpiry > now) TierWaitReason.CACHE_EXPIRY else TierWaitReason.DUE
         if (nextSteadyBatchAt != Long.MIN_VALUE && nextSteadyBatchAt > wake) {
             wake = nextSteadyBatchAt
+            reason = TierWaitReason.BATCH_INTERVAL
         }
         if (steadyWindow.size >= steadyMaxProbesPerHour && steadyWindow.isNotEmpty()) {
             val slotFreesAt = steadyWindow.first() + HOUR_MS + 1L
-            if (slotFreesAt > wake) wake = slotFreesAt
+            if (slotFreesAt > wake) {
+                wake = slotFreesAt
+                reason = TierWaitReason.HOURLY_LIMIT
+            }
         }
-        return wake
+        return DiscoveryWake(wake, reason)
     }
 
     private fun pruneSteadyWindow(now: Long) {

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_tier_mode_auto">Tự động</string>
+    <string name="auto_tier_mode_pinned">Đã ghim</string>
+    <string name="auto_tier_mode_pinned_hint">Không chuyển, kể cả khi máy chủ ngừng hoạt động</string>
+    <string name="auto_tier_mode_off">Tự động: chưa thiết lập</string>
+    <string name="auto_tier_mode_inactive_server">Tự động: không áp dụng cho máy chủ này</string>
+    <string name="auto_tier_mode_inactive_mode">Tự động: không áp dụng ở chế độ này</string>
+</resources>

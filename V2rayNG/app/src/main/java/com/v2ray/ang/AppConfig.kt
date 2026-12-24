@@ -109,6 +109,7 @@ object AppConfig {
     const val BROADCAST_ACTION_WIDGET_CLICK = "$ANG_PACKAGE.action.widget.click"
 
     /** Intent extras. */
+    const val EXTRA_SHOW_AUTO_TIERS = "$ANG_PACKAGE.extra.SHOW_AUTO_TIERS"
     const val EXTRA_REFRESH_AFTER_IMPORT = "$ANG_PACKAGE.extra.REFRESH_AFTER_IMPORT"
 
     /** Tasker extras. */
@@ -214,6 +215,7 @@ object AppConfig {
     const val MSG_SUB_UPDATE_CANCEL = 81
     const val MSG_SUB_UPDATE_FINISH = 82
     const val MSG_TIER_HISTORY = 90
+    const val MSG_TIER_PAUSE = 91
 
     /** Notification channel IDs and names. */
     // Use a new ID because Android does not let an app raise an existing channel's importance.

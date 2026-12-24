@@ -38,7 +38,14 @@ object AngConfigManager {
     private data class ParsedProfile(
         val profile: ProfileItem,
         val rawConfig: String? = null,
+        val applyLegacyRegex: Boolean = false,
     )
+
+    internal sealed interface SubscriptionParseOutcome {
+        data class Updated(val count: Int) : SubscriptionParseOutcome
+        data object FilteredEmpty : SubscriptionParseOutcome
+        data object Failed : SubscriptionParseOutcome
+    }
 
     // Parser mapping for different config types (lazy initialized)
     private val configFmtParsers: Map<String, (String) -> ProfileItem?> by lazy {
@@ -321,17 +328,49 @@ object AngConfigManager {
         )
     }
 
+    private fun parseBatchProfiles(servers: String?, subid: String): List<ParsedProfile> {
+        try {
+            if (servers.isNullOrEmpty()) {
+                return emptyList()
+            }
+
+            // Parse all configs first (no I/O during parsing)
+            val configs = mutableListOf<ProfileItem>()
+            val v2raynLines = mutableListOf<String>()
+
+            servers.lines()
+                .distinct()
+                .reversed()
+                .forEach {
+                    if (it.startsWith(AppConfig.V2RAYNFMTS, ignoreCase = true)) {
+                        v2raynLines.add(it)
+                    } else {
+                        val config = parseRawConfig(it, subid)
+                        if (config != null) {
+                            configs.add(config)
+                        }
+                    }
+                }
+
+            val v2raynConfigs = V2rayNFmt.parse(v2raynLines, subid)
+            return v2raynConfigs.map { ParsedProfile(it, applyLegacyRegex = false) } +
+                configs.map { ParsedProfile(it, applyLegacyRegex = true) }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to parse batch config", e)
+        }
+        return emptyList()
+    }
+
     /**
-     * Parses a custom configuration server.
+     * Parses a custom configuration server without committing or filtering.
      *
      * @param server The server string.
      * @param subid The subscription ID.
-     * @param append Whether to append the configurations.
-     * @return The number of configurations parsed.
+     * @return The parsed profiles.
      */
-    private fun parseCustomConfigServer(server: String?, subid: String, append: Boolean): Int {
+    private fun parseCustomConfigProfiles(server: String?, subid: String): List<ParsedProfile> {
         if (server == null) {
-            return 0
+            return emptyList()
         }
         if (server.contains("inbounds")
             && server.contains("outbounds")
@@ -342,7 +381,7 @@ object AngConfigManager {
                     JsonUtil.fromJson(server, Array<Any>::class.java) ?: arrayOf()
 
                 if (serverList.isNotEmpty()) {
-                    val configs = serverList.reversed().map { srv ->
+                    return serverList.reversed().map { srv ->
                         val config = CustomFmt.parse(JsonUtil.toJson(srv))
                         config.subscriptionId = subid
                         config.description = generateDescription(config)
@@ -351,11 +390,7 @@ object AngConfigManager {
                             rawConfig = JsonUtil.toJsonPretty(srv) ?: "",
                         )
                     }
-                    commitProfiles(configs, subid, append)
-                    return configs.size
                 }
-            } catch (e: ProfileStorageException) {
-                throw e
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to parse custom config server JSON array", e)
             }
@@ -365,54 +400,79 @@ object AngConfigManager {
                 val config = CustomFmt.parse(server)
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
-                commitProfiles(
-                    configs = listOf(ParsedProfile(config, server)),
-                    subid = subid,
-                    append = append,
-                )
-                return 1
-            } catch (e: ProfileStorageException) {
-                throw e
+                return listOf(ParsedProfile(config, server))
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to parse custom config server as single config", e)
             }
-            return 0
+            return emptyList()
         } else if (!server.contains("outbounds") && server.contains("protocol")) {
             try {
                 val (config, rawOutbound) = CustomOutboundFmt.parse(server)
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
-                commitProfiles(
-                    configs = listOf(ParsedProfile(config, rawOutbound)),
-                    subid = subid,
-                    append = append,
-                )
-                return 1
-            } catch (e: ProfileStorageException) {
-                throw e
+                return listOf(ParsedProfile(config, rawOutbound))
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to parse custom outbound", e)
             }
-            return 0
+            return emptyList()
         } else if (server.startsWith("[Interface]") && server.contains("[Peer]")) {
             try {
                 val config = WireguardFmt.parseWireguardConfFile(server)
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
-                commitProfiles(
-                    configs = listOf(ParsedProfile(config, server)),
-                    subid = subid,
-                    append = append,
-                )
-                return 1
-            } catch (e: ProfileStorageException) {
-                throw e
+                return listOf(ParsedProfile(config, server))
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to parse WireGuard config file", e)
             }
-            return 0
+            return emptyList()
         } else {
-            return 0
+            return emptyList()
+        }
+    }
+
+    /**
+     * Parses a custom configuration server.
+     *
+     * @param server The server string.
+     * @param subid The subscription ID.
+     * @param append Whether to append the configurations.
+     * @return The number of configurations parsed.
+     */
+    private fun parseCustomConfigServer(server: String?, subid: String, append: Boolean): Int {
+        val configs = parseCustomConfigProfiles(server, subid)
+        if (configs.isNotEmpty()) {
+            commitProfiles(configs, subid, append)
+        }
+        return configs.size
+    }
+
+    /**
+     * Parses a single configuration string without filtering.
+     */
+    private fun parseRawConfig(
+        str: String?,
+        subid: String,
+    ): ProfileItem? {
+        try {
+            if (str.isNullOrEmpty()) {
+                return null
+            }
+
+            val config = configFmtParsers.firstNotNullOfOrNull { (scheme, parser) ->
+                if (str.startsWith(scheme)) parser(str) else null
+            }
+
+            if (config == null) {
+                return null
+            }
+
+            config.subscriptionId = subid
+            config.description = generateDescription(config)
+
+            return config
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to parse config", e)
+            return null
         }
     }
 
@@ -431,17 +491,7 @@ object AngConfigManager {
         subItem: SubscriptionItem?
     ): ProfileItem? {
         try {
-            if (str == null || TextUtils.isEmpty(str)) {
-                return null
-            }
-
-            val config = configFmtParsers.firstNotNullOfOrNull { (scheme, parser) ->
-                if (str.startsWith(scheme)) parser(str) else null
-            }
-
-            if (config == null) {
-                return null
-            }
+            val config = parseRawConfig(str, subid) ?: return null
 
             // Apply filter
             if (subItem?.filter.isNotNullEmpty() && config.remarks.isNotNullEmpty()) {
@@ -449,9 +499,6 @@ object AngConfigManager {
                     .containsMatchIn(input = config.remarks)
                 if (!matched) return null
             }
-
-            config.subscriptionId = subid
-            config.description = generateDescription(config)
 
             return config
         } catch (e: Exception) {
@@ -552,54 +599,93 @@ object AngConfigManager {
                 return SubscriptionUpdateResult(failureCount = 1)
             }
 
-            val usageInfo = SubscriptionInfoParser.parse(
-                userInfo = responseHeaders?.get("Subscription-Userinfo"),
-                profileTitle = responseHeaders?.get("Profile-Title"),
-                supportUrl = responseHeaders?.get("Support-Url"),
-                webPageUrl = responseHeaders?.get("Profile-Web-Page-Url"),
-                announce = responseHeaders?.get("Announce"),
-                contentDisposition = responseHeaders?.get("Content-Disposition"),
-                body = configText,
-            )
-            val (resolvedRemarks, resolvedAuto) = SubscriptionInfoParser.applyProviderTitle(
-                currentRemarks = it.subscription.remarks,
-                autoRemarks = it.subscription.autoRemarks,
-                providerTitle = usageInfo?.title,
-            )
-            val remarksChanged = resolvedRemarks != it.subscription.remarks
-
-            val count = if (configText.isNotEmpty()) parseConfigViaSub(configText, it.guid, false) else 0
-            if (count > 0) {
-                it.subscription.lastUpdated = System.currentTimeMillis()
-                // Replaced on every successful update so the box disappears if the panel stops sending the headers.
-                it.subscription.usageInfo = usageInfo
-                it.subscription.remarks = resolvedRemarks
-                it.subscription.autoRemarks = resolvedAuto
-                MmkvManager.encodeSubscription(it.guid, it.subscription)
-                if (remarksChanged) {
-                    SettingsChangeManager.makeSetupGroupTab()
-                }
-                LogUtil.i(AppConfig.TAG, "Subscription updated: group=${it.guid}, $count configs")
-                return SubscriptionUpdateResult(
-                    configCount = count,
-                    successCount = 1
-                )
-            } else {
-                if (usageInfo != null || remarksChanged) {
-                    if (usageInfo != null) it.subscription.usageInfo = usageInfo
-                    it.subscription.remarks = resolvedRemarks
-                    it.subscription.autoRemarks = resolvedAuto
-                    MmkvManager.encodeSubscription(it.guid, it.subscription)
-                    if (remarksChanged) {
-                        SettingsChangeManager.makeSetupGroupTab()
-                    }
-                }
-                // Got response but no valid configs parsed
-                return SubscriptionUpdateResult(failureCount = 1)
-            }
+            return applySubscriptionUpdate(it, configText, responseHeaders)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to update config via subscription", e)
             return SubscriptionUpdateResult(failureCount = 1)
+        }
+    }
+
+    /**
+     * Applies a fetched subscription body and headers to storage without modifying existing profiles
+     * when filtering removes every parsed config or when parsing fails.
+     */
+    internal fun applySubscriptionUpdate(
+        it: SubscriptionCache,
+        configText: String,
+        responseHeaders: Headers? = null,
+    ): SubscriptionUpdateResult {
+        val currentSub = MmkvManager.decodeSubscription(it.guid) ?: it.subscription
+        val usageInfo = SubscriptionInfoParser.parse(
+            userInfo = responseHeaders?.get("Subscription-Userinfo"),
+            profileTitle = responseHeaders?.get("Profile-Title"),
+            supportUrl = responseHeaders?.get("Support-Url"),
+            webPageUrl = responseHeaders?.get("Profile-Web-Page-Url"),
+            announce = responseHeaders?.get("Announce"),
+            contentDisposition = responseHeaders?.get("Content-Disposition"),
+            body = configText,
+        )
+        val (resolvedRemarks, resolvedAuto) = SubscriptionInfoParser.applyProviderTitle(
+            currentRemarks = currentSub.remarks,
+            autoRemarks = currentSub.autoRemarks,
+            providerTitle = usageInfo?.title,
+        )
+        val remarksChanged = resolvedRemarks != currentSub.remarks
+
+        fun persistMetadata(updateLastUpdated: Boolean, replaceUsageInfo: Boolean) {
+            if (updateLastUpdated) {
+                currentSub.lastUpdated = System.currentTimeMillis()
+                it.subscription.lastUpdated = currentSub.lastUpdated
+            }
+            if (replaceUsageInfo || usageInfo != null) {
+                currentSub.usageInfo = usageInfo
+                it.subscription.usageInfo = usageInfo
+            }
+            currentSub.remarks = resolvedRemarks
+            currentSub.autoRemarks = resolvedAuto
+            it.subscription.remarks = resolvedRemarks
+            it.subscription.autoRemarks = resolvedAuto
+            MmkvManager.encodeSubscription(it.guid, currentSub)
+            if (remarksChanged) {
+                SettingsChangeManager.makeSetupGroupTab()
+            }
+        }
+
+        val outcome = if (configText.isNotEmpty()) {
+            parseConfigViaSub(configText, it.guid, currentSub, false)
+        } else {
+            SubscriptionParseOutcome.Failed
+        }
+        return when (outcome) {
+            is SubscriptionParseOutcome.Updated -> {
+                // Replaced on every successful update so the box disappears if the panel stops sending the headers.
+                persistMetadata(updateLastUpdated = true, replaceUsageInfo = true)
+                LogUtil.i(AppConfig.TAG, "Subscription updated: group=${it.guid}, ${outcome.count} configs")
+                SubscriptionUpdateResult(
+                    configCount = outcome.count,
+                    successCount = 1,
+                )
+            }
+
+            SubscriptionParseOutcome.FilteredEmpty -> {
+                if (usageInfo != null || remarksChanged) {
+                    persistMetadata(updateLastUpdated = false, replaceUsageInfo = false)
+                }
+                LogUtil.i(AppConfig.TAG, "Subscription update matched no profiles after filtering: group=${it.guid}")
+                val groupLabel = resolvedRemarks.ifBlank { currentSub.remarks }
+                SubscriptionUpdateResult(
+                    filteredEmptyCount = 1,
+                    filteredEmptyGroups = if (groupLabel.isNotBlank()) listOf(groupLabel) else emptyList(),
+                )
+            }
+
+            SubscriptionParseOutcome.Failed -> {
+                if (usageInfo != null || remarksChanged) {
+                    persistMetadata(updateLastUpdated = false, replaceUsageInfo = false)
+                }
+                // Got response but no valid configs parsed
+                SubscriptionUpdateResult(failureCount = 1)
+            }
         }
     }
 
@@ -639,22 +725,66 @@ object AngConfigManager {
     }
 
     /**
-     * Parses the configuration via a subscription.
+     * Parses the configuration via a subscription and applies configured name filters before commit.
      *
      * @param server The server string.
      * @param subid The subscription ID.
+     * @param subItem The subscription settings containing name filters.
      * @param append Whether to append the configurations.
-     * @return The number of configurations parsed.
+     * @return Outcome distinguishing updated configs, zero filter matches, and format/regex errors.
      */
-    private fun parseConfigViaSub(server: String?, subid: String, append: Boolean): Int {
-        var count = parseBatchConfig(Utils.decode(server), subid, append)
-        if (count <= 0) {
-            count = parseBatchConfig(server, subid, append)
+    internal fun parseConfigViaSub(
+        server: String?,
+        subid: String,
+        subItem: SubscriptionItem?,
+        append: Boolean = false,
+    ): SubscriptionParseOutcome {
+        if (server.isNullOrEmpty()) {
+            return SubscriptionParseOutcome.Failed
         }
-        if (count <= 0) {
-            count = parseCustomConfigServer(server, subid, append)
+        val filter = SubscriptionNameFilter.compile(subItem)
+
+        var parsed = parseBatchProfiles(Utils.decode(server), subid)
+        if (parsed.isEmpty()) {
+            parsed = parseBatchProfiles(server, subid)
         }
-        return count
+        if (parsed.isEmpty()) {
+            parsed = parseCustomConfigProfiles(server, subid)
+        }
+        if (parsed.isEmpty()) {
+            return SubscriptionParseOutcome.Failed
+        }
+
+        val invalidRegexApplied = parsed.any {
+            filter.hasInvalidRegexFor(it.profile.remarks, it.applyLegacyRegex)
+        }
+        if (invalidRegexApplied) {
+            filter.regexError?.let { cause ->
+                LogUtil.e(
+                    AppConfig.TAG,
+                    "Subscription update: invalid regex filter (group=$subid)",
+                    cause,
+                )
+            }
+        }
+
+        val matched = parsed.filter {
+            filter.matches(it.profile.remarks, applyLegacyRegex = it.applyLegacyRegex)
+        }
+        if (matched.isEmpty()) {
+            return if (invalidRegexApplied) {
+                SubscriptionParseOutcome.Failed
+            } else {
+                SubscriptionParseOutcome.FilteredEmpty
+            }
+        }
+
+        commitProfiles(
+            configs = matched,
+            subid = subid,
+            append = append,
+        )
+        return SubscriptionParseOutcome.Updated(matched.size)
     }
 
     /**

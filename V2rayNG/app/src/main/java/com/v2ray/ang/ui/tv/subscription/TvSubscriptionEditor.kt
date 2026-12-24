@@ -170,7 +170,9 @@ internal fun TvSubscriptionEditor(
             requestHeaders = text(Control.Headers), filter = text(Control.Filter), enabled = enabled,
             autoUpdate = autoUpdate, updateInterval = text(Control.Interval).toLongEx(),
             allowInsecureUrl = insecure, prevProfile = entry, nextProfile = exit,
-            autoRemarks = resolved?.second ?: false
+            autoRemarks = resolved?.second ?: false,
+            filterInclude = initial.filterInclude,
+            filterExclude = initial.filterExclude
         )
         invalidField = if (resolved == null) Control.Remarks else when (item.invalidSettings()) {
             SubscriptionEditError.Url -> Control.Url

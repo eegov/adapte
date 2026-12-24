@@ -366,6 +366,10 @@
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
     <string name="sub_setting_request_headers">رؤوس الطلب (بتنسيق JSON)</string>
     <string name="sub_setting_filter">مرشح تعبير نمطي للملاحظات</string>
+    <string name="sub_setting_filter_include">يحتوي على</string>
+    <string name="sub_setting_filter_exclude">لا يحتوي على</string>
+    <string name="sub_setting_filter_include_hint">عبارة واحدة في كل سطر، تُطابق كما هي دون regex. يُقبل الاسم إذا احتوى على أيٍّ منها. لا تهم حالة الأحرف.</string>
+    <string name="sub_setting_filter_exclude_hint">عبارة واحدة في كل سطر، تُطابق كما هي دون regex. يُستبعد الاسم إذا احتوى على أيٍّ منها. لا تهم حالة الأحرف.</string>
     <string name="sub_setting_enable">تفعيل التحديث</string>
     <string name="sub_auto_update">تفعيل التحديث التلقائي</string>
     <string name="sub_allow_insecure_url">السماح بعنوان HTTP غير آمن</string>
@@ -418,6 +422,8 @@
         <item quantity="other">تم تحديث %1$d ملف أصول</item>
     </plurals>
     <string name="title_update_subscription_result">تم تحديث %1$d إعدادات (%2$d ناجحة، %3$d فاشلة، %4$d متخطاة)</string>
+    <string name="title_update_subscription_filtered_empty">لم يطابق أي إعداد عوامل التصفية. تم الاحتفاظ بالإعدادات الحالية</string>
+    <string name="title_update_subscription_filtered_empty_group">%1$s: لم يطابق أي إعداد عوامل التصفية. تم الاحتفاظ بالإعدادات الحالية</string>
     <string name="title_update_subscription_no_subscription">لا توجد اشتراكات</string>
     <string name="toast_server_not_found_in_group">لم يُعثر على الخادم المحدد في المجموعة الحالية</string>
     <string name="title_locate_selected_config">العثور على التكوين المحدد</string>
@@ -488,6 +494,9 @@
     <string name="update_now">التحديث الآن</string>
     <string name="update_check_pre_release">التحقق من الإصدارات التجريبية</string>
     <string name="update_checking_for_update">جارٍ التحقق من وجود تحديث…</string>
+    <string name="update_no_releases_yet">لا توجد إصدارات منشورة من Adapté بعد</string>
+    <string name="update_no_stable_releases">لا توجد إصدارات مستقرة من Adapté بعد. فعّل التحقق من الإصدارات التجريبية لرؤيتها</string>
+    <string name="update_no_compatible_apk">لم يُعثر على ملف APK متوافق من Adapté في هذا الإصدار</string>
 
     <string name="title_policy_group_type">نوع مجموعة السياسات</string>
     <string name="title_policy_group_subscription_id">من مجموعة الاشتراك</string>

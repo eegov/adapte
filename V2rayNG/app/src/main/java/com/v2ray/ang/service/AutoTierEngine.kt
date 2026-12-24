@@ -1,10 +1,16 @@
 package com.v2ray.ang.service
 
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.core.ActiveProbe
+import com.v2ray.ang.core.CoreServiceManager
 import com.v2ray.ang.dto.ProbeOutcome
+import com.v2ray.ang.dto.TierCheckKind
 import com.v2ray.ang.dto.TierDecision
 import com.v2ray.ang.dto.TierEvent
 import com.v2ray.ang.dto.TierEventKind
+import com.v2ray.ang.dto.TierNextCheck
+import com.v2ray.ang.dto.TierPhase
+import com.v2ray.ang.dto.TierWaitReason
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.AutoTierSettings
 import java.util.concurrent.ConcurrentHashMap
@@ -21,7 +27,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 
-internal data class TierSignal(val network: Any?, val ready: Boolean, val handover: Long = 0)
+internal data class TierSignal(val network: Any?, val ready: Boolean, val handover: Long = 0, val pause: Long = 0)
 
 internal data class TierSample(val elapsed: Long, val outcome: ProbeOutcome)
 
@@ -34,9 +40,23 @@ internal data class TierSnapshot(
     val groups: List<TierGroup>,
     val checkUrl: String
 ) {
-    fun contains(guid: String, item: ProfileItem): Boolean {
+    fun tierOf(guid: String, item: ProfileItem): Int? {
         val group = item.subscriptionId.ifBlank { AppConfig.DEFAULT_SUBSCRIPTION_ID }
-        return groups.any { it.id == group && guid in it.profiles }
+        val index = groups.indexOfFirst { it.id == group && guid in it.profiles }
+        return if (index >= 0) index + 1 else null
+    }
+
+    fun contains(guid: String, item: ProfileItem): Boolean {
+        return tierOf(guid, item) != null
+    }
+
+    val activeProbe: ActiveProbe?
+        get() = (run as? CoreServiceManager.RunningVpn)?.activeProbe
+
+    fun probeMethod(guid: String, download: Boolean): ProbeMethod = when {
+        !download -> ProbeMethod.CHECK
+        guid == active && activeProbe != null -> ProbeMethod.DOWNLOAD_LOCAL_PROXY
+        else -> ProbeMethod.DOWNLOAD_NATIVE
     }
 
     fun event(
@@ -56,7 +76,11 @@ internal data class TierSnapshot(
             rank = rank + 1,
             elapsed = ms,
             outcome = outcome,
-            decision = decision
+            decision = decision,
+            method = when (kind) {
+                TierEventKind.CHECK, TierEventKind.DOWNLOAD -> probeMethod(guid, kind == TierEventKind.DOWNLOAD).name
+                else -> null
+            }
         )
     }
 }
@@ -71,7 +95,6 @@ internal interface AutoTierEnv {
     fun searching(active: Boolean)
     fun isTransientlyUnavailable(): Boolean = false
     fun delayTestUrl(): String = "https://www.gstatic.com/generate_204"
-    fun localProxyAvailable(): Boolean = false
     fun inFlightNativeProbes(): Int = 0
     fun failed(snapshot: TierSnapshot?, e: Exception) {}
 }
@@ -87,6 +110,8 @@ internal class AutoTierEngine(
 ) {
     companion object {
         private const val DISCOVERY_MARGIN_MS = 500L
+        private const val RESERVE_HINT_TTL_MS = 10 * 60_000L
+        private const val MAX_RESERVE_HINTS = 8
     }
 
     private var policy = AutoTierPolicy()
@@ -106,11 +131,29 @@ internal class AutoTierEngine(
     private var lastSignalReady: Boolean? = null
     private var lastSignalNetwork: Any? = null
     private var lastHandoverVersion: Long = Long.MIN_VALUE
+    private var lastPauseVersion: Long? = null
     private var pendingFastRecoveryNetwork: Any? = null
+    private var networkReadyAt: Long? = null
+    private var nextFastReturnAt = 0L
+    private var retryingHandoverSearch = false
+
+    // Unlike probe measurements, these hints survive handovers within one VPN session.
+    // Android Network identifies a live connection. A reconnect gets a new key, even on the same transport.
+    private class ReserveHint(val guid: String, val config: ProfileItem, val appliedAt: Long)
+    private val reserveHints = LinkedHashMap<Pair<Any, String>, ReserveHint>()
 
     suspend fun run(workers: CoroutineScope, signals: Flow<TierSignal>?) {
-        if (signals == null) return loop(workers)
+        try {
+            if (signals == null) loop(workers) else monitor(workers, signals)
+        } finally {
+            journal.phase(TierPhase.UNKNOWN)
+            reserveHints.clear()
+        }
+    }
+
+    private suspend fun monitor(workers: CoroutineScope, signals: Flow<TierSignal>) {
         signals.distinctUntilChanged().collectLatest { signal ->
+            journal.phase(if (signal.ready) TierPhase.UNKNOWN else TierPhase.OFFLINE)
             val cameOnline = signal.ready && signal.network != null
             val netChanged = cameOnline && lastReadyNetwork != null && signal.network != lastReadyNetwork
             val handoverChanged = cameOnline && signal.network == lastReadyNetwork &&
@@ -123,8 +166,20 @@ internal class AutoTierEngine(
                 journal.add(TierEvent(if (signal.ready) TierEventKind.NETWORK else TierEventKind.OFFLINE, time = wallClock()))
             }
 
+            if (lastPauseVersion != null && signal.pause != lastPauseVersion) {
+                // A network change seen while pinned is old news on resume. Start with an ordinary check.
+                pendingFastRecoveryNetwork = null
+                networkReadyAt = null
+            }
+            lastPauseVersion = signal.pause
+
             if (!signal.ready) {
-                policy.invalidateRecovering(keepTimer = true)
+                if (networkReadyAt != null && policy.confirming) {
+                    // Reacquiring the same physical network still needs two new successes.
+                    pendingFastRecoveryNetwork = lastReadyNetwork
+                }
+                policy.invalidateRecovering(keepTimer = networkReadyAt == null)
+                networkReadyAt = null
                 recoveringConfig = null
                 ranking = TierRanking()
                 pendingRankingConfig = null
@@ -133,6 +188,7 @@ internal class AutoTierEngine(
                 val nextNet = checkNotNull(signal.network)
                 lastReadyNetwork = nextNet
                 pendingFastRecoveryNetwork = nextNet
+                networkReadyAt = clock()
                 cache.onNetworkChanged(nextNet)
                 discovery.onNetworkChanged(nextNet)
                 policy.armImmediateRecovery()
@@ -157,6 +213,9 @@ internal class AutoTierEngine(
                 }
             }
 
+            if (cameOnline && lastSignalReady == false && pendingFastRecoveryNetwork == signal.network) {
+                networkReadyAt = clock()
+            }
             lastSignalReady = signal.ready
             lastSignalNetwork = signal.network
             lastHandoverVersion = signal.handover
@@ -168,6 +227,7 @@ internal class AutoTierEngine(
     }
 
     private fun newPolicy(settings: AutoTierSettings?) = AutoTierPolicy(settings ?: AutoTierSettings()) {
+        journal.phase(if (it) TierPhase.SEARCHING else TierPhase.EVALUATING)
         if (it) journal.add(TierEvent(TierEventKind.SEARCH, time = wallClock()))
         env.searching(it)
     }
@@ -184,16 +244,20 @@ internal class AutoTierEngine(
     }
 
     private suspend fun loop(workers: CoroutineScope) {
+        retryingHandoverSearch = false
         while (currentCoroutineContext().isActive) {
             var snapshot: TierSnapshot? = null
             var switched = false
             try {
                 snapshot = env.snapshot()
+                retryingHandoverSearch = retryingHandoverSearch && snapshot != null && snapshot == previous
                 if (snapshot == null) {
+                    journal.phase(TierPhase.UNKNOWN)
                     if (env.isTransientlyUnavailable()) {
                         sleep(minOf(policy.interval, 1_000L))
                         continue
                     }
+                    reserveHints.clear()
                     if (previous != null || policyActive != null) {
                         resetPolicyState(null, null, null, null)
                         journal.recovery()
@@ -201,39 +265,53 @@ internal class AutoTierEngine(
                     }
                 } else {
                     syncSnapshotState(snapshot)
+                    journal.phase(TierPhase.EVALUATING, snapshot.tierOf(snapshot.active, snapshot.config))
                     switched = cycle(workers, snapshot)
+                    if (!switched) journal.phase(TierPhase.WAITING)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: StaleProbe) {
+                journal.phase(TierPhase.UNKNOWN)
                 // Keep policy timers and pendingFastRecoveryNetwork; only drop unconfirmed in-flight state.
                 previous = null
                 continue
             } catch (e: Exception) {
+                journal.phase(TierPhase.UNKNOWN)
                 policy.invalidateRecovering(keepTimer = true)
                 recoveringConfig = null
                 journal.recovery(policy.nextRecovery, policy.confirming)
                 env.failed(snapshot, e)
                 previous = null
             }
-            val policyWait = policy.sleepInterval(clock())
+            val now = clock()
+            val policyWait = if (networkReadyAt != null && policy.confirming) {
+                (policy.nextRecovery - now).coerceAtLeast(1L)
+            } else policy.sleepInterval(now)
             val waitMs = if (ranking.needsConfirmation) minOf(policyWait, TierRanking.CONFIRM_DELAY_MS) else policyWait
-            val canDiscover = snapshot != null &&
-                !switched &&
-                !policy.inFailure &&
-                !policy.confirming &&
-                !policy.immediateRecoveryArmed &&
-                !ranking.needsConfirmation
-            if (canDiscover) {
+            val pause = when {
+                switched -> TierWaitReason.SWITCHED
+                policy.confirming && networkReadyAt != null -> TierWaitReason.RECOVERY_CONFIRMATION
+                policy.inFailure -> TierWaitReason.RETRY
+                policy.confirming -> TierWaitReason.RECOVERY_CONFIRMATION
+                policy.immediateRecoveryArmed -> TierWaitReason.RECOVERY_PENDING
+                ranking.needsConfirmation -> TierWaitReason.RANKING_CONFIRMATION
+                else -> null
+            }
+            if (snapshot != null && pause == null) {
                 try {
                     idleWithDiscovery(workers, snapshot, waitMs)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: StaleProbe) {
+                    journal.phase(TierPhase.UNKNOWN)
                     previous = null
                     continue
                 }
             } else {
+                if (snapshot != null && pause != null) {
+                    journal.waiting(TierNextCheck(TierCheckKind.ACTIVE_CYCLE, now + waitMs, pause))
+                }
                 sleep(waitMs)
             }
         }
@@ -242,7 +320,16 @@ internal class AutoTierEngine(
     private fun syncSnapshotState(snapshot: TierSnapshot) {
         val networkSwitched = policyNetwork != null && policyNetwork != snapshot.network
         val checkChanged = policyCheckUrl != snapshot.checkUrl
-        if (checkChanged || policySettings != snapshot.settings) cache.clear()
+        if (checkChanged || policySettings != snapshot.settings) {
+            cache.clear()
+            reserveHints.clear()
+        } else {
+            val now = clock()
+            reserveHints.values.removeAll { hint ->
+                now - hint.appliedAt >= RESERVE_HINT_TTL_MS ||
+                    !snapshot.contains(hint.guid, hint.config) || env.eligible(hint.guid) != hint.config
+            }
+        }
         policyCheckUrl = snapshot.checkUrl
         val identityChanged = checkChanged || policySettings != snapshot.settings ||
             policyActive != snapshot.active ||
@@ -250,6 +337,7 @@ internal class AutoTierEngine(
             policyNetwork != snapshot.network
 
         if (networkSwitched) {
+            if (pendingFastRecoveryNetwork != snapshot.network) networkReadyAt = clock()
             lastReadyNetwork = snapshot.network
             pendingFastRecoveryNetwork = snapshot.network
             cache.onNetworkChanged(snapshot.network)
@@ -272,8 +360,10 @@ internal class AutoTierEngine(
             if (recGuid != null) {
                 val rank = snapshot.groups.indexOfFirst { snapshot.active in it.profiles }
                 val inPreferred = rank > 0 && snapshot.groups.take(rank).any { recGuid in it.profiles }
-                if (!inPreferred || env.eligible(recGuid) != recoveringConfig) {
-                    policy.invalidateRecovering(keepTimer = true)
+                val staleHandover = networkReadyAt != null && previous != snapshot
+                if (!inPreferred || staleHandover || env.eligible(recGuid) != recoveringConfig) {
+                    // A changed session/profile must not inherit the short confirmation timer.
+                    policy.invalidateRecovering(keepTimer = networkReadyAt == null)
                     recoveringConfig = null
                 }
             }
@@ -289,6 +379,132 @@ internal class AutoTierEngine(
         previous = snapshot
     }
 
+    private data class Candidate(val guid: String, val item: ProfileItem, val event: TierEvent)
+
+    private fun rememberReserve(snapshot: TierSnapshot, rank: Int, guid: String, item: ProfileItem) {
+        val key = snapshot.network to snapshot.groups[rank].id
+        reserveHints.remove(key)
+        reserveHints[key] = ReserveHint(guid, item.copy(), clock())
+        if (reserveHints.size > MAX_RESERVE_HINTS) reserveHints.remove(reserveHints.keys.first())
+    }
+
+    // Only lookups and failures can overlap in sibling probes. Pruning and insertion run between batches.
+    @Synchronized
+    private fun forgetReserve(network: Any, guid: String) {
+        reserveHints.entries.removeAll { it.key.first == network && it.value.guid == guid }
+    }
+
+    @Synchronized
+    private fun reserveHint(snapshot: TierSnapshot, group: TierGroup): ReserveHint? {
+        val key = snapshot.network to group.id
+        val hint = reserveHints[key] ?: return null
+        if (clock() - hint.appliedAt >= RESERVE_HINT_TTL_MS ||
+            hint.guid !in group.profiles || env.eligible(hint.guid) != hint.config
+        ) {
+            reserveHints.remove(key)
+            return null
+        }
+        return hint
+    }
+
+    private suspend fun handoverCandidate(
+        workers: CoroutineScope,
+        snapshot: TierSnapshot,
+        groups: List<TierGroup>
+    ): Candidate? {
+        // Skip the extra downloads for a fast active profile and short network flaps.
+        sleep(1_000L)
+        if (!stillCurrent(snapshot)) throw StaleProbe()
+        for (group in groups) {
+            val hint = if (group.id != snapshot.groups.first().id) reserveHint(snapshot, group) else null
+            val candidates = if (hint == null) group.profiles else listOf(hint.guid)
+            for (guid in candidates) {
+                if (guid == snapshot.active) continue
+                val item = hint?.config ?: env.eligible(guid) ?: continue
+                if (!snapshot.contains(guid, item)) continue
+                val sample = try {
+                    // The same fresh HTTP download checks reachability and 64 KiB for either order.
+                    probe(workers, snapshot, guid, true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    env.failed(snapshot, e)
+                    return null
+                }
+                val completedAt = clock()
+                if (!stillCurrent(snapshot)) throw StaleProbe()
+                if (env.eligible(guid) != item) {
+                    forgetReserve(snapshot.network, guid)
+                    return null
+                }
+                journal.probeCompleted(completedAt, sample.outcome)
+                val event = snapshot.event(guid, TierEventKind.DOWNLOAD, sample.elapsed, sample.outcome, wallClock())
+                return Candidate(guid, item, event)
+            }
+        }
+        return null
+    }
+
+    private suspend fun checkHandover(
+        workers: CoroutineScope,
+        snapshot: TierSnapshot,
+        events: ConcurrentLinkedQueue<TierEvent>,
+        tested: MutableMap<String, ProfileItem>,
+        testedDownloadMs: MutableMap<String, Long>
+    ): HandoverResult = coroutineScope {
+        val slots = AutoTierPolicy.MAX_CANDIDATES - env.inFlightNativeProbes() - 1
+        val active = async {
+            measure(workers, snapshot, snapshot.active, snapshot.config, true).also(events::add)
+        }
+        val alternative = if (slots >= 2) async {
+            handoverCandidate(workers, snapshot, snapshot.groups.take(1))
+        } else null
+        val reserve = if (slots >= 1) async {
+            handoverCandidate(workers, snapshot, snapshot.groups.drop(1))
+        } else null
+        val confirmation = async {
+            sleep(AutoTierPolicy.HANDOVER_CONFIRM_MS)
+            if (!stillCurrent(snapshot)) throw StaleProbe()
+            // A pending first download keeps its entire timeout. After an early error
+            // give the retry the full budget too, so a recovering slow server can win.
+            val request = if (active.isCompleted) snapshot else {
+                snapshot.copy(settings = snapshot.settings.copy(timeoutSeconds = 1))
+            }
+            val result = env.measure(workers, request, snapshot.active, true)
+            val completedAt = clock()
+            if (stillCurrent(snapshot) && env.eligible(snapshot.active) == snapshot.config) {
+                journal.probeCompleted(completedAt, result.outcome)
+            }
+            events.add(snapshot.event(snapshot.active, TierEventKind.DOWNLOAD, result.elapsed, result.outcome, wallClock()))
+            result.outcome == ProbeOutcome.OK
+        }
+        try {
+            if (active.await().outcome == ProbeOutcome.OK || confirmation.await()) {
+                return@coroutineScope HandoverResult(healthy = true)
+            }
+            if (!stillCurrent(snapshot)) throw StaleProbe()
+            // Prefer a ready primary peer, but never block a usable reserve on a slower peer.
+            for (task in listOfNotNull(alternative, reserve)) {
+                if (!task.isCompleted) continue
+                val checked = task.await() ?: continue
+                if (env.eligible(checked.guid) != checked.item) {
+                    forgetReserve(snapshot.network, checked.guid)
+                    continue
+                }
+                events.add(checked.event)
+                if (checked.event.outcome != ProbeOutcome.OK) continue
+                tested[checked.guid] = checked.item
+                testedDownloadMs[checked.guid] = checked.event.elapsed
+                return@coroutineScope HandoverResult(healthy = false, target = checked.guid)
+            }
+            HandoverResult(healthy = false)
+        } finally {
+            confirmation.cancel()
+            alternative?.cancel()
+            reserve?.cancel()
+        }
+    }
+
     private suspend fun cycle(workers: CoroutineScope, snapshot: TierSnapshot): Boolean {
         val tested = ConcurrentHashMap<String, ProfileItem>()
         val testedDownloadMs = ConcurrentHashMap<String, Long>()
@@ -296,28 +512,42 @@ internal class AutoTierEngine(
         val candidateVersions = ConcurrentHashMap<String, ProfileItem>()
         val events = ConcurrentLinkedQueue<TierEvent>()
         val confirming = policy.confirming
-        var activeCheckMs: Long? = null
+        // The backup and preferred checks can now finish in either order.
+        fun activeCheckMs(): Long? {
+            val check = events.firstOrNull { it.guid == snapshot.active && it.kind == TierEventKind.CHECK } ?: return null
+            return if (check.outcome == ProbeOutcome.OK) check.elapsed else -1L
+        }
 
         val recBefore = policy.recoveringGuid
         if (recBefore != null && env.eligible(recBefore) != recoveringConfig) {
-            policy.invalidateRecovering(keepTimer = true)
+            policy.invalidateRecovering(keepTimer = networkReadyAt == null)
             recoveringConfig = null
         }
 
         val checkCond = checkCondition(snapshot)
+        val fastHandover = networkReadyAt != null && pendingFastRecoveryNetwork == snapshot.network
+        val fastRecoveryAt = networkReadyAt?.takeIf { (fastHandover || policy.confirming) && clock() >= nextFastReturnAt }
+        val handover = if (fastHandover && snapshot.groups.size > 1 && snapshot.active in snapshot.groups.first().profiles) {
+            checkHandover(workers, snapshot, events, tested, testedDownloadMs).also {
+                if (!stillCurrent(snapshot)) throw StaleProbe()
+            }
+        } else null
         val policyOutcome = policy.evaluateDecision(
             active = snapshot.active,
             groups = snapshot.groups,
             now = clock(),
             clock = clock,
             preferredFirst = { _, candidates, purpose ->
-                val maxMs = if (purpose == ProbePurpose.RECOVERY_SEARCH && (activeCheckMs == null || activeCheckMs!! in 0L..1_499L)) {
+                val activeMs = activeCheckMs()
+                val maxMs = if (purpose == ProbePurpose.RECOVERY_SEARCH && (activeMs == null || activeMs in 0L..1_499L)) {
                     AutoTierPolicy.RECOVERY_MAX_CHECK_MS - 1L
                 } else {
                     Long.MAX_VALUE
                 }
                 cache.preferredCandidates(candidates, snapshot.network, env::eligible, checkCond, clock(), maxCheckMs = maxMs)
-            }
+            },
+            handover = handover,
+            fastRecoveryAt = fastRecoveryAt
         ) { guid, download, purpose ->
             if (!stillCurrent(snapshot)) throw StaleProbe()
             val item = env.eligible(guid) ?: return@evaluateDecision false
@@ -326,9 +556,6 @@ internal class AutoTierEngine(
                 ProbePurpose.ACTIVE -> {
                     val result = measure(workers, snapshot, guid, item, download)
                     events.add(result)
-                    if (!download) {
-                        activeCheckMs = if (result.outcome == ProbeOutcome.OK) result.elapsed else -1L
-                    }
                     result.outcome == ProbeOutcome.OK
                 }
 
@@ -340,7 +567,7 @@ internal class AutoTierEngine(
                     events.add(check)
                     if (!stillCurrent(snapshot)) throw StaleProbe()
                     if (check.outcome != ProbeOutcome.OK ||
-                        !AutoTierPolicy.recoveryLatencyAcceptable(check.elapsed, activeCheckMs) ||
+                        !AutoTierPolicy.recoveryLatencyAcceptable(check.elapsed, activeCheckMs()) ||
                         env.eligible(guid) != item
                     ) {
                         return@evaluateDecision false
@@ -373,10 +600,15 @@ internal class AutoTierEngine(
         }
         if (!stillCurrent(snapshot)) throw StaleProbe()
 
+        // Carry only the cause of an uninterrupted outage across missed batches.
+        // The parallel handover probes still run just once.
+        val handoverFailure = policy.inFailure && (handover != null || retryingHandoverSearch)
+        retryingHandoverSearch = handoverFailure && policyOutcome == null
         if (pendingFastRecoveryNetwork == snapshot.network) {
             pendingFastRecoveryNetwork = null
         }
         val recAfter = policy.recoveringGuid
+        if (recAfter == null || fastRecoveryAt == null) networkReadyAt = null
         recoveringConfig = if (recAfter != null) {
             candidateVersions[recAfter] ?: recoveringConfig
         } else {
@@ -388,7 +620,7 @@ internal class AutoTierEngine(
         var decision: TierDecision? = policyOutcome?.let { outcome ->
             TierDecision(
                 previousGuid = snapshot.active,
-                previousCheckMs = activeCheckMs?.takeIf { it >= 0L },
+                previousCheckMs = activeCheckMs()?.takeIf { it >= 0L },
                 candidateCheckMs = if (outcome.recovery) recoveryCheckMs[outcome.target] else null,
                 candidateDownloadMs = testedDownloadMs[outcome.target],
                 recovery = outcome.recovery
@@ -483,6 +715,9 @@ internal class AutoTierEngine(
         val candidate = checkNotNull(tested[target])
         val started = clock()
         var restored = false
+        // A failed or interrupted application must not keep an older hint for this target.
+        forgetReserve(snapshot.network, target)
+        journal.phase(TierPhase.SWITCHING)
         val switched = env.switch(snapshot, target, candidate, { restored = true }) {
             job.isActive && env.canCommit(snapshot, target, candidate)
         }
@@ -505,14 +740,23 @@ internal class AutoTierEngine(
             if (restored) {
                 journal.add(snapshot.event(snapshot.active, TierEventKind.ROLLBACK, -1, ProbeOutcome.OK, wallClock()))
             }
+            if (!switched) journal.phase(TierPhase.WAITING, snapshot.tierOf(snapshot.active, snapshot.config))
         }
         job.ensureActive()
         if (switched) {
             val oldRank = snapshot.groups.indexOfFirst { snapshot.active in it.profiles }
             val newRank = snapshot.groups.indexOfFirst { target in it.profiles }
+            if (newRank > 0) rememberReserve(snapshot, newRank, target, candidate)
             val nextPolicy = newPolicy(snapshot.settings)
             if (optimizing && oldRank > 0 && newRank == oldRank) {
                 nextPolicy.preserveRecoveryFrom(policy)
+            }
+            if (decision?.recovery == true) {
+                nextFastReturnAt = clock() + snapshot.settings.recoverySeconds * 1000L
+            } else if (handoverFailure && newRank > oldRank) {
+                // A failed probe on a new upstream says nothing about the previous one.
+                // Guard an immediate reversal, keeping the full holdoff for same-network failures.
+                nextFastReturnAt = minOf(nextFastReturnAt, clock() + AutoTierPolicy.HANDOVER_CONFIRM_MS)
             }
             cooldownUntil = clock() + 120_000L
             policy = nextPolicy
@@ -524,6 +768,7 @@ internal class AutoTierEngine(
             ranking = TierRanking()
             pendingRankingConfig = null
             journal.recovery(policy.nextRecovery, policy.confirming)
+            journal.phase(TierPhase.WAITING, snapshot.tierOf(target, candidate))
             previous = null
         }
         return switched
@@ -531,18 +776,46 @@ internal class AutoTierEngine(
 
     private suspend fun idleWithDiscovery(workers: CoroutineScope, snapshot: TierSnapshot, waitMs: Long) {
         val wakeAt = clock() + waitMs
+        val tier = snapshot.tierOf(snapshot.active, snapshot.config)
+        val group = tier?.let { snapshot.groups[it - 1] }
+        val members = group?.profiles.orEmpty().toHashSet()
+        val retained = cache.discoveredProfiles()
+        val candidates = mutableMapOf<String, ProfileItem?>()
+        val checkCond = checkCondition(snapshot)
+        fun publishCoverage() {
+            if (tier != null) journal.coverage(cache.discoveryWindow(candidates, snapshot.network, checkCond))
+        }
+
+        fun observe(guid: String, publish: Boolean = true): ProfileItem? {
+            val item = env.eligible(guid)
+            if (guid !in members) return item
+            synchronized(candidates) {
+                val count = candidates.size
+                val previous = candidates[guid]
+                if (item == null || item.subscriptionId.ifBlank { AppConfig.DEFAULT_SUBSCRIPTION_ID } != group?.id) {
+                    candidates.remove(guid)
+                } else {
+                    val known = previous ?: retained[guid]
+                    candidates[guid] = known?.takeIf { it == item }
+                }
+                if (publish && (count != candidates.size || previous !== candidates[guid])) publishCoverage()
+            }
+            return item
+        }
+
         val pool = snapshot.groups
             .asSequence()
             .flatMap { it.profiles.asSequence() }
             .filter { it != snapshot.active }
             .distinct()
-            .filter { env.eligible(it) != null }
+            .filter { observe(it, publish = false) != null }
             .toList()
+        publishCoverage()
         if (pool.isEmpty()) {
+            journal.waiting(TierNextCheck(TierCheckKind.ACTIVE_CYCLE, clock() + waitMs, TierWaitReason.NO_CANDIDATES))
             sleep(waitMs)
             return
         }
-        val checkCond = checkCondition(snapshot)
         while (currentCoroutineContext().isActive) {
             val now = clock()
             val remaining = wakeAt - now
@@ -551,27 +824,31 @@ internal class AutoTierEngine(
 
             val freeSlots = (AutoTierPolicy.MAX_CANDIDATES - 1 - env.inFlightNativeProbes()).coerceAtLeast(0)
             if (freeSlots == 0) {
+                journal.waiting(TierNextCheck(TierCheckKind.ACTIVE_CYCLE, wakeAt, TierWaitReason.SLOTS_BUSY))
                 sleep(minOf(1_000L, remaining))
                 continue
             }
 
             val batch = if (remaining > DISCOVERY_MARGIN_MS) {
-                discovery.nextBatch(pool, snapshot.network, env::eligible, checkCond, now, freeSlots)
+                discovery.nextBatch(pool, snapshot.network, { observe(it) }, checkCond, now, freeSlots)
             } else {
                 null
             }
 
             if (batch != null) {
                 val budgetMs = minOf(snapshot.settings.timeoutSeconds * 1000L + 500L, remaining)
+                journal.phase(TierPhase.DISCOVERING)
                 withinOrNull(budgetMs, sleep) {
                     coroutineScope {
                         batch.guids.map { guid ->
                             async {
-                                val item = env.eligible(guid) ?: return@async
+                                val item = observe(guid) ?: return@async
                                 if (!snapshot.contains(guid, item) || !stillCurrent(snapshot)) return@async
-                                val sample = env.measure(workers, snapshot, guid, false)
+                                val sample = probe(workers, snapshot, guid, false)
+                                val completedAt = clock()
                                 currentCoroutineContext().ensureActive()
-                                if (stillCurrent(snapshot) && env.eligible(guid) == item) {
+                                if (stillCurrent(snapshot) && observe(guid) == item) {
+                                    journal.probeCompleted(completedAt, sample.outcome)
                                     cache.record(
                                         guid = guid,
                                         network = snapshot.network,
@@ -580,19 +857,33 @@ internal class AutoTierEngine(
                                         condition = checkCond,
                                         elapsedMs = sample.elapsed,
                                         outcome = sample.outcome,
-                                        now = clock()
+                                        now = clock(),
+                                        background = true
                                     )
+                                    synchronized(candidates) {
+                                        if (guid in candidates) candidates[guid] = item
+                                        publishCoverage()
+                                    }
                                 }
                             }
                         }.awaitAll()
                     }
                 }
                 discovery.recordBatchCompleted(batch, clock())
+                journal.phase(TierPhase.WAITING)
             } else {
-                val nextAt = discovery.nextWakeAt(pool, snapshot.network, env::eligible, checkCond, now)
-                val target = if (nextAt != null && nextAt < wakeAt - DISCOVERY_MARGIN_MS) nextAt else wakeAt
-                val step = (target - now).coerceAtLeast(1L)
-                sleep(minOf(step, remaining))
+                val next = discovery.nextWake(pool, snapshot.network, { observe(it) }, checkCond, now)
+                val background = next != null && next.at < wakeAt - DISCOVERY_MARGIN_MS
+                val target = if (background) next.at else wakeAt
+                val step = minOf((target - now).coerceAtLeast(1L), remaining)
+                val reason = when {
+                    next == null -> TierWaitReason.NO_CANDIDATES
+                    !background && next.at < wakeAt -> TierWaitReason.CYCLE_MARGIN
+                    else -> next.reason
+                }
+                val kind = if (background) TierCheckKind.DISCOVERY else TierCheckKind.ACTIVE_CYCLE
+                journal.waiting(TierNextCheck(kind, now + step, reason))
+                sleep(step)
             }
         }
     }
@@ -609,15 +900,27 @@ internal class AutoTierEngine(
             minKibPerSecond = snapshot.settings.minKibPerSecond
         )
 
-    private fun probeMethod(snapshot: TierSnapshot, guid: String, download: Boolean): ProbeMethod = when {
-        !download -> ProbeMethod.CHECK
-        guid == snapshot.active && env.localProxyAvailable() -> ProbeMethod.DOWNLOAD_LOCAL_PROXY
-        else -> ProbeMethod.DOWNLOAD_NATIVE
-    }
-
     private suspend fun stillCurrent(expected: TierSnapshot): Boolean {
         currentCoroutineContext().ensureActive()
         return env.snapshot() == expected
+    }
+
+    private suspend fun probe(
+        workers: CoroutineScope,
+        snapshot: TierSnapshot,
+        guid: String,
+        download: Boolean
+    ): TierSample {
+        val sample = try {
+            env.measure(workers, snapshot, guid, download)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            forgetReserve(snapshot.network, guid)
+            throw e
+        }
+        if (sample.outcome != ProbeOutcome.OK) forgetReserve(snapshot.network, guid)
+        return sample
     }
 
     private suspend fun measure(
@@ -628,14 +931,16 @@ internal class AutoTierEngine(
         download: Boolean
     ): TierEvent {
         currentCoroutineContext().ensureActive()
-        val sample = env.measure(workers, snapshot, guid, download)
+        val sample = probe(workers, snapshot, guid, download)
+        val completedAt = clock()
         currentCoroutineContext().ensureActive()
         if (stillCurrent(snapshot) && env.eligible(guid) == item) {
+            journal.probeCompleted(completedAt, sample.outcome)
             cache.record(
                 guid = guid,
                 network = snapshot.network,
                 profile = item,
-                method = probeMethod(snapshot, guid, download),
+                method = snapshot.probeMethod(guid, download),
                 condition = if (download) downloadCondition(snapshot) else checkCondition(snapshot),
                 elapsedMs = sample.elapsed,
                 outcome = sample.outcome,

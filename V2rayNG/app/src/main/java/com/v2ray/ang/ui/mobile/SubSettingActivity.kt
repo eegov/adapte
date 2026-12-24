@@ -84,6 +84,7 @@ class SubSettingActivity : BaseComponentActivity() {
         val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
         SubSettingScreen(
             viewModel = viewModel,
+            autoTiersOnly = intent.getBooleanExtra(AppConfig.EXTRA_SHOW_AUTO_TIERS, false),
             isLoading = isLoading,
             onBackClick = { finish() },
             onAddClick = { startActivity(Intent(this, SubEditActivity::class.java)) },
@@ -111,6 +112,7 @@ class SubSettingActivity : BaseComponentActivity() {
 @Composable
 fun SubSettingScreen(
     viewModel: SubscriptionsViewModel,
+    autoTiersOnly: Boolean,
     isLoading: Boolean,
     onBackClick: () -> Unit,
     onAddClick: () -> Unit,
@@ -122,7 +124,7 @@ fun SubSettingScreen(
 ) {
     val subscriptions by viewModel.subsFlow.collectAsStateWithLifecycle()
     val autoTiers by viewModel.autoTiers.collectAsStateWithLifecycle()
-    var showAutoTiers by rememberSaveable { mutableStateOf(false) }
+    var showAutoTiers by rememberSaveable { mutableStateOf(autoTiersOnly) }
     var tierChecked by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     var tierExpanded by rememberSaveable { mutableStateOf(false) }
     var tierValues by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
@@ -140,6 +142,16 @@ fun SubSettingScreen(
     if (showAutoTiers && initialTiers != null) {
         val checked = tierChecked ?: ArrayList(initialTiers.groupIds).also { tierChecked = it }
         val values = tierValues ?: initialTiers.draft().also { tierValues = it }
+        val close = {
+            if (autoTiersOnly) {
+                onBackClick()
+            } else {
+                showAutoTiers = false
+                tierChecked = null
+                tierExpanded = false
+                tierValues = null
+            }
+        }
         AutoTierScreen(
             subscriptions = subscriptions,
             checked = checked,
@@ -148,21 +160,17 @@ fun SubSettingScreen(
             onCheckedChange = { tierChecked = it },
             onExpandedChange = { tierExpanded = it },
             onValuesChange = { tierValues = it },
-            onDismiss = {
-                showAutoTiers = false
-                tierChecked = null
-                tierExpanded = false
-                tierValues = null
-            },
-            onSave = {
-                viewModel.saveAutoTiers(it) {
-                    showAutoTiers = false
-                    tierChecked = null
-                    tierExpanded = false
-                    tierValues = null
-                }
-            }
+            onDismiss = close,
+            onSave = { viewModel.saveAutoTiers(it, close) }
         )
+        return
+    }
+
+    if (showAutoTiers && autoTiersOnly) {
+        // Opened from the main screen: do not flash the subscription list while the settings load.
+        Scaffold(
+            topBar = { AppTopBar(title = stringResource(R.string.auto_tiers), onBackClick = onBackClick, isLoading = true) }
+        ) { padding -> Box(Modifier.padding(padding)) }
         return
     }
 

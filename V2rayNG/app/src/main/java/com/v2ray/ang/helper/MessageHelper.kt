@@ -6,10 +6,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.SubscriptionUpdateMessage
 import com.v2ray.ang.dto.TestServiceMessage
+import com.v2ray.ang.dto.TierCursor
+import com.v2ray.ang.dto.TierHistoryReply
+import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.service.CoreTestService
 import com.v2ray.ang.service.SubscriptionUpdateService
 import com.v2ray.ang.util.LogUtil
@@ -39,9 +43,32 @@ object MessageHelper {
         content: Serializable,
         onResult: (handled: Boolean) -> Unit,
     ) {
+        sendOrdered(ctx, what, content) { handled, _ -> onResult(handled) }
+    }
+
+    internal fun requestTierHistory(ctx: Context, known: TierCursor, onResult: (TierHistoryReply?) -> Unit) {
+        sendOrdered(ctx, AppConfig.MSG_TIER_HISTORY, known) { handled, extras ->
+            val reply = if (handled && extras != null) {
+                extras.classLoader = TierHistoryReply::class.java.classLoader
+                extras.serializable<TierHistoryReply>("content")
+            } else null
+            onResult(reply)
+        }
+    }
+
+    internal fun replyTierHistory(receiver: BroadcastReceiver, reply: TierHistoryReply) {
+        receiver.setResult(Activity.RESULT_OK, null, Bundle().apply { putSerializable("content", reply) })
+    }
+
+    private fun sendOrdered(
+        ctx: Context,
+        what: Int,
+        content: Serializable,
+        onResult: (Boolean, Bundle?) -> Unit,
+    ) {
         val resultReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                onResult(resultCode == Activity.RESULT_OK)
+                onResult(resultCode == Activity.RESULT_OK, getResultExtras(false))
             }
         }
         try {
@@ -56,7 +83,7 @@ object MessageHelper {
             )
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to send ordered message to service", e)
-            onResult(false)
+            onResult(false, null)
         }
     }
 

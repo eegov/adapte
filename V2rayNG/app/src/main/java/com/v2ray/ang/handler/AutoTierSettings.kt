@@ -14,8 +14,11 @@ internal data class AutoTierSettings(
     val downloadSeconds: Int = 300,
     val minKibPerSecond: Int = 16,
     val groupIds: List<String> = emptyList(),
+    val paused: Boolean = false,
     private val ordered: Boolean = true
 ) {
+    val enabled: Boolean get() = groupIds.isNotEmpty() && !paused
+
     enum class Field(val range: IntRange, val read: (AutoTierSettings) -> Int) {
         INTERVAL(5..3600, { it.intervalSeconds }),
         RETRY(1..60, { it.retrySeconds }),
@@ -32,7 +35,7 @@ internal data class AutoTierSettings(
     private fun valid() = groupIds.distinct() == groupIds && groupIds.all { it.isNotBlank() } &&
         Field.entries.all { it.read(this) in it.range }
 
-    fun save(): Boolean {
+    private fun save(): Boolean {
         require(valid())
         return MmkvManager.encodeSettings(AppConfig.PREF_AUTO_TIER_SETTINGS, JsonUtil.toJson(this))
     }
@@ -46,6 +49,7 @@ internal data class AutoTierSettings(
         val downloadSeconds: Int? = null,
         val minKibPerSecond: Int? = null,
         val groupIds: List<String?>? = null,
+        val paused: Boolean? = null,
         val ordered: Boolean? = null
     )
 
@@ -62,6 +66,21 @@ internal data class AutoTierSettings(
                 minKibPerSecond = value(Field.SPEED) ?: return null,
                 groupIds = groupIds
             ).takeIf { it.valid() }
+        }
+
+        // The main screen owns the pause, the auto tier screen owns everything else, and both store one JSON.
+        // Each writer keeps the other's part, so their read-modify-write steps must not interleave.
+        private val writeLock = Any()
+
+        fun saveDraft(draft: AutoTierSettings): AutoTierSettings = synchronized(writeLock) {
+            draft.copy(paused = load().paused).also { check(it.save()) { "Auto tier settings were not saved" } }
+        }
+
+        /** Without groups there is nothing to pause; this also keeps unreadable settings from being overwritten. */
+        fun setPaused(paused: Boolean): AutoTierSettings = synchronized(writeLock) {
+            val current = load()
+            if (current.groupIds.isEmpty() || current.paused == paused) return current
+            current.copy(paused = paused).also { check(it.save()) { "Auto tier pause was not saved" } }
         }
 
         fun load(): AutoTierSettings {
@@ -99,7 +118,8 @@ internal data class AutoTierSettings(
                     recoverySeconds = raw.recoverySeconds ?: defaults.recoverySeconds,
                     downloadSeconds = raw.downloadSeconds ?: defaults.downloadSeconds,
                     minKibPerSecond = raw.minKibPerSecond ?: defaults.minKibPerSecond,
-                    groupIds = if (raw.ordered == true) groups else migrate(groups)
+                    groupIds = if (raw.ordered == true) groups else migrate(groups),
+                    paused = raw.paused ?: defaults.paused
                 )
             }
             require(settings.valid())

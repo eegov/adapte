@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.DrawerValue
@@ -65,6 +66,7 @@ fun MainScreen(
         return
     }
     val groups = uiState.groups
+    val autoTierMode by mainViewModel.autoTierMode.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
     val active = uiState.activeProfile
@@ -362,21 +364,28 @@ fun MainScreen(
                         }
                     }
                 }
-                MainBottomBar(
-                    displayText = displayText,
-                    profileName = if (active?.missing == true) {
-                        stringResource(R.string.toast_server_not_found_in_group)
-                    } else active?.name.orEmpty(),
-                    groupName = groups.firstOrNull { it.id.isNotEmpty() && it.id == active?.groupId }?.remarks.orEmpty(),
-                    isRunning = isRunning,
-                    onAction = { action ->
-                        if (action == MainAction.LocateSelectedServer) showSearch = false
-                        onAction(action)
-                    },
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .widthIn(max = BAR_MAX_WIDTH)
                         .onSizeChanged { bottomBarHeightPx = it.height }
-                )
+                ) {
+                    autoTierMode?.let { mode ->
+                        AutoTierToggle(mode, onAction, Modifier.padding(horizontal = 16.dp))
+                    }
+                    MainBottomBar(
+                        displayText = displayText,
+                        profileName = if (active?.missing == true) {
+                            stringResource(R.string.toast_server_not_found_in_group)
+                        } else active?.name.orEmpty(),
+                        groupName = groups.firstOrNull { it.id.isNotEmpty() && it.id == active?.groupId }?.remarks.orEmpty(),
+                        isRunning = isRunning,
+                        onAction = { action ->
+                            if (action == MainAction.LocateSelectedServer) showSearch = false
+                            onAction(action)
+                        }
+                    )
+                }
             }
         }
     }
