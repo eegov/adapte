@@ -490,6 +490,9 @@
     <string name="update_now">Обновить</string>
     <string name="update_check_pre_release">Проверять предварительные версии</string>
     <string name="update_checking_for_update">Проверка обновления…</string>
+    <string name="update_no_releases_yet">У Adapté пока нет опубликованных версий</string>
+    <string name="update_no_stable_releases">Стабильных версий Adapté пока нет. Чтобы увидеть предварительные, включите «Проверять предварительные версии»</string>
+    <string name="update_no_compatible_apk">В этой версии нет подходящего APK Adapté</string>
 
     <string name="title_policy_group_type">Тип политики группы</string>
     <string name="title_policy_group_subscription_id">Из группы подписки</string>

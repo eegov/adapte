@@ -484,6 +484,9 @@
     <string name="update_now">立即更新</string>
     <string name="update_check_pre_release">檢查預發行版本</string>
     <string name="update_checking_for_update">正在檢查更新中…</string>
+    <string name="update_no_releases_yet">Adapté 尚未發布任何版本</string>
+    <string name="update_no_stable_releases">Adapté 尚無穩定版本。開啟檢查預發行版本即可查看預覽版</string>
+    <string name="update_no_compatible_apk">此版本中找不到相容的 Adapté APK</string>
 
     <string name="title_policy_group_type">策略群組類型</string>
     <string name="title_policy_group_subscription_id">來自訂閱群組</string>

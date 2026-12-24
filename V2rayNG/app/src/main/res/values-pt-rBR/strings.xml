@@ -484,6 +484,9 @@
     <string name="update_now">Atualizar agora</string>
     <string name="update_check_pre_release">Verificar versões de pré-lançamento</string>
     <string name="update_checking_for_update">Verificando atualização…</string>
+    <string name="update_no_releases_yet">O Adapté ainda não tem versões publicadas</string>
+    <string name="update_no_stable_releases">O Adapté ainda não tem versões estáveis. Ative a verificação de versões prévias para vê-las</string>
+    <string name="update_no_compatible_apk">Nenhum APK compatível do Adapté foi encontrado nesta versão</string>
 
     <string name="title_policy_group_type">Tipo de grupo de políticas</string>
     <string name="title_policy_group_subscription_id">A partir do grupo de assinatura</string>
