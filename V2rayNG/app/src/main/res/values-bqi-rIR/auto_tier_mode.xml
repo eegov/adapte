@@ -4,4 +4,6 @@
     <string name="auto_tier_mode_pinned">سابت</string>
     <string name="auto_tier_mode_pinned_hint">عوض نابو، حتی ٱر سرور ز کار بفته</string>
     <string name="auto_tier_mode_off">خوتکار: تنظیم نوابیه</string>
+    <string name="auto_tier_mode_inactive_server">خوتکار: سی ای سرور کار نکونه</string>
+    <string name="auto_tier_mode_inactive_mode">خوتکار: من ای هالت کار نکونه</string>
 </resources>

@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.main.AutoTierMode
@@ -22,7 +21,7 @@ import com.v2ray.ang.ui.mobile.main.MainAction
 
 /**
  * Pins the current server or gives it back to auto failover. It sits above the connection bar, so the
- * bar keeps its own tap and long press. Without selected groups a tap opens the auto tier screen.
+ * bar keeps its own tap and long press. A tap opens the auto tier screen when failover is not set up or does not act.
  */
 @Composable
 internal fun AutoTierToggle(mode: AutoTierMode, onAction: (MainAction) -> Unit, modifier: Modifier = Modifier) {
@@ -30,8 +29,13 @@ internal fun AutoTierToggle(mode: AutoTierMode, onAction: (MainAction) -> Unit, 
     Surface(
         onClick = {
             onAction(
-                if (mode == AutoTierMode.OFF) MainAction.ConfigureAutoTiers
-                else MainAction.SetAutoTiersPaused(!pinned)
+                when (mode) {
+                    AutoTierMode.AUTO -> MainAction.SetAutoTiersPaused(true)
+                    AutoTierMode.PINNED -> MainAction.SetAutoTiersPaused(false)
+                    AutoTierMode.OFF,
+                    AutoTierMode.INACTIVE_FOR_SERVER,
+                    AutoTierMode.INACTIVE_IN_MODE -> MainAction.ConfigureAutoTiers
+                }
             )
         },
         modifier = modifier,
@@ -57,6 +61,8 @@ internal fun AutoTierToggle(mode: AutoTierMode, onAction: (MainAction) -> Unit, 
                             AutoTierMode.OFF -> R.string.auto_tier_mode_off
                             AutoTierMode.AUTO -> R.string.auto_tier_mode_auto
                             AutoTierMode.PINNED -> R.string.auto_tier_mode_pinned
+                            AutoTierMode.INACTIVE_FOR_SERVER -> R.string.auto_tier_mode_inactive_server
+                            AutoTierMode.INACTIVE_IN_MODE -> R.string.auto_tier_mode_inactive_mode
                         }
                     ),
                     style = MaterialTheme.typography.labelLarge
@@ -64,9 +70,7 @@ internal fun AutoTierToggle(mode: AutoTierMode, onAction: (MainAction) -> Unit, 
                 if (pinned) {
                     Text(
                         stringResource(R.string.auto_tier_mode_pinned_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }

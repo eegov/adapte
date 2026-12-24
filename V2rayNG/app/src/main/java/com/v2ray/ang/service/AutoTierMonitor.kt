@@ -141,23 +141,13 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         if (CoreServiceManager.isCoreReloading) return null
         val settings = AutoTierSettings.load()
         if (!settings.enabled) return null
-        val selected = settings.groupIds
         val profile = CoreServiceManager.runningVpn ?: return null
-        if (MmkvManager.getSelectServer() != profile.guid || eligible(profile.guid) != profile.config) return null
         val network = currentNetwork() ?: return null
-        val currentIds = MmkvManager.decodeSubsList().toSet()
-        val groups = selected.filter { it in currentIds }.mapNotNull { id ->
-            val sub = MmkvManager.decodeSubscription(id) ?: return@mapNotNull null
-            if (!AutoTierPolicy.isEligibleGroup(sub.prevProfile, sub.nextProfile)) return@mapNotNull null
-            TierGroup(id, MmkvManager.decodeServerList(id))
-        }
-        if (groups.none { group -> group.profiles.any { it != profile.guid } }) return null
+        val groups = AutoTierScope.groupsFor(settings, profile.guid) { it == profile.config } ?: return null
         return TierSnapshot(profile, profile.guid, profile.config, network, settings, groups, delayTestUrl())
-            .takeIf { it.contains(profile.guid, profile.config) }
     }
 
-    override fun eligible(guid: String): ProfileItem? =
-        MmkvManager.decodeServerConfig(guid)?.takeIf(AutoTierPolicy::isEligibleProfile)
+    override fun eligible(guid: String): ProfileItem? = AutoTierScope.eligible(guid)
 
     override suspend fun measure(
         workers: CoroutineScope,

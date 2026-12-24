@@ -66,6 +66,7 @@ fun MainScreen(
         return
     }
     val groups = uiState.groups
+    val autoTierMode by mainViewModel.autoTierMode.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
     val active = uiState.activeProfile
@@ -369,7 +370,7 @@ fun MainScreen(
                         .widthIn(max = BAR_MAX_WIDTH)
                         .onSizeChanged { bottomBarHeightPx = it.height }
                 ) {
-                    uiState.autoTierMode?.let { mode ->
+                    autoTierMode?.let { mode ->
                         AutoTierToggle(mode, onAction, Modifier.padding(horizontal = 16.dp))
                     }
                     MainBottomBar(

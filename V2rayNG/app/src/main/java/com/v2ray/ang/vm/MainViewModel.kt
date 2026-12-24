@@ -39,7 +39,6 @@ import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.ui.mobile.main.ActiveProfile
-import com.v2ray.ang.ui.mobile.main.AutoTierMode
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
@@ -252,6 +251,19 @@ class MainViewModel(
         tierModel.request { known, receive -> MessageHelper.requestTierHistory(app, known, receive) }
     }
 
+    private val autoTierModel = AutoTierModeModel(
+        viewModelScope, ioDispatcher,
+        store = {
+            AutoTierSettings.setPaused(it)
+            MessageHelper.sendMsg2Service(app, AppConfig.MSG_TIER_PAUSE, "")
+        },
+        onFailure = {
+            LogUtil.e(AppConfig.TAG, "Main screen: auto tier pause failed", it)
+            toastError(R.string.toast_failure)
+        }
+    )
+    internal val autoTierMode = autoTierModel.mode
+
     private val testRequests = MainTestRequests()
     private var bulkTestJob: Job? = null
 
@@ -291,6 +303,7 @@ class MainViewModel(
                 val continuing = before.following
                 if (changed || localStart) cancelFollow()
                 updateRunningState(true, event.started || changed, guid)
+                autoTierModel.runningChanged(event.profile)
                 if (changed || localStart || profileJob?.isActive != true) {
                     val origin = before.followOrigin(event.profile, screenVisible, browsing)
                     resolveActiveProfile(guid, origin, localStart, continuing)
@@ -468,7 +481,7 @@ class MainViewModel(
             is MainAction.ShareFullContent -> shareFullContentAsync(action.guid)
             is MainAction.LocateHandled -> consumeLocateTarget(action.target)
             is MainAction.MoveServer -> moveServer(action)
-            is MainAction.SetAutoTiersPaused -> setAutoTiersPaused(action.paused)
+            is MainAction.SetAutoTiersPaused -> autoTierModel.setPaused(action.paused)
             is MainAction.ShareQRCode -> {
                 val bitmap = share2QRCode(action.guid)
                 _uiState.update { it.copy(shareQRCodeBitmap = bitmap) }
@@ -515,45 +528,6 @@ class MainViewModel(
                 confirmRemove = getConfirmRemove(),
                 doubleColumnDisplay = getDoubleColumnDisplay()
             )
-        }
-    }
-
-    // ---------- Auto tier pause ----------
-    private val autoTierMutex = Mutex()
-    private var autoTierRequest = 0L
-
-    private fun refreshAutoTierMode() = updateAutoTierMode("load") { AutoTierSettings.load() }
-
-    private fun setAutoTiersPaused(paused: Boolean) {
-        // Show the choice at once, so that a quick second tap asks for the opposite state.
-        _uiState.update { it.copy(autoTierMode = if (paused) AutoTierMode.PINNED else AutoTierMode.AUTO) }
-        updateAutoTierMode("pause") {
-            AutoTierSettings.setPaused(paused).also {
-                MessageHelper.sendMsg2Service(app, AppConfig.MSG_TIER_PAUSE, "")
-            }
-        }
-    }
-
-    // Edits run in request order. Only the newest one publishes, so a slow older read cannot flip the toggle back.
-    private fun updateAutoTierMode(operation: String, edit: () -> AutoTierSettings) = viewModelScope.launch {
-        val request = ++autoTierRequest
-        autoTierMutex.withLock {
-            val mode = withContext(ioDispatcher) {
-                val settings = try {
-                    edit()
-                } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "Main screen: auto tier $operation failed", e)
-                    withContext(Dispatchers.Main) { toastError(R.string.toast_failure) }
-                    AutoTierSettings.load()
-                }
-                val groups = getSubsList()
-                when {
-                    settings.groupIds.none { it in groups } -> AutoTierMode.OFF
-                    settings.paused -> AutoTierMode.PINNED
-                    else -> AutoTierMode.AUTO
-                }
-            }
-            if (request == autoTierRequest) _uiState.update { it.copy(autoTierMode = mode) }
         }
     }
 
@@ -691,6 +665,8 @@ class MainViewModel(
                     )
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
+                // Added, removed and updated servers all reload the groups.
+                withContext(Dispatchers.Main) { autoTierModel.refresh() }
 
                 if (groups.isEmpty()) {
                     cacheMutex.withLock { groupDataCache.clear() }
@@ -991,10 +967,12 @@ class MainViewModel(
     fun updateSelectedGuid(guid: String) {
         setSelectServer(guid)
         _uiState.update { it.copy(selectedGuid = guid) }
+        autoTierModel.refresh()
     }
 
     fun refreshSelectedGuid() {
         _uiState.update { it.copy(selectedGuid = getSelectServer()) }
+        autoTierModel.refresh()
     }
 
     fun removeServerAndRefresh(guid: String) {
@@ -1249,7 +1227,7 @@ class MainViewModel(
 
     fun setMainVisible(visible: Boolean) {
         screenVisible = visible
-        if (visible) refreshAutoTierMode()
+        if (visible) autoTierModel.refresh()
         if (!visible) {
             if (testRequests.cancelAutomatic()) {
                 delayDeadline?.cancel()
@@ -1327,6 +1305,7 @@ class MainViewModel(
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true, guid: String? = null) {
         if (!running) {
             tierModel.reset()
+            autoTierModel.runningChanged(null)
             profileJob?.cancel()
             cancelFollow()
         }

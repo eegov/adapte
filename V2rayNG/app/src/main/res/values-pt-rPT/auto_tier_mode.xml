@@ -4,4 +4,6 @@
     <string name="auto_tier_mode_pinned">Fixado</string>
     <string name="auto_tier_mode_pinned_hint">Não muda, mesmo que o servidor deixe de funcionar</string>
     <string name="auto_tier_mode_off">Automático: não configurado</string>
+    <string name="auto_tier_mode_inactive_server">Automático: não funciona para este servidor</string>
+    <string name="auto_tier_mode_inactive_mode">Automático: não funciona neste modo</string>
 </resources>

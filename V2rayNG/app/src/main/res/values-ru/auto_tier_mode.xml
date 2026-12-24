@@ -4,4 +4,6 @@
     <string name="auto_tier_mode_pinned">Закреплён</string>
     <string name="auto_tier_mode_pinned_hint">Не сменится, даже если сервер перестанет работать</string>
     <string name="auto_tier_mode_off">Авто: не настроено</string>
+    <string name="auto_tier_mode_inactive_server">Авто: не действует для этого сервера</string>
+    <string name="auto_tier_mode_inactive_mode">Авто: не действует в этом режиме</string>
 </resources>

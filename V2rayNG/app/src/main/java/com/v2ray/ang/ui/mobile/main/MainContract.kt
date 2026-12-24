@@ -21,7 +21,7 @@ sealed interface MainStatus {
 data class ActiveProfile(val guid: String, val name: String = "", val groupId: String = "", val missing: Boolean = false)
 
 /** What the auto tier toggle shows. OFF means that no existing group is selected. */
-enum class AutoTierMode { OFF, AUTO, PINNED }
+enum class AutoTierMode { OFF, AUTO, PINNED, INACTIVE_FOR_SERVER, INACTIVE_IN_MODE }
 
 /**
  * Main UI state
@@ -33,8 +33,6 @@ data class MainUiState(
     val activeProfile: ActiveProfile? = null,
     val isRunning: Boolean = false,
     val isTesting: Boolean = false,
-    /** Null until the stored settings are read. */
-    val autoTierMode: AutoTierMode? = null,
     val status: MainStatus = MainStatus.Disconnected,
     val searchQuery: String = "",
     val byLatency: Boolean = false,

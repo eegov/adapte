@@ -4,4 +4,6 @@
     <string name="auto_tier_mode_pinned">已固定</string>
     <string name="auto_tier_mode_pinned_hint">即使服务器失效也不会切换</string>
     <string name="auto_tier_mode_off">自动：未设置</string>
+    <string name="auto_tier_mode_inactive_server">自动：对此服务器无效</string>
+    <string name="auto_tier_mode_inactive_mode">自动：在此模式下无效</string>
 </resources>
