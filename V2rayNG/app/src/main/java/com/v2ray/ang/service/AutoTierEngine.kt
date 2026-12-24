@@ -1,6 +1,8 @@
 package com.v2ray.ang.service
 
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.core.ActiveProbe
+import com.v2ray.ang.core.CoreServiceManager
 import com.v2ray.ang.dto.ProbeOutcome
 import com.v2ray.ang.dto.TierCheckKind
 import com.v2ray.ang.dto.TierDecision
@@ -48,6 +50,15 @@ internal data class TierSnapshot(
         return tierOf(guid, item) != null
     }
 
+    val activeProbe: ActiveProbe?
+        get() = (run as? CoreServiceManager.RunningVpn)?.activeProbe
+
+    fun probeMethod(guid: String, download: Boolean): ProbeMethod = when {
+        !download -> ProbeMethod.CHECK
+        guid == active && activeProbe != null -> ProbeMethod.DOWNLOAD_LOCAL_PROXY
+        else -> ProbeMethod.DOWNLOAD_NATIVE
+    }
+
     fun event(
         guid: String,
         kind: TierEventKind,
@@ -65,7 +76,11 @@ internal data class TierSnapshot(
             rank = rank + 1,
             elapsed = ms,
             outcome = outcome,
-            decision = decision
+            decision = decision,
+            method = when (kind) {
+                TierEventKind.CHECK, TierEventKind.DOWNLOAD -> probeMethod(guid, kind == TierEventKind.DOWNLOAD).name
+                else -> null
+            }
         )
     }
 }
@@ -80,7 +95,6 @@ internal interface AutoTierEnv {
     fun searching(active: Boolean)
     fun isTransientlyUnavailable(): Boolean = false
     fun delayTestUrl(): String = "https://www.gstatic.com/generate_204"
-    fun localProxyAvailable(): Boolean = false
     fun inFlightNativeProbes(): Int = 0
     fun failed(snapshot: TierSnapshot?, e: Exception) {}
 }
@@ -878,12 +892,6 @@ internal class AutoTierEngine(
             minKibPerSecond = snapshot.settings.minKibPerSecond
         )
 
-    private fun probeMethod(snapshot: TierSnapshot, guid: String, download: Boolean): ProbeMethod = when {
-        !download -> ProbeMethod.CHECK
-        guid == snapshot.active && env.localProxyAvailable() -> ProbeMethod.DOWNLOAD_LOCAL_PROXY
-        else -> ProbeMethod.DOWNLOAD_NATIVE
-    }
-
     private suspend fun stillCurrent(expected: TierSnapshot): Boolean {
         currentCoroutineContext().ensureActive()
         return env.snapshot() == expected
@@ -924,7 +932,7 @@ internal class AutoTierEngine(
                 guid = guid,
                 network = snapshot.network,
                 profile = item,
-                method = probeMethod(snapshot, guid, download),
+                method = snapshot.probeMethod(guid, download),
                 condition = if (download) downloadCondition(snapshot) else checkCondition(snapshot),
                 elapsedMs = sample.elapsed,
                 outcome = sample.outcome,

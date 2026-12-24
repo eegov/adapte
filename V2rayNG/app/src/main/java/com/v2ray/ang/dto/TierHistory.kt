@@ -24,7 +24,8 @@ data class TierEvent(
     val rank: Int = 0,
     val elapsed: Long = -1,
     val outcome: ProbeOutcome = ProbeOutcome.OK,
-    val decision: TierDecision? = null
+    val decision: TierDecision? = null,
+    val method: String? = null
 ) : Serializable
 
 data class TierHistory(

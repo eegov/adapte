@@ -25,11 +25,13 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.BrowserDialerMode
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isNotNullEmpty
+import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.service.AutoTierPolicy
 import com.v2ray.ang.service.CoreVpnService
 import com.v2ray.ang.service.DialerNativeService
 import com.v2ray.ang.service.DialerWebviewService
@@ -63,9 +65,32 @@ object CoreServiceManager {
     private var serviceReceivers: ServiceReceivers? = null
     private var currentConfig: ProfileItem? = null
     private var publishedGuid: String? = null
-    internal class RunningVpn(val guid: String, val config: ProfileItem, val content: String) {
+    internal class RunningVpn private constructor(
+        val guid: String,
+        val config: ProfileItem,
+        private val content: String,
+        val activeProbe: ActiveProbe?
+    ) {
+        constructor(guid: String, config: ProfileItem, content: String) : this(guid, config, content, null)
+
         fun canRestore(selectedGuid: String?, selected: ProfileItem?): Boolean =
             guid == selectedGuid && config == selected && BrowserDialerMode.from(config.browserDialerMode) == null
+
+        fun start(
+            groups: List<String>,
+            previous: ActiveProbe?,
+            onConflict: (Exception) -> Unit,
+            startLoop: (String) -> Unit
+        ): RunningVpn {
+            val group = config.subscriptionId.ifBlank { AppConfig.DEFAULT_SUBSCRIPTION_ID }
+            val probe = if (group in groups && AutoTierPolicy.isEligibleProfile(config)) {
+                ActiveProbe.start(content, previous, onConflict, startLoop)
+            } else {
+                startLoop(content)
+                null
+            }
+            return RunningVpn(guid, config, content, probe)
+        }
     }
 
     private const val START_LOCK_TIMEOUT_MS = 3000L
@@ -232,6 +257,15 @@ object CoreServiceManager {
         }
     }
 
+    private fun startVpnCore(vpn: RunningVpn, fd: Int, live: () -> Boolean): RunningVpn {
+        return vpn.start(AutoTierSettings.load().groupIds, runningVpn?.activeProbe, onConflict = { failure ->
+            LogUtil.w(AppConfig.TAG, "VPN auto tiers: retrying probe bind profile=${vpn.guid}", failure)
+        }) { content ->
+            check(live()) { "VPN start superseded" }
+            coreController.startLoop(content, fd)
+        }
+    }
+
     @Throws(Exception::class)
     private fun launchCore(
         service: Service,
@@ -268,7 +302,12 @@ object CoreServiceManager {
             CoreNativeManager.reconcileBrowserDialer(dialerAddr)
         }
         if (!isActiveSession(expectedGen, owner)) return false
-        coreController.startLoop(result.content, tunFd)
+        val startedVpn = if (vpnInterface != null) {
+            startVpnCore(RunningVpn(guid, config, result.content), tunFd) { isActiveSession(expectedGen, owner) }
+        } else {
+            coreController.startLoop(result.content, tunFd)
+            null
+        }
 
         if (!isRunning()) {
             error("Core failed to start")
@@ -298,8 +337,8 @@ object CoreServiceManager {
                 false
             } else {
                 browserDialer = startedDialer
-                if (vpnInterface != null && currentVpnInterface === vpnInterface) {
-                    runningVpn = RunningVpn(guid, config, result.content)
+                if (startedVpn != null && currentVpnInterface === vpnInterface) {
+                    runningVpn = startedVpn
                 }
                 publishedGuid = guid
                 val event = if (owner == null) AppConfig.MSG_STATE_START_SUCCESS else AppConfig.MSG_STATE_RUNNING
@@ -428,7 +467,6 @@ object CoreServiceManager {
         if (MmkvManager.decodeServerConfig(target) != tested) return false
         val result = CoreConfigManager.getV2rayConfig(service, target)
         if (!result.status) return false
-        val next = RunningVpn(target, tested, result.content)
 
         reloadLock.withLock {
             fun live() = !stopRequested && currentVpnInterface === tun && runningVpn === expected
@@ -439,7 +477,7 @@ object CoreServiceManager {
             try {
                 coreController.stopLoop()
                 if (!live()) return false
-                coreController.startLoop(next.content, fd)
+                val next = startVpnCore(RunningVpn(target, tested, result.content), fd, ::live)
                 check(isRunning()) { "Candidate core did not start" }
                 check(valid()) { "Probe became stale" }
                 synchronized(publicationLock) {
@@ -461,10 +499,11 @@ object CoreServiceManager {
                 try {
                     if (isRunning()) coreController.stopLoop()
                     if (!live()) return false
-                    coreController.startLoop(expected.content, fd)
+                    val restored = startVpnCore(expected, fd, ::live)
                     check(isRunning()) { "Original core did not restart" }
                     synchronized(publicationLock) {
                         if (!live()) return false
+                        runningVpn = restored
                         publishedGuid = expected.guid
                         onRestored()
                         MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, RunningProfile(expected.guid))
@@ -531,12 +570,12 @@ object CoreServiceManager {
                     if (!isRunning() && unchanged()) {
                         val fd = if (SettingsManager.isUsingHevTun()) 0 else tunFd.fd
                         if (!live()) return false
-                        coreController.startLoop(previous.content, fd)
+                        val restored = startVpnCore(previous, fd, ::live)
                         check(isRunning() && unchanged()) { "VPN handover rollback invalid" }
                         synchronized(publicationLock) {
                             if (!live()) return false
                             currentConfig = previous.config
-                            runningVpn = previous
+                            runningVpn = restored
                             publishedGuid = previous.guid
                             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, RunningProfile(previous.guid))
                             NotificationManager.showNotification(previous.config)

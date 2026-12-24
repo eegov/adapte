@@ -1,5 +1,6 @@
 package com.v2ray.ang.service
 
+import com.v2ray.ang.core.CoreServiceManager.RunningVpn
 import com.v2ray.ang.dto.ProbeOutcome
 import com.v2ray.ang.dto.TierCheckKind
 import com.v2ray.ang.dto.TierCursor
@@ -1138,6 +1139,113 @@ class AutoTierEngineTest {
         assertEquals(null, upstream.current.value)
         upstream.available("cellular")
         assertEquals("cellular", upstream.current.value)
+    }
+
+    @Test
+    fun `successful active downloads mask repeated short probe failures despite a healthy backup`() = runBlocking {
+        val clock = VirtualClock()
+        val groups = listOf(TierGroup("primary", listOf("p1")), TierGroup("backup", listOf("b1")))
+        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = groups.map { it.id }), groups, "p1")
+        env.probeHandler = { _, guid, download ->
+            if (guid == "p1" && !download) TierSample(-1L, ProbeOutcome.ERROR)
+            else TierSample(100L, ProbeOutcome.OK)
+        }
+        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.advanceBy(120_000L)
+            assertTrue(env.probeLog.count { it.second == "p1" && !it.third } >= 4)
+            assertTrue(env.probeLog.count { it.second == "p1" && it.third } >= 4)
+            assertTrue(env.probeLog.count { it.second == "b1" && !it.third } >= 2)
+            assertFalse(env.probeLog.any { it.second == "b1" && it.third })
+            assertTrue(env.switches.isEmpty())
+            assertEquals("p1", env.active)
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun `a failed tunnel download confirms the short failure and switches to the healthy backup`() = runBlocking {
+        val clock = VirtualClock()
+        val groups = listOf(TierGroup("primary", listOf("p1")), TierGroup("backup", listOf("b1")))
+        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = groups.map { it.id }), groups, "p1")
+        env.probeHandler = { _, guid, _ ->
+            if (guid == "p1" && clock.now > 0) TierSample(-1L, ProbeOutcome.ERROR)
+            else TierSample(50L, ProbeOutcome.OK)
+        }
+        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.advanceBy(30_000L)
+            assertTrue(env.switches.isEmpty())
+            assertTrue(env.probeLog.contains(Triple(30_000L, "p1", false)))
+            clock.advanceBy(5_000L)
+            assertTrue(env.probeLog.contains(Triple(35_000L, "p1", true)))
+            assertTrue(env.probeLog.contains(Triple(35_000L, "b1", true)))
+            assertEquals(listOf(Triple(35_000L, "p1", "b1")), env.switches)
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    private fun FakeAutoTierEnv.startCore(selected: List<String> = settings.groupIds) {
+        val content = """{"inbounds":[],"outbounds":[{"tag":"proxy"}],"routing":{"rules":[]}}"""
+        runToken = RunningVpn(active, profiles.getValue(active), content).start(selected, null, { throw it }) {}
+    }
+
+    @Test
+    fun `only the current active download uses the running proxy across profile switches`() {
+        val groups = listOf(TierGroup("g", listOf("a", "b")))
+        val env = FakeAutoTierEnv(VirtualClock(), AutoTierSettings(groupIds = listOf("g")), groups, "a")
+        env.startCore()
+        val first = requireNotNull(env.snapshot())
+        env.selectManually("b")
+        env.startCore()
+        val second = requireNotNull(env.snapshot())
+        assertEquals(ProbeMethod.CHECK, first.probeMethod("a", false))
+        assertEquals(ProbeMethod.CHECK, first.probeMethod("b", false))
+        assertEquals(ProbeMethod.DOWNLOAD_LOCAL_PROXY, first.probeMethod("a", true))
+        assertEquals(ProbeMethod.DOWNLOAD_NATIVE, first.probeMethod("b", true))
+        assertEquals(ProbeMethod.DOWNLOAD_NATIVE, second.probeMethod("a", true))
+        assertEquals(ProbeMethod.DOWNLOAD_LOCAL_PROXY, second.probeMethod("b", true))
+    }
+
+    @Test
+    fun `enabling tiers on a live VPN probes natively and fails over to a core with a listener`() = runBlocking {
+        val clock = VirtualClock()
+        val journal = TierJournal()
+        val groups = listOf(TierGroup("primary", listOf("a")), TierGroup("backup", listOf("b")))
+        val settings = AutoTierSettings(groupIds = listOf("primary", "backup"))
+        val env = FakeAutoTierEnv(clock, settings, groups, "a")
+        env.startCore(emptyList())
+        val engine = AutoTierEngine(env, journal, clock::now, clock::now, clock::sleep)
+        val condition = ProbeCondition(
+            "https://speed.cloudflare.com/__down?bytes=${AutoTierPolicy.SAMPLE_BYTES}",
+            settings.timeoutSeconds, settings.minKibPerSecond
+        )
+        fun assertDownload(guid: String, method: ProbeMethod) {
+            val cached = engine.cache.freshDownload(guid, "wifi1", env.profiles.getValue(guid), method, condition, clock.now)
+            assertNotNull(cached)
+            val event = journal.snapshot().events.first { it.guid == guid && it.kind == TierEventKind.DOWNLOAD }
+            assertEquals(method.name, event.method)
+        }
+        val job = launch { engine.run(this, env.signals) }
+        try {
+            clock.drain()
+            assertDownload("a", ProbeMethod.DOWNLOAD_NATIVE)
+            env.probeHandler = { _, guid, _ ->
+                if (guid == "a") TierSample(-1L, ProbeOutcome.ERROR) else TierSample(100L, ProbeOutcome.OK)
+            }
+            clock.advanceBy(35_000L)
+            assertEquals(listOf(Triple(35_000L, "a", "b")), env.switches)
+            assertDownload("b", ProbeMethod.DOWNLOAD_NATIVE)
+            env.startCore()
+            clock.advanceBy(30_000L)
+            assertDownload("b", ProbeMethod.DOWNLOAD_LOCAL_PROXY)
+        } finally {
+            job.cancelAndJoin()
+        }
     }
 
     @Test

@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.SystemClock
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.core.ActiveProbe
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.core.CoreServiceManager
@@ -16,7 +17,6 @@ import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
-import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -100,9 +100,6 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
 
     override fun delayTestUrl(): String = SettingsManager.getDelayTestUrl()
 
-    override fun localProxyAvailable(): Boolean = SettingsManager.isUsingHevTun() ||
-        MmkvManager.decodeSettingsBool(AppConfig.PREF_ENABLE_LOCAL_PROXY, true)
-
     override fun inFlightNativeProbes(): Int = AutoTierNativeProbes.inFlight
 
     override fun failed(snapshot: TierSnapshot?, e: Exception) {
@@ -174,8 +171,9 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
             snapshot.checkUrl
         }
         currentCoroutineContext().ensureActive()
-        val ms = if (download && active && localProxyAvailable()) {
-            measureActiveDownload(workers, url, guid, settings.timeoutSeconds)
+        val method = snapshot.probeMethod(guid, download)
+        val ms = if (method == ProbeMethod.DOWNLOAD_LOCAL_PROXY) {
+            measureActiveDownload(workers, url, guid, settings.timeoutSeconds, checkNotNull(snapshot.activeProbe))
         } else {
             AutoTierNativeProbes.measure(workers, settings.timeoutSeconds * 1000L, { timedOut = true }) {
                 val config = CoreConfigManager.getV2rayConfig4Speedtest(service, guid)
@@ -184,7 +182,7 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
             }
         }
         currentCoroutineContext().ensureActive()
-        LogUtil.i(AppConfig.TAG, "VPN auto tiers: profile=$guid active=$active download=$download elapsedMs=$ms")
+        LogUtil.i(AppConfig.TAG, "VPN auto tiers: profile=$guid active=$active download=$download method=$method elapsedMs=$ms")
         val outcome = when {
             timedOut || ms == -2L -> ProbeOutcome.TIMEOUT
             ms == -3L -> ProbeOutcome.TLS
@@ -195,12 +193,14 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         return TierSample(ms, outcome)
     }
 
-    private suspend fun measureActiveDownload(workers: CoroutineScope, url: String, guid: String, timeout: Int): Long {
-        val port = SettingsManager.getHttpPort()
-        if (port !in 1..65535) return -1
-        val client = HttpUtil.buildOkHttpClient(
-            timeout * 1000, port, SettingsManager.getSocksUsername(), SettingsManager.getSocksPassword(), false
-        )
+    private suspend fun measureActiveDownload(
+        workers: CoroutineScope,
+        url: String,
+        guid: String,
+        timeout: Int,
+        probe: ActiveProbe
+    ): Long {
+        val client = probe.client(timeout)
         val request = okhttp3.Request.Builder().url(url).header("Accept-Encoding", "identity").build()
         val call = client.newCall(request)
         call.timeout().timeout(timeout.toLong(), TimeUnit.SECONDS)
