@@ -2,16 +2,18 @@
 
 # Adapté
 
-VPN-клиент для Android на базе [v2rayNG](https://github.com/2dust/v2rayNG).
+**English** · [Русский](README.ru.md)
 
-Adapté проверяет, как быстро серверы отвечают и передают данные. Если соединение перестаёт работать, клиент ищет резерв в текущей группе и других выбранных подписках. Когда основная подписка снова доступна, он подтверждает это повторной проверкой и возвращается к ней.
+A VPN client for Android based on [v2rayNG](https://github.com/2dust/v2rayNG).
 
-## Как включить автопереключение
+Adapté checks whether your server still answers and transfers data. When the connection stops working, it looks for a backup in the current group and in the other subscriptions you picked. Once the main subscription is available again, Adapté confirms that with a second check and returns to it.
 
-1. Открой «Подписки» → ⋮ → «Автотиры» (Auto failover).
-2. Отметь группы и перетащи основную подписку на первое место.
-3. Подключись к серверу одной из выбранных групп в режиме VPN.
+## Turn on auto failover
 
-На главном экране Adapté подсветит активный сервер. В разделе «Диагностика» можно посмотреть причину переключения, задержку HTTP и время контрольной загрузки 64 КиБ.
+1. Open Subscriptions → ⋮ → Auto failover.
+2. Select the groups and drag the main subscription to the top.
+3. Connect to a server from one of the selected groups in VPN mode.
 
-[Настройки и ограничения](docs/adapte.md) · [Лицензия GPLv3](LICENSE)
+The main screen shows the server in use. Diagnostics shows why the server was switched, the HTTP latency and the time of a 64 KiB test download.
+
+[Settings and limits (in Russian)](docs/adapte.md) · [GPLv3 license](LICENSE)
