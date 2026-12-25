@@ -2,8 +2,4 @@
 <resources>
     <string name="auto_tier_mode_auto">স্বয়ংক্রিয়</string>
     <string name="auto_tier_mode_pinned">পিন করা</string>
-    <string name="auto_tier_mode_pinned_hint">সার্ভার কাজ না করলেও বদলাবে না</string>
-    <string name="auto_tier_mode_off">স্বয়ংক্রিয়: সেট করা নেই</string>
-    <string name="auto_tier_mode_inactive_server">স্বয়ংক্রিয়: এই সার্ভারের জন্য কার্যকর নয়</string>
-    <string name="auto_tier_mode_inactive_mode">স্বয়ংক্রিয়: এই মোডে কার্যকর নয়</string>
 </resources>

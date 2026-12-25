@@ -15,6 +15,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.DelayRequest
 import com.v2ray.ang.dto.GroupMapItem
@@ -44,6 +45,7 @@ import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.MainUiState
+import com.v2ray.ang.ui.mobile.main.PlayerProfile
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
@@ -286,6 +288,7 @@ class MainViewModel(
         }
     )
     internal val autoTierMode = autoTierModel.mode
+    internal val canReplacePinned = autoTierModel.canReplacePinned
 
     private val testRequests = MainTestRequests()
     private var bulkTestJob: Job? = null
@@ -312,6 +315,11 @@ class MainViewModel(
     private fun handleServiceEvent(event: MainServiceEvent) {
         when (event) {
             is MainServiceEvent.StateRunning -> {
+                if (stopWhenStarted) {
+                    setConnecting(false)
+                    LauncherManager.stopService(app)
+                    return
+                }
                 val guid = event.profile.guid
                 val changed = uiState.value.activeProfile?.guid != guid
                 if (event.started) tierModel.reset()
@@ -321,6 +329,8 @@ class MainViewModel(
                 }
                 if (changed && uiState.value.locateTarget?.automatic == true) clearLocateTarget()
                 updateRunningState(true, event.started || changed, guid)
+                setConnecting(false)
+                _uiState.update { it.copy(startedAt = event.profile.startedAt) }
                 autoTierModel.runningChanged(event.profile)
                 if (changed || profileJob?.isActive != true) {
                     resolveActiveProfile(guid)
@@ -336,13 +346,14 @@ class MainViewModel(
                 } else {
                     toastError(R.string.toast_services_failure)
                 }
+                setConnecting(false)
                 updateRunningState(false)
             }
 
             MainServiceEvent.StateStopSuccess -> updateRunningState(false)
             is MainServiceEvent.MeasureDelayResult -> {
                 if (!uiState.value.isRunning || !testRequests.acceptResult(event.requestId)) return
-                _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(event.result)) }
+                _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(event.result), lastTest = event.result) }
             }
 
             is MainServiceEvent.MeasureConfigSuccess -> {
@@ -511,6 +522,7 @@ class MainViewModel(
 
             MainAction.Exit,
             MainAction.ToggleService,
+            MainAction.CancelConnecting,
             MainAction.TestCurrentServer,
             MainAction.ImportQRcode,
             MainAction.ImportConfigLocal,
@@ -680,6 +692,7 @@ class MainViewModel(
                         groups = groups,
                         selectedGroupId = it.selectedGroupId.takeIf(validIds::contains) ?: selectedGroup,
                         selectedGuid = selectedGuid,
+                        serversVersion = it.serversVersion + 1,
                     )
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
@@ -1172,7 +1185,8 @@ class MainViewModel(
         delayDeadline = viewModelScope.launch {
             kotlinx.coroutines.delay(28_000)
             if (testRequests.completeCurrent(request.id)) {
-                _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(ConnectionTestResult(-1))) }
+                val result = ConnectionTestResult(-1)
+                _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(result), lastTest = result) }
             }
         }
         testCurrentServerRealPingService(request)
@@ -1225,6 +1239,47 @@ class MainViewModel(
     }
 
     // ---------- Running state ----------
+    private var connectingTimeout: Job? = null
+    private var stopWhenStarted = false
+
+    /** A restart reports a stop before the start, so a stop alone does not end the waiting. */
+    fun setConnecting(connecting: Boolean) {
+        connectingTimeout?.cancel()
+        stopWhenStarted = false
+        if (uiState.value.isConnecting != connecting) _uiState.update { it.copy(isConnecting = connecting) }
+        if (!connecting) return
+        // A launch may fail without any service event.
+        connectingTimeout = viewModelScope.launch {
+            delay(CONNECTING_TIMEOUT_MS)
+            _uiState.update { it.copy(isConnecting = false) }
+        }
+    }
+
+    /** A service that is still starting does not hear the stop, so the stop is repeated once it reports itself. */
+    fun cancelConnecting() {
+        setConnecting(false)
+        LauncherManager.stopService(app)
+        stopWhenStarted = true
+        connectingTimeout = viewModelScope.launch {
+            delay(CONNECTING_TIMEOUT_MS)
+            stopWhenStarted = false
+        }
+    }
+
+    private val _playerProfile = MutableStateFlow<PlayerProfile?>(null)
+
+    /** Kept here, so a rotation does not show an empty screen first. */
+    internal val playerProfile = _playerProfile.asStateFlow()
+
+    internal suspend fun loadPlayerProfile(guid: String?) {
+        _playerProfile.value = withContext(ioDispatcher) {
+            PlayerProfile(
+                name = guid?.let(::decodeServerConfig)?.remarks,
+                hasServers = getServerGuidList("").isNotEmpty()
+            )
+        }
+    }
+
     private var profileJob: Job? = null
 
     // A missing/deleted row never acknowledges a locate. Bound its lifetime independently of composition.
@@ -1339,6 +1394,8 @@ class MainViewModel(
         _uiState.update { state ->
             state.copy(
                 isRunning = running,
+                startedAt = if (running) state.startedAt else 0,
+                lastTest = state.lastTest.takeIf { running && !clearTestingText },
                 activeProfile = guid?.let { state.activeProfile?.takeIf { it.guid == guid } ?: ActiveProfile(guid) },
                 isTesting = testRequests.isTesting,
                 status = if (!clearTestingText && state.isRunning == running) state.status
@@ -1496,5 +1553,6 @@ class MainViewModel(
         const val SEARCH_QUERY_KEY = "main_search_query"
         const val TEST_RESULT_FLUSH_INTERVAL_MS = 500L
         const val OPEN_REVEAL_SNAPSHOT_TIMEOUT_MS = 3_000L
+        const val CONNECTING_TIMEOUT_MS = 30_000L
     }
 }

@@ -99,6 +99,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service command received, systemVpnStart=$isSystemVpnStart")
         if (!setupVpnService()) {
+            CoreServiceManager.onStartFailed()
             unlockStart()
             // Stop service if setup fails to avoid infinite restart loops (START_STICKY)
             stopSelf()

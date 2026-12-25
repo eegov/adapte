@@ -54,6 +54,10 @@ internal class AutoTierModeModel(
 ) {
     private val current = MutableStateFlow<AutoTierMode?>(null)
     val mode = current.asStateFlow()
+    private val replaceable = MutableStateFlow(false)
+
+    /** Auto failover would act for the running server without the pause. */
+    val canReplacePinned = replaceable.asStateFlow()
     private var view: AutoTierView? = null
     // A view read before the service reported itself says nothing about the running profile.
     private var viewWhileRunning = false
@@ -110,6 +114,7 @@ internal class AutoTierModeModel(
         view = next
         viewWhileRunning = running != null
         current.value = next.mode
+        replaceable.value = next.unpaused == AutoTierMode.AUTO
     }
 
     companion object {

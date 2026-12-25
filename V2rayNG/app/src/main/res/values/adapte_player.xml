@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_add_subscription">Add subscription</string>
+    <string name="player_check_connection">Check the connection</string>
+    <string name="player_check_ping">Check</string>
+    <string name="player_choose_server">Choose a server</string>
+    <string name="player_collapse_list">Collapse the list</string>
+    <string name="player_connect">Connect</string>
+    <string name="player_connected">Connected</string>
+    <string name="player_connecting">Connecting…</string>
+    <string name="player_disconnect">Disconnect</string>
+    <string name="player_hint_auto">If the server fails, we will find another one</string>
+    <string name="player_hint_pinned">We will stay on this server even if it fails</string>
+    <string name="player_mode_enable">Turn on Auto</string>
+    <string name="player_mode_find">Find a replacement</string>
+    <string name="player_mode_inactive">Auto is not active</string>
+    <string name="player_no_reply">The server does not respond</string>
+    <string name="player_no_servers">No servers</string>
+    <string name="player_no_servers_hint">Add a subscription to get started</string>
+    <string name="player_not_selected">No server selected</string>
+    <string name="player_off">Disconnected</string>
+    <string name="player_ping_group">Check the latency of the whole group</string>
+    <string name="player_ping_none">no reply</string>
+    <string name="player_searching">Not responding, looking for a replacement</string>
+    <string name="player_servers">Servers</string>
+    <string name="server_actions">Server actions</string>
+    <string name="server_group_empty">Nothing here yet. Add a subscription with the + button on the main screen.</string>
+    <string name="server_move_down">Move down</string>
+    <string name="server_move_up">Move up</string>
+    <string name="server_nothing_found">Nothing found</string>
+    <string name="server_reorder">Change order</string>
+    <string name="server_reorder_done">Done</string>
+    <string name="server_search">Find a server</string>
+</resources>

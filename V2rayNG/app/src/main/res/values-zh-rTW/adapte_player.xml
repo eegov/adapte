@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_add_subscription">新增訂閱</string>
+    <string name="player_check_connection">檢測連線</string>
+    <string name="player_check_ping">檢測</string>
+    <string name="player_choose_server">選擇伺服器</string>
+    <string name="player_collapse_list">收合清單</string>
+    <string name="player_connect">連線</string>
+    <string name="player_connected">已連線</string>
+    <string name="player_connecting">正在連線…</string>
+    <string name="player_disconnect">中斷連線</string>
+    <string name="player_hint_auto">如果伺服器失效，我們會找到另一個</string>
+    <string name="player_hint_pinned">即使伺服器失效，也會留在此伺服器</string>
+    <string name="player_mode_enable">開啟自動</string>
+    <string name="player_mode_find">尋找替代</string>
+    <string name="player_mode_inactive">自動未生效</string>
+    <string name="player_no_reply">伺服器無回應</string>
+    <string name="player_no_servers">沒有伺服器</string>
+    <string name="player_no_servers_hint">新增訂閱即可開始</string>
+    <string name="player_not_selected">未選擇伺服器</string>
+    <string name="player_off">未連線</string>
+    <string name="player_ping_group">檢測整個群組的延遲</string>
+    <string name="player_ping_none">無回應</string>
+    <string name="player_searching">無回應，正在尋找替代</string>
+    <string name="player_servers">伺服器</string>
+    <string name="server_actions">伺服器操作</string>
+    <string name="server_group_empty">這裡還是空的。請用主畫面上的 + 按鈕新增訂閱。</string>
+    <string name="server_move_down">下移</string>
+    <string name="server_move_up">上移</string>
+    <string name="server_nothing_found">找不到任何內容</string>
+    <string name="server_reorder">變更順序</string>
+    <string name="server_reorder_done">完成</string>
+    <string name="server_search">尋找伺服器</string>
+</resources>

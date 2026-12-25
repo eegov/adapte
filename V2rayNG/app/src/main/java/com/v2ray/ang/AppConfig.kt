@@ -75,6 +75,8 @@ object AppConfig {
     const val PREF_DELAY_TEST_URL = "pref_delay_test_url"
     const val PREF_AUTO_TIER_GROUPS = "adapte_auto_tier_groups"
     const val PREF_AUTO_TIER_SETTINGS = "adapte_auto_tier_settings"
+    const val PREF_HINT_AUTO_SHOWN = "adapte_hint_auto_shown"
+    const val PREF_HINT_PINNED_SHOWN = "adapte_hint_pinned_shown"
     const val PREF_IP_API_URL = "pref_ip_api_url"
     const val PREF_LOGLEVEL = "pref_core_loglevel"
     const val PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD = "pref_outbound_domain_resolve_method"
@@ -106,6 +108,7 @@ object AppConfig {
 
     /** Intent extras. */
     const val EXTRA_SHOW_AUTO_TIERS = "$ANG_PACKAGE.extra.SHOW_AUTO_TIERS"
+    const val EXTRA_SHOW_SERVERS = "$ANG_PACKAGE.extra.SHOW_SERVERS"
     const val EXTRA_REFRESH_AFTER_IMPORT = "$ANG_PACKAGE.extra.REFRESH_AFTER_IMPORT"
 
     /** Tasker extras. */

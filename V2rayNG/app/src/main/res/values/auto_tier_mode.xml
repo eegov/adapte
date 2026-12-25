@@ -2,8 +2,4 @@
 <resources>
     <string name="auto_tier_mode_auto">Auto</string>
     <string name="auto_tier_mode_pinned">Pinned</string>
-    <string name="auto_tier_mode_pinned_hint">Will not switch, even if the server stops working</string>
-    <string name="auto_tier_mode_off">Auto: not set up</string>
-    <string name="auto_tier_mode_inactive_server">Auto: not active for this server</string>
-    <string name="auto_tier_mode_inactive_mode">Auto: not active in this mode</string>
 </resources>

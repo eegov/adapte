@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_action_disconnect">Отключить</string>
+    <string name="notification_action_servers">Серверы</string>
+    <string name="notification_connected">Подключено</string>
+    <string name="notification_searching">Ищем другой сервер</string>
+    <string name="notification_unresponsive">%1$s не отвечает</string>
+    <string name="notification_switched">Сменили %1$s</string>
+</resources>

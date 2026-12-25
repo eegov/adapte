@@ -9,6 +9,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
@@ -59,6 +62,9 @@ open class MainActivity : HelperBaseComponentActivity() {
         if (text != null) mainViewModel.onAction(MainAction.ImportBatchConfig(text))
     }
 
+    /** Set by the "Servers" button of the notification until the screen opens the list. */
+    private var showServersRequested by mutableStateOf(false)
+
     private val requestVpnPermission =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (it.resultCode == RESULT_OK) startV2Ray()
@@ -79,7 +85,7 @@ open class MainActivity : HelperBaseComponentActivity() {
             val selectedProfileSaved = action == ProfileEditorResult.ACTION_SAVED &&
                     data.getStringExtra(ProfileEditorResult.EXTRA_GUID) == mainViewModel.uiState.value.selectedGuid
             mainViewModel.onAction(MainAction.RefreshGroups)
-            if (restartService || selectedProfileSaved) LauncherManager.restartService(this)
+            if (restartService || selectedProfileSaved) restartRunningService()
         }
 
     protected val settingsActivityLauncher =
@@ -88,7 +94,7 @@ open class MainActivity : HelperBaseComponentActivity() {
             val refreshGroups = SettingsChangeManager.consumeSetupGroupTab()
             mainViewModel.refreshUiSettings()
             if (refreshGroups) mainViewModel.onAction(MainAction.RefreshGroups)
-            if (restartService) LauncherManager.restartService(this)
+            if (restartService) restartRunningService()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -97,12 +103,22 @@ open class MainActivity : HelperBaseComponentActivity() {
 
         checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
         handleRefreshIntent(intent)
+        // A recreated activity gets its old intent again, while the screen restores its own state.
+        if (savedInstanceState == null) handleShowServersIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleRefreshIntent(intent)
+        handleShowServersIntent(intent)
+    }
+
+    private fun handleShowServersIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(AppConfig.EXTRA_SHOW_SERVERS, false) == true) {
+            intent.removeExtra(AppConfig.EXTRA_SHOW_SERVERS)
+            showServersRequested = true
+        }
     }
 
     private fun handleRefreshIntent(intent: Intent?) {
@@ -124,17 +140,21 @@ open class MainActivity : HelperBaseComponentActivity() {
         onAction: (MainAction) -> Unit,
         onNavigate: (MainDestination) -> Unit
     ) {
-        MainScreen(mainViewModel, onAction, onNavigate)
+        MainScreen(mainViewModel, onAction, onNavigate, showServersRequested) { showServersRequested = false }
     }
 
     private fun handleMainAction(action: MainAction) {
         when (action) {
             MainAction.ToggleService -> handleFabAction()
+            MainAction.CancelConnecting -> mainViewModel.cancelConnecting()
             MainAction.TestCurrentServer -> handleLayoutTestClick()
             MainAction.ImportQRcode -> qrScanner.launch(Unit)
             MainAction.ImportConfigLocal -> importConfigLocal()
             is MainAction.ImportManually -> importManually(action.type)
-            MainAction.RestartService -> LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
+            MainAction.RestartService -> {
+                if (mainViewModel.uiState.value.isRunning) mainViewModel.setConnecting(true)
+                LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
+            }
             MainAction.LocateSelectedServer -> mainViewModel.triggerLocateSelectedServer()
             MainAction.ConfigureAutoTiers -> settingsActivityLauncher.launch(
                 Intent(this, SubSettingActivity::class.java).putExtra(AppConfig.EXTRA_SHOW_AUTO_TIERS, true)
@@ -205,7 +225,13 @@ open class MainActivity : HelperBaseComponentActivity() {
             checkAndRequestPermission(PermissionType.ACCESS_LOCAL_NETWORK) {}
         }
         mainViewModel.cancelPendingLocate()
-        LauncherManager.startService(this, showStartToast = false)
+        mainViewModel.setConnecting(true)
+        if (!LauncherManager.startService(this, showStartToast = false)) mainViewModel.setConnecting(false)
+    }
+
+    private fun restartRunningService() {
+        if (mainViewModel.uiState.value.isRunning) mainViewModel.setConnecting(true)
+        LauncherManager.restartService(this)
     }
 
     private fun importManually(createConfigType: Int) {
@@ -272,7 +298,7 @@ open class MainActivity : HelperBaseComponentActivity() {
         val selected = mainViewModel.uiState.value.selectedGuid
         if (guid != selected) {
             mainViewModel.updateSelectedGuid(guid)
-            LauncherManager.restartService(this)
+            restartRunningService()
         }
     }
 

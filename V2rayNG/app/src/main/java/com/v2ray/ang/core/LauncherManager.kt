@@ -42,7 +42,8 @@ object LauncherManager {
         else -> null
     }
 
-    fun startService(context: Context, guid: String? = null, showStartToast: Boolean = true) {
+    /** Returns false when the start failed right here. No service event follows such a failure. */
+    fun startService(context: Context, guid: String? = null, showStartToast: Boolean = true): Boolean {
         LogUtil.i(AppConfig.TAG, "LauncherManager: startService from ${context::class.java.simpleName}")
 
         if (guid != null) {
@@ -54,7 +55,9 @@ object LauncherManager {
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: ${e.message}", e)
             context.toast(e.message ?: e.javaClass.simpleName)
+            return false
         }
+        return true
     }
 
     fun stopService(context: Context) {

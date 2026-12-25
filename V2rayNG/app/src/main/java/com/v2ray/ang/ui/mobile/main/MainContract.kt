@@ -32,6 +32,14 @@ data class MainUiState(
     val selectedGuid: String? = null,
     val activeProfile: ActiveProfile? = null,
     val isRunning: Boolean = false,
+    /** The user asked for a start or a restart and the service has not confirmed it yet. */
+    val isConnecting: Boolean = false,
+    /** SystemClock.elapsedRealtime() of the VPN start, zero while unknown. */
+    val startedAt: Long = 0,
+    /** The last check of the running server. A group test replaces [status], but not this. */
+    val lastTest: ConnectionTestResult? = null,
+    /** Grows when servers are added, removed or edited. */
+    val serversVersion: Long = 0,
     val isTesting: Boolean = false,
     val status: MainStatus = MainStatus.Disconnected,
     val searchQuery: String = "",
@@ -51,6 +59,7 @@ sealed interface MainAction {
     data object Initialize : MainAction
     data object RefreshGroups : MainAction
     data object ToggleService : MainAction
+    data object CancelConnecting : MainAction
     data object TestCurrentServer : MainAction
     data object TestAllServers : MainAction
     data object TestRealAllServers : MainAction

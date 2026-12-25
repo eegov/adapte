@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_add_subscription">Abunəlik əlavə et</string>
+    <string name="player_check_connection">Bağlantını yoxla</string>
+    <string name="player_check_ping">Yoxla</string>
+    <string name="player_choose_server">Server seç</string>
+    <string name="player_collapse_list">Siyahını yığ</string>
+    <string name="player_connect">Qoşul</string>
+    <string name="player_connected">Qoşulub</string>
+    <string name="player_connecting">Qoşulur…</string>
+    <string name="player_disconnect">Ayır</string>
+    <string name="player_hint_auto">Server işləməsə, başqasını tapacağıq</string>
+    <string name="player_hint_pinned">Server işləməsə belə, onda qalacağıq</string>
+    <string name="player_mode_enable">Avtonu yandır</string>
+    <string name="player_mode_find">Əvəzini tap</string>
+    <string name="player_mode_inactive">Avto işləmir</string>
+    <string name="player_no_reply">Server cavab vermir</string>
+    <string name="player_no_servers">Server yoxdur</string>
+    <string name="player_no_servers_hint">Başlamaq üçün abunəlik əlavə et</string>
+    <string name="player_not_selected">Server seçilməyib</string>
+    <string name="player_off">Ayrılıb</string>
+    <string name="player_ping_group">Bütün qrupun gecikməsini yoxla</string>
+    <string name="player_ping_none">cavab yoxdur</string>
+    <string name="player_searching">Cavab vermir, əvəzi axtarılır</string>
+    <string name="player_servers">Serverlər</string>
+    <string name="server_actions">Server əməliyyatları</string>
+    <string name="server_group_empty">Hələ boşdur. Əsas ekrandakı + düyməsi ilə abunəlik əlavə et.</string>
+    <string name="server_move_down">Aşağı köçür</string>
+    <string name="server_move_up">Yuxarı köçür</string>
+    <string name="server_nothing_found">Heç nə tapılmadı</string>
+    <string name="server_reorder">Sıranı dəyiş</string>
+    <string name="server_reorder_done">Hazırdır</string>
+    <string name="server_search">Server tap</string>
+</resources>

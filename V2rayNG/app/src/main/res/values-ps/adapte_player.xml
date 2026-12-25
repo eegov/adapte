@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_add_subscription">ګډون ور زیات کړئ</string>
+    <string name="player_check_connection">نښلون وګورئ</string>
+    <string name="player_check_ping">وګورئ</string>
+    <string name="player_choose_server">سرور وټاکئ</string>
+    <string name="player_collapse_list">لړلیک راټول کړئ</string>
+    <string name="player_connect">ونښلوئ</string>
+    <string name="player_connected">نښلول شوی</string>
+    <string name="player_connecting">نښلول کیږي…</string>
+    <string name="player_disconnect">بېل کړئ</string>
+    <string name="player_hint_auto">که سرور پاتې راشي، بل به ومومو</string>
+    <string name="player_hint_pinned">که سرور پاتې هم راشي، پر همدې به پاتې شو</string>
+    <string name="player_mode_enable">اتومات چالان کړئ</string>
+    <string name="player_mode_find">بدیل ومومئ</string>
+    <string name="player_mode_inactive">اتومات فعال نه دی</string>
+    <string name="player_no_reply">سرور ځواب نه ورکوي</string>
+    <string name="player_no_servers">هېڅ سرور نشته</string>
+    <string name="player_no_servers_hint">د پیل لپاره ګډون ور زیات کړئ</string>
+    <string name="player_not_selected">سرور نه دی ټاکل شوی</string>
+    <string name="player_off">بېل شوی</string>
+    <string name="player_ping_group">د ټولې ډلې ځنډ وګورئ</string>
+    <string name="player_ping_none">ځواب نشته</string>
+    <string name="player_searching">ځواب نه ورکوي، بدیل لټوو</string>
+    <string name="player_servers">سرورونه</string>
+    <string name="server_actions">د سرور کړنې</string>
+    <string name="server_group_empty">دلته لا څه نشته. په اصلي سکرین کې د + تڼۍ سره ګډون ور زیات کړئ.</string>
+    <string name="server_move_down">ښکته یې کړئ</string>
+    <string name="server_move_up">پورته یې کړئ</string>
+    <string name="server_nothing_found">هېڅ ونه موندل شول</string>
+    <string name="server_reorder">ترتیب بدل کړئ</string>
+    <string name="server_reorder_done">بشپړ شو</string>
+    <string name="server_search">سرور ومومئ</string>
+</resources>

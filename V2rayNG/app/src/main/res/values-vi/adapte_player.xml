@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_add_subscription">Thêm gói đăng ký</string>
+    <string name="player_check_connection">Kiểm tra kết nối</string>
+    <string name="player_check_ping">Kiểm tra</string>
+    <string name="player_choose_server">Chọn máy chủ</string>
+    <string name="player_collapse_list">Thu gọn danh sách</string>
+    <string name="player_connect">Kết nối</string>
+    <string name="player_connected">Đã kết nối</string>
+    <string name="player_connecting">Đang kết nối…</string>
+    <string name="player_disconnect">Ngắt kết nối</string>
+    <string name="player_hint_auto">Nếu máy chủ hỏng, chúng tôi sẽ tìm máy chủ khác</string>
+    <string name="player_hint_pinned">Vẫn giữ máy chủ này ngay cả khi nó hỏng</string>
+    <string name="player_mode_enable">Bật Tự động</string>
+    <string name="player_mode_find">Tìm máy chủ thay thế</string>
+    <string name="player_mode_inactive">Tự động không hoạt động</string>
+    <string name="player_no_reply">Máy chủ không phản hồi</string>
+    <string name="player_no_servers">Không có máy chủ</string>
+    <string name="player_no_servers_hint">Thêm gói đăng ký để bắt đầu</string>
+    <string name="player_not_selected">Chưa chọn máy chủ</string>
+    <string name="player_off">Đã ngắt kết nối</string>
+    <string name="player_ping_group">Kiểm tra độ trễ của cả nhóm</string>
+    <string name="player_ping_none">không phản hồi</string>
+    <string name="player_searching">Không phản hồi, đang tìm máy chủ thay thế</string>
+    <string name="player_servers">Máy chủ</string>
+    <string name="server_actions">Thao tác với máy chủ</string>
+    <string name="server_group_empty">Chưa có gì ở đây. Hãy thêm gói đăng ký bằng nút + trên màn hình chính.</string>
+    <string name="server_move_down">Chuyển xuống</string>
+    <string name="server_move_up">Chuyển lên</string>
+    <string name="server_nothing_found">Không tìm thấy gì</string>
+    <string name="server_reorder">Thay đổi thứ tự</string>
+    <string name="server_reorder_done">Xong</string>
+    <string name="server_search">Tìm máy chủ</string>
+</resources>

@@ -103,6 +103,17 @@ object CoreServiceManager {
     private var generation = Any()
     @Volatile
     private var stopRequested = false
+
+    private val sessionClock = SessionClock()
+
+    /**
+     * `SystemClock.elapsedRealtime()` of when the current session was switched on, zero while stopped.
+     * Kept across auto-switches, network handovers, and restarts triggered by switching servers.
+     */
+    internal val startedAt: Long
+        get() = sessionClock.startedAt
+
+    internal fun onStartFailed() = sessionClock.onStartFailed()
     @Volatile
     internal var runningVpn: RunningVpn? = null
         private set
@@ -207,14 +218,25 @@ object CoreServiceManager {
         val previousReceivers = synchronized(publicationLock) {
             generation = startGen
             stopRequested = false
+            sessionClock.onStart(SystemClock.elapsedRealtime())
             serviceReceivers.also { serviceReceivers = null }
         }
         previousReceivers?.unregister()
 
         try {
-            return doStartCoreLoop(service, vpnInterface, startGen)
+            val started = doStartCoreLoop(service, vpnInterface, startGen)
+            if (!started) {
+                synchronized(publicationLock) {
+                    if (generation === startGen && !stopRequested) sessionClock.onStartFailed()
+                }
+            }
+            return started
         } catch (e: Exception) {
-            val shouldReport = synchronized(publicationLock) { generation === startGen && !stopRequested }
+            val shouldReport = synchronized(publicationLock) {
+                val active = generation === startGen && !stopRequested
+                if (active) sessionClock.onStartFailed()
+                active
+            }
             if (shouldReport) {
                 val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
                 LogUtil.e(AppConfig.TAG, "StartCore-Manager: $message", e)
@@ -380,6 +402,7 @@ object CoreServiceManager {
             currentVpnInterface = null
             publishedGuid = null
             runningVpn = null
+            sessionClock.onCoreStopped()
             monitor = networkMonitor
             dialer = browserDialer.also { browserDialer = null }
         }
@@ -457,7 +480,8 @@ object CoreServiceManager {
     }
 
     private fun runningProfile(guid: String, autoSwitch: Boolean = false) = RunningProfile(
-        guid, autoSwitch, runningVpn?.takeIf { it.guid == guid }?.let { AutoTierScope.fingerprint(it.config) }
+        guid, autoSwitch, runningVpn?.takeIf { it.guid == guid }?.let { AutoTierScope.fingerprint(it.config) },
+        startedAt
     )
 
     internal fun switchVpnProfile(
@@ -491,7 +515,7 @@ object CoreServiceManager {
                     }
                     currentConfig = next.config
                     runningVpn = next
-                    NotificationManager.showNotification(next.config)
+                    NotificationManager.showNotification(next.config, replaced = expected.config)
                     NotificationManager.startSpeedNotification()
                     publishedGuid = target
                     MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(target, autoSwitch = true))
@@ -866,6 +890,7 @@ object CoreServiceManager {
 
                 AppConfig.MSG_STATE_STOP -> {
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Stop service")
+                    sessionClock.onExplicitStop()
                     serviceControl.stopService()
                 }
 
@@ -875,12 +900,15 @@ object CoreServiceManager {
                     // daemon before stopping it instead of relying on possibly stale UI state.
                     if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
 
+                    sessionClock.onRestartRequested(SystemClock.elapsedRealtime())
                     val pendingResult = goAsync()
                     CoroutineScope(Dispatchers.Default).launch {
                         try {
                             serviceControl.stopService()
                             delay(500L)
-                            LauncherManager.startService(serviceControl.getService())
+                            if (!LauncherManager.startService(serviceControl.getService())) {
+                                sessionClock.onStartFailed()
+                            }
                         } finally {
                             pendingResult.finish()
                         }

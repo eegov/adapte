@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_add_subscription">ازاف کردن اشتراک</string>
+    <string name="player_check_connection">واجۊری منپیز</string>
+    <string name="player_check_ping">واجۊری</string>
+    <string name="player_choose_server">پسند سرور</string>
+    <string name="player_collapse_list">بستن نومگه</string>
+    <string name="player_connect">منپیز</string>
+    <string name="player_connected">منپیز وابی</string>
+    <string name="player_connecting">هونی منپیز ابۊ…</string>
+    <string name="player_disconnect">قت منپیز</string>
+    <string name="player_hint_auto">ار سرور ز کار وست، یکی دیه اجۊریم</string>
+    <string name="player_hint_pinned">ار سرور ز کار وستس هم سر هی سرور ایمهنیم</string>
+    <string name="player_mode_enable">ر وندن خوتکار</string>
+    <string name="player_mode_find">جۊستن جاگۊزین</string>
+    <string name="player_mode_inactive">خوتکار فعال نؽ</string>
+    <string name="player_no_reply">سرور جواو نؽده</string>
+    <string name="player_no_servers">سروری نؽ</string>
+    <string name="player_no_servers_hint">سی شرۊ ی اشتراک ازاف کۊنین</string>
+    <string name="player_not_selected">سروری پسند نوابیڌه</string>
+    <string name="player_off">قت وابیڌه</string>
+    <string name="player_ping_group">واجۊری تئخیر پوی جرگه</string>
+    <string name="player_ping_none">بؽ جواو</string>
+    <string name="player_searching">جواو نؽده، هونی جاگۊزین اجۊریم</string>
+    <string name="player_servers">سرورا</string>
+    <string name="server_actions">کارا سرور</string>
+    <string name="server_group_empty">هنی چی ایچو نؽ. وا دوگمه + من بلگه اسلی اشتراک ازاف کۊنین.</string>
+    <string name="server_move_down">بردن و لم</string>
+    <string name="server_move_up">بردن و رۊ</string>
+    <string name="server_nothing_found">هیچی نجۊسته نوابی</string>
+    <string name="server_reorder">آلشت ترتیب</string>
+    <string name="server_reorder_done">انجوم وابی</string>
+    <string name="server_search">جۊستن سرور</string>
+</resources>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_add_subscription">添加订阅</string>
+    <string name="player_check_connection">检测连接</string>
+    <string name="player_check_ping">检测</string>
+    <string name="player_choose_server">选择服务器</string>
+    <string name="player_collapse_list">收起列表</string>
+    <string name="player_connect">连接</string>
+    <string name="player_connected">已连接</string>
+    <string name="player_connecting">正在连接…</string>
+    <string name="player_disconnect">断开连接</string>
+    <string name="player_hint_auto">如果服务器失效，我们会找到另一个</string>
+    <string name="player_hint_pinned">即使服务器失效，也会留在此服务器</string>
+    <string name="player_mode_enable">开启自动</string>
+    <string name="player_mode_find">寻找替代</string>
+    <string name="player_mode_inactive">自动未生效</string>
+    <string name="player_no_reply">服务器无响应</string>
+    <string name="player_no_servers">没有服务器</string>
+    <string name="player_no_servers_hint">添加订阅即可开始</string>
+    <string name="player_not_selected">未选择服务器</string>
+    <string name="player_off">未连接</string>
+    <string name="player_ping_group">检测整个分组的延迟</string>
+    <string name="player_ping_none">无响应</string>
+    <string name="player_searching">无响应，正在寻找替代</string>
+    <string name="player_servers">服务器</string>
+    <string name="server_actions">服务器操作</string>
+    <string name="server_group_empty">这里还是空的。请用主屏幕上的 + 按钮添加订阅。</string>
+    <string name="server_move_down">下移</string>
+    <string name="server_move_up">上移</string>
+    <string name="server_nothing_found">未找到任何内容</string>
+    <string name="server_reorder">更改顺序</string>
+    <string name="server_reorder_done">完成</string>
+    <string name="server_search">查找服务器</string>
+</resources>
