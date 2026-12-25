@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_action_disconnect">Ngắt kết nối</string>
+    <string name="notification_action_servers">Máy chủ</string>
+    <string name="notification_connected">Đã kết nối</string>
+    <string name="notification_searching">Đang tìm máy chủ khác</string>
+    <string name="notification_unresponsive">%1$s không phản hồi</string>
+    <string name="notification_switched">Đã chuyển từ %1$s</string>
+</resources>

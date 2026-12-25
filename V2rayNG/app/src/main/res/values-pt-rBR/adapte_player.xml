@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_add_subscription">Adicionar assinatura</string>
+    <string name="player_check_connection">Verificar a conexão</string>
+    <string name="player_check_ping">Verificar</string>
+    <string name="player_choose_server">Escolher servidor</string>
+    <string name="player_collapse_list">Recolher a lista</string>
+    <string name="player_connect">Conectar</string>
+    <string name="player_connected">Conectado</string>
+    <string name="player_connecting">Conectando…</string>
+    <string name="player_disconnect">Desconectar</string>
+    <string name="player_hint_auto">Se o servidor falhar, encontraremos outro</string>
+    <string name="player_hint_pinned">Ficaremos neste servidor mesmo se ele falhar</string>
+    <string name="player_mode_enable">Ativar Auto</string>
+    <string name="player_mode_find">Encontrar substituto</string>
+    <string name="player_mode_inactive">Auto não está ativo</string>
+    <string name="player_no_reply">O servidor não responde</string>
+    <string name="player_no_servers">Nenhum servidor</string>
+    <string name="player_no_servers_hint">Adicione uma assinatura para começar</string>
+    <string name="player_not_selected">Nenhum servidor selecionado</string>
+    <string name="player_off">Desconectado</string>
+    <string name="player_ping_group">Verificar a latência de todo o grupo</string>
+    <string name="player_ping_none">sem resposta</string>
+    <string name="player_searching">Não responde, procurando substituto</string>
+    <string name="player_servers">Servidores</string>
+    <string name="server_actions">Ações do servidor</string>
+    <string name="server_group_empty">Ainda não há nada aqui. Adicione uma assinatura com o botão + na tela principal.</string>
+    <string name="server_move_down">Mover para baixo</string>
+    <string name="server_move_up">Mover para cima</string>
+    <string name="server_nothing_found">Nada encontrado</string>
+    <string name="server_reorder">Alterar ordem</string>
+    <string name="server_reorder_done">Concluído</string>
+    <string name="server_search">Encontrar servidor</string>
+</resources>

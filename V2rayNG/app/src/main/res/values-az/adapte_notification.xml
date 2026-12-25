@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_action_disconnect">Bağlantını kəs</string>
+    <string name="notification_action_servers">Serverlər</string>
+    <string name="notification_connected">Qoşuldu</string>
+    <string name="notification_searching">Başqa server axtarılır</string>
+    <string name="notification_unresponsive">%1$s cavab vermir</string>
+    <string name="notification_switched">%1$s əvəz olundu</string>
+</resources>

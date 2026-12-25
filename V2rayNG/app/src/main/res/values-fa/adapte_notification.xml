@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_action_disconnect">قطع اتصال</string>
+    <string name="notification_action_servers">سرورها</string>
+    <string name="notification_connected">متصل شد</string>
+    <string name="notification_searching">در حال یافتن سرور دیگر</string>
+    <string name="notification_unresponsive">%1$s پاسخ نمی‌دهد</string>
+    <string name="notification_switched">جایگزین %1$s شد</string>
+</resources>

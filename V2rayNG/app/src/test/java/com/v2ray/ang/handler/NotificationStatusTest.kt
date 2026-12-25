@@ -3,46 +3,158 @@ package com.v2ray.ang.handler
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class NotificationStatusTest {
+    private val de = "\uD83C\uDDE9\uD83C\uDDEA"
+    private val fi = "\uD83C\uDDEB\uD83C\uDDEE"
+
+    private val texts = NotificationTexts(
+        appName = "Adapté",
+        starting = "Starting…",
+        connected = "Connected",
+        searching = "Looking for another server",
+        unresponsive = { "$it is not responding" },
+        switched = { "Switched from $it" },
+    )
+
     @Test
-    fun titleRequiresConfirmationAndSearchKeepsProfileAndTraffic() {
-        val starting = NotificationStatus(profile = "Test")
-        assertEquals("Starting", starting.title("Starting", "Connected"))
-        val connected = starting.copy(connected = true, speed = "4 KB/s")
-        assertEquals("Connected", connected.title("Starting", "Connected"))
-        val searching = connected.copy(search = "Searching")
-        assertEquals("Searching", searching.title("Starting", "Connected"))
-        assertEquals("Test\n4 KB/s", searching.expanded)
-        assertEquals("Test", searching.withoutSpeed().expanded)
+    fun `starting state shows server name without flag and starting text`() {
+        val status = NotificationStatus(profile = "$de Frankfurt")
+        assertEquals(NotificationLines("Frankfurt", "Starting…"), status.lines(1_000L, texts))
+        assertEquals("DE", status.flagCode)
     }
 
     @Test
-    fun `idle counters survive a notification rebuild even if the next zero sample is skipped`() {
-        val idle = NotificationStatus(speed = "0 B/s", idle = true)
-        assertEquals("0 B/s", idle.onProfileChange().text)
+    fun `connected state shows Connected without speed and speed line once sampled`() {
+        val connected = NotificationStatus(profile = "$de Frankfurt", connected = true)
+        assertEquals(NotificationLines("Frankfurt", "Connected"), connected.lines(1_000L, texts))
+
+        val withSpeed = connected.copy(speed = "↓ 2.4 MB/s   ↑ 180.0 KB/s")
+        assertEquals(
+            NotificationLines("Frankfurt", "↓ 2.4 MB/s   ↑ 180.0 KB/s"),
+            withSpeed.lines(1_000L, texts),
+        )
     }
 
     @Test
-    fun `search and counters remain visible together until search finishes`() {
-        val status = NotificationStatus(search = "Searching", speed = "4 KB/s")
-        assertEquals("Searching\n4 KB/s", status.text)
-        assertEquals("4 KB/s", status.copy(search = null).text)
-        assertEquals("Searching", status.onProfileChange().text)
+    fun `searching overrides connected and switched states`() {
+        val searching = NotificationStatus(
+            searching = true,
+            profile = "$de Frankfurt",
+            connected = true,
+            speed = "↓ 4.0 KB/s   ↑ 0.0 B/s",
+            switchedFrom = "$fi Helsinki",
+            switchedUntil = 60_000L,
+        )
+        assertEquals(
+            NotificationLines("Frankfurt is not responding", "Looking for another server"),
+            searching.lines(5_000L, texts),
+        )
     }
 
     @Test
-    fun `screen off clears the idle marker without losing the search`() {
-        val paused = NotificationStatus(search = "Searching", speed = "0 B/s", idle = true).withoutSpeed()
+    fun `auto switch shows previous server name without flag for a minute then returns to normal`() {
+        val switched = NotificationStatus(
+            profile = "$fi Helsinki",
+            connected = true,
+            speed = "↓ 1.2 MB/s   ↑ 64.0 KB/s",
+            switchedFrom = "$de Frankfurt",
+            switchedUntil = 70_000L,
+        )
+        assertEquals(NotificationLines("Helsinki", "Switched from Frankfurt"), switched.lines(10_000L, texts))
+        assertEquals(NotificationLines("Helsinki", "Switched from Frankfurt"), switched.lines(69_999L, texts))
+        assertEquals(
+            NotificationLines("Helsinki", "↓ 1.2 MB/s   ↑ 64.0 KB/s"),
+            switched.lines(70_000L, texts),
+        )
+        assertEquals(
+            NotificationLines("Helsinki", "Connected"),
+            switched.withoutSpeed().lines(70_000L, texts),
+        )
+    }
+
+    @Test
+    fun `missing profile falls back to app name`() {
+        val starting = NotificationStatus()
+        assertEquals(NotificationLines("Adapté", "Starting…"), starting.lines(1_000L, texts))
+        assertNull(starting.flagCode)
+
+        val connected = starting.copy(connected = true)
+        assertEquals(NotificationLines("Adapté", "Connected"), connected.lines(1_000L, texts))
+    }
+
+    @Test
+    fun `profile containing only a flag keeps the original text as title`() {
+        val status = NotificationStatus(profile = de, connected = true)
+        assertEquals("DE", status.flagCode)
+        assertEquals(NotificationLines(de, "Connected"), status.lines(1_000L, texts))
+    }
+
+    @Test
+    fun `idle counters survive a profile change while active counters clear`() {
+        val idle = NotificationStatus(profile = "A", connected = true, speed = "↓ 0.0 B/s   ↑ 0.0 B/s", idle = true)
+        assertEquals("↓ 0.0 B/s   ↑ 0.0 B/s", idle.onProfileChange().speed)
+
+        val active = NotificationStatus(profile = "A", connected = true, speed = "↓ 4.0 KB/s   ↑ 1.0 KB/s")
+        assertNull(active.onProfileChange().speed)
+        assertNull(NotificationStatus().speed)
+    }
+
+    @Test
+    fun `withoutSpeed clears speed and idle while keeping search and switch notice`() {
+        val paused = NotificationStatus(
+            searching = true,
+            profile = "$de Frankfurt",
+            connected = true,
+            speed = "↓ 0.0 B/s   ↑ 0.0 B/s",
+            idle = true,
+            switchedFrom = "$fi Helsinki",
+            switchedUntil = 60_000L,
+        ).withoutSpeed()
         assertFalse(paused.idle)
-        assertEquals("Searching", paused.text)
-        assertNull(paused.copy(search = null).text)
+        assertNull(paused.speed)
+        assertEquals(
+            NotificationLines("Frankfurt is not responding", "Looking for another server"),
+            paused.lines(5_000L, texts),
+        )
+        assertEquals(
+            NotificationLines("Frankfurt", "Switched from Helsinki"),
+            paused.copy(searching = false).lines(5_000L, texts),
+        )
     }
 
     @Test
-    fun `new profiles never inherit the previous transfer rate`() {
-        assertNull(NotificationStatus(speed = "4 KB/s").onProfileChange().text)
-        assertNull(NotificationStatus().text)
+    fun `start wall time stays constant across server switches and rejects invalid values`() {
+        val startedAt = 10_000L
+        val beforeSwitch = NotificationClock.startWallTime(startedAt, elapsedNow = 25_000L, wallNow = 1_700_000_025_000L)
+        val afterSwitch = NotificationClock.startWallTime(startedAt, elapsedNow = 85_000L, wallNow = 1_700_000_085_000L)
+        assertEquals(1_700_000_010_000L, beforeSwitch)
+        assertEquals(beforeSwitch, afterSwitch)
+
+        assertNull(NotificationClock.startWallTime(0L, elapsedNow = 25_000L, wallNow = 1_700_000_025_000L))
+        assertNull(NotificationClock.startWallTime(-5L, elapsedNow = 25_000L, wallNow = 1_700_000_025_000L))
+        assertNull(NotificationClock.startWallTime(30_000L, elapsedNow = 25_000L, wallNow = 1_700_000_025_000L))
+    }
+
+    @Test
+    fun `speed is hidden during search and active switch notice and expired switch clears cleanly`() {
+        val switched = NotificationStatus(
+            profile = "$fi Helsinki",
+            connected = true,
+            switchedFrom = "$de Frankfurt",
+            switchedUntil = 70_000L,
+        )
+        assertTrue(switched.isSpeedHidden(69_999L))
+        assertFalse(switched.isSpeedHidden(70_000L))
+        assertEquals(switched, switched.clearExpiredSwitch(69_999L))
+
+        val cleared = switched.clearExpiredSwitch(70_000L)
+        assertNull(cleared.switchedFrom)
+        assertEquals(0L, cleared.switchedUntil)
+        assertFalse(cleared.isSpeedHidden(70_000L))
+
+        assertTrue(cleared.copy(searching = true).isSpeedHidden(70_000L))
     }
 }

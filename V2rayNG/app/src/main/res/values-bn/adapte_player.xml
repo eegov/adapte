@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_add_subscription">সাবস্ক্রিপশন যোগ করুন</string>
+    <string name="player_check_connection">সংযোগ পরীক্ষা করুন</string>
+    <string name="player_check_ping">পরীক্ষা করুন</string>
+    <string name="player_choose_server">সার্ভার বেছে নিন</string>
+    <string name="player_collapse_list">তালিকা গুটিয়ে নিন</string>
+    <string name="player_connect">সংযোগ করুন</string>
+    <string name="player_connected">সংযুক্ত</string>
+    <string name="player_connecting">সংযোগ হচ্ছে…</string>
+    <string name="player_disconnect">সংযোগ বিচ্ছিন্ন করুন</string>
+    <string name="player_hint_auto">সার্ভার কাজ না করলে আমরা অন্যটি খুঁজে নেব</string>
+    <string name="player_hint_pinned">সার্ভার কাজ না করলেও এটিতেই থাকব</string>
+    <string name="player_mode_enable">অটো চালু করুন</string>
+    <string name="player_mode_find">বিকল্প খুঁজুন</string>
+    <string name="player_mode_inactive">অটো কার্যকর নয়</string>
+    <string name="player_no_reply">সার্ভার সাড়া দিচ্ছে না</string>
+    <string name="player_no_servers">কোনো সার্ভার নেই</string>
+    <string name="player_no_servers_hint">শুরু করতে সাবস্ক্রিপশন যোগ করুন</string>
+    <string name="player_not_selected">সার্ভার বেছে নেওয়া হয়নি</string>
+    <string name="player_off">সংযোগ বিচ্ছিন্ন</string>
+    <string name="player_ping_group">পুরো গ্রুপের বিলম্ব পরীক্ষা করুন</string>
+    <string name="player_ping_none">উত্তর নেই</string>
+    <string name="player_searching">সাড়া নেই, বিকল্প খোঁজা হচ্ছে</string>
+    <string name="player_servers">সার্ভার</string>
+    <string name="server_actions">সার্ভারের কাজ</string>
+    <string name="server_group_empty">এখানে এখনো কিছু নেই। প্রধান স্ক্রিনের + বোতাম দিয়ে সাবস্ক্রিপশন যোগ করুন।</string>
+    <string name="server_move_down">নিচে সরান</string>
+    <string name="server_move_up">উপরে সরান</string>
+    <string name="server_nothing_found">কিছু পাওয়া যায়নি</string>
+    <string name="server_reorder">ক্রম পরিবর্তন করুন</string>
+    <string name="server_reorder_done">সম্পন্ন</string>
+    <string name="server_search">সার্ভার খুঁজুন</string>
+</resources>

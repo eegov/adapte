@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_add_subscription">إضافة اشتراك</string>
+    <string name="player_check_connection">فحص الاتصال</string>
+    <string name="player_check_ping">فحص</string>
+    <string name="player_choose_server">اختيار خادم</string>
+    <string name="player_collapse_list">طي القائمة</string>
+    <string name="player_connect">اتصال</string>
+    <string name="player_connected">متصل</string>
+    <string name="player_connecting">جارٍ الاتصال…</string>
+    <string name="player_disconnect">قطع الاتصال</string>
+    <string name="player_hint_auto">إذا تعطّل الخادم فسنجد غيره</string>
+    <string name="player_hint_pinned">سنبقى على هذا الخادم حتى لو تعطّل</string>
+    <string name="player_mode_enable">تشغيل التلقائي</string>
+    <string name="player_mode_find">البحث عن بديل</string>
+    <string name="player_mode_inactive">التلقائي غير فعّال</string>
+    <string name="player_no_reply">الخادم لا يستجيب</string>
+    <string name="player_no_servers">لا توجد خوادم</string>
+    <string name="player_no_servers_hint">أضف اشتراكًا للبدء</string>
+    <string name="player_not_selected">لم يتم اختيار خادم</string>
+    <string name="player_off">غير متصل</string>
+    <string name="player_ping_group">فحص زمن الاستجابة للمجموعة كلها</string>
+    <string name="player_ping_none">لا رد</string>
+    <string name="player_searching">لا يستجيب، نبحث عن بديل</string>
+    <string name="player_servers">الخوادم</string>
+    <string name="server_actions">إجراءات الخادم</string>
+    <string name="server_group_empty">لا يوجد شيء هنا بعد. أضف اشتراكًا بزر + في الشاشة الرئيسية.</string>
+    <string name="server_move_down">نقل لأسفل</string>
+    <string name="server_move_up">نقل لأعلى</string>
+    <string name="server_nothing_found">لم يتم العثور على شيء</string>
+    <string name="server_reorder">تغيير الترتيب</string>
+    <string name="server_reorder_done">تم</string>
+    <string name="server_search">البحث عن خادم</string>
+</resources>

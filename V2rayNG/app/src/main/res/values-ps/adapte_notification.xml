@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_action_disconnect">پرې کول</string>
+    <string name="notification_action_servers">سرورونه</string>
+    <string name="notification_connected">وصل شو</string>
+    <string name="notification_searching">د بل سرور لټون روان دی</string>
+    <string name="notification_unresponsive">%1$s ځواب نه ورکوي</string>
+    <string name="notification_switched">له %1$s څخه بدل شو</string>
+</resources>

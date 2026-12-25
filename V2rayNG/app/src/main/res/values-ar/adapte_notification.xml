@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_action_disconnect">قطع الاتصال</string>
+    <string name="notification_action_servers">الخوادم</string>
+    <string name="notification_connected">متصل</string>
+    <string name="notification_searching">جارٍ البحث عن خادم آخر</string>
+    <string name="notification_unresponsive">%1$s لا يستجيب</string>
+    <string name="notification_switched">تم التبديل من %1$s</string>
+</resources>

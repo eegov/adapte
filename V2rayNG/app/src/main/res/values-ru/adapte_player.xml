@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_add_subscription">Добавить подписку</string>
+    <string name="player_check_connection">Проверить соединение</string>
+    <string name="player_check_ping">Проверить</string>
+    <string name="player_choose_server">Выбрать сервер</string>
+    <string name="player_collapse_list">Свернуть список</string>
+    <string name="player_connect">Подключить</string>
+    <string name="player_connected">Подключено</string>
+    <string name="player_connecting">Подключаемся…</string>
+    <string name="player_disconnect">Отключить</string>
+    <string name="player_hint_auto">Если сервер откажет, найдём другой</string>
+    <string name="player_hint_pinned">Останемся на этом сервере, даже если он откажет</string>
+    <string name="player_mode_enable">Включить Авто</string>
+    <string name="player_mode_find">Найти замену</string>
+    <string name="player_mode_inactive">Авто не действует</string>
+    <string name="player_no_reply">Сервер не отвечает</string>
+    <string name="player_no_servers">Нет серверов</string>
+    <string name="player_no_servers_hint">Добавь подписку, чтобы начать</string>
+    <string name="player_not_selected">Сервер не выбран</string>
+    <string name="player_off">Отключено</string>
+    <string name="player_ping_group">Проверить задержку всей группы</string>
+    <string name="player_ping_none">нет ответа</string>
+    <string name="player_searching">Не отвечает, ищем замену</string>
+    <string name="player_servers">Серверы</string>
+    <string name="server_actions">Действия с сервером</string>
+    <string name="server_group_empty">Здесь пока пусто. Добавь подписку кнопкой + на главном экране.</string>
+    <string name="server_move_down">Переместить ниже</string>
+    <string name="server_move_up">Переместить выше</string>
+    <string name="server_nothing_found">Ничего не нашлось</string>
+    <string name="server_reorder">Изменить порядок</string>
+    <string name="server_reorder_done">Готово</string>
+    <string name="server_search">Найти сервер</string>
+</resources>

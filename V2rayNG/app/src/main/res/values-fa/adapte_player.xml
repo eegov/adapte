@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_add_subscription">افزودن اشتراک</string>
+    <string name="player_check_connection">بررسی اتصال</string>
+    <string name="player_check_ping">بررسی</string>
+    <string name="player_choose_server">انتخاب سرور</string>
+    <string name="player_collapse_list">بستن فهرست</string>
+    <string name="player_connect">اتصال</string>
+    <string name="player_connected">متصل</string>
+    <string name="player_connecting">در حال اتصال…</string>
+    <string name="player_disconnect">قطع اتصال</string>
+    <string name="player_hint_auto">اگر سرور از کار بیفتد، سرور دیگری پیدا می‌کنیم</string>
+    <string name="player_hint_pinned">حتی اگر سرور از کار بیفتد، روی همین می‌مانیم</string>
+    <string name="player_mode_enable">روشن کردن خودکار</string>
+    <string name="player_mode_find">یافتن جایگزین</string>
+    <string name="player_mode_inactive">خودکار فعال نیست</string>
+    <string name="player_no_reply">سرور پاسخ نمی‌دهد</string>
+    <string name="player_no_servers">سروری وجود ندارد</string>
+    <string name="player_no_servers_hint">برای شروع یک اشتراک اضافه کنید</string>
+    <string name="player_not_selected">سروری انتخاب نشده</string>
+    <string name="player_off">قطع</string>
+    <string name="player_ping_group">بررسی تأخیر کل گروه</string>
+    <string name="player_ping_none">بدون پاسخ</string>
+    <string name="player_searching">پاسخ نمی‌دهد، در جستجوی جایگزین</string>
+    <string name="player_servers">سرورها</string>
+    <string name="server_actions">کارهای سرور</string>
+    <string name="server_group_empty">هنوز چیزی اینجا نیست. با دکمه + در صفحه اصلی اشتراک اضافه کنید.</string>
+    <string name="server_move_down">انتقال به پایین</string>
+    <string name="server_move_up">انتقال به بالا</string>
+    <string name="server_nothing_found">چیزی پیدا نشد</string>
+    <string name="server_reorder">تغییر ترتیب</string>
+    <string name="server_reorder_done">انجام شد</string>
+    <string name="server_search">یافتن سرور</string>
+</resources>
