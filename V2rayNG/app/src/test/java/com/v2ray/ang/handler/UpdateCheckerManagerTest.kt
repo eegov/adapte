@@ -281,28 +281,44 @@ class UpdateCheckerManagerTest {
 
     @Test
     fun firstAdapteReleaseMatchesEachArmAbiAndOnlyUpdatesOlderVersions() {
-        val base = "https://github.com/eegov/adapte/releases/download/v2.4.9.1"
+        val base = "https://github.com/eegov/adapte/releases/download/v1.0.0"
         val abis = listOf("arm64-v8a", "armeabi-v7a")
         val assets = abis.joinToString { abi ->
-            val file = "Adapte_2.4.9.1_$abi.apk"
+            val file = "Adapte_1.0.0_$abi.apk"
             """{"name":"$file","browser_download_url":"$base/$file"}"""
         }
-        val release = """{"tag_name":"v2.4.9.1","body":"First release","prerelease":false,"assets":[$assets]}"""
+        val release = """{"tag_name":"v1.0.0","body":"First release","prerelease":false,"assets":[$assets]}"""
         FixtureServer(mapOf(LATEST_PATH to (200 to release))).use { server ->
             for (abi in abis) {
-                val update = resolve(false, server.apiUrl, "2.4.9", abi)
+                val update = resolve(false, server.apiUrl, "0.9.9", abi)
                 assertEquals(CheckUpdateStatus.UPDATE_AVAILABLE, update.status)
-                assertEquals("$base/Adapte_2.4.9.1_$abi.apk", update.downloadUrl)
-                val current = resolve(false, server.apiUrl, "2.4.9.1", abi)
+                assertEquals("$base/Adapte_1.0.0_$abi.apk", update.downloadUrl)
+                val current = resolve(false, server.apiUrl, "1.0.0", abi)
                 assertEquals(CheckUpdateStatus.UP_TO_DATE, current.status)
             }
         }
     }
 
     @Test
+    fun adapteVersionsAreComparedNumberByNumber() {
+        val order = listOf("1.0.0", "1.0.1", "1.0.10", "1.1.0", "1.10.0", "2.0.0")
+        for ((i, installed) in order.withIndex()) for ((j, published) in order.withIndex()) {
+            FixtureServer(mapOf(LATEST_PATH to (200 to releaseJson("v$published", "Notes", false)))).use { server ->
+                val expected = if (j > i) CheckUpdateStatus.UPDATE_AVAILABLE else CheckUpdateStatus.UP_TO_DATE
+                assertEquals(expected, resolve(false, server.apiUrl, installed).status, "$installed -> $published")
+            }
+        }
+    }
+
+    @Test
+    fun buildVersionIsAReleaseTagTheUpdateCheckCanRead() {
+        assertTrue(Regex("""\d+\.\d+\.\d+""").matches(BuildConfig.VERSION_NAME), BuildConfig.VERSION_NAME)
+    }
+
+    @Test
     fun subscriptionUsesUpstreamVersionUnlessOverridden() {
         // Compared with the build, not a literal, so an upstream version bump does not break the test.
-        val upstreamVersion = BuildConfig.VERSION_NAME.substringBeforeLast('.')
+        val upstreamVersion = BuildConfig.V2RAYNG_VERSION
         assertTrue(Regex("""\d+\.\d+\.\d+""").matches(upstreamVersion), upstreamVersion)
         for (agent in listOf(null, "CustomAgent")) {
             HttpTargetServer("ok").use { target ->
