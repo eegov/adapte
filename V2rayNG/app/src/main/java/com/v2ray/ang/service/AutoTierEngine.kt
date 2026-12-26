@@ -15,8 +15,12 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.AutoTierSettings
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -26,10 +30,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 
 internal data class TierSignal(val network: Any?, val ready: Boolean, val handover: Long = 0, val pause: Long = 0)
 
-internal data class TierSample(val elapsed: Long, val outcome: ProbeOutcome)
+internal enum class TierDownload(val url: String) {
+    CLOUDFLARE("https://speed.cloudflare.com/__down?bytes=${AutoTierPolicy.SAMPLE_BYTES}"),
+    GOOGLE("https://ajax.googleapis.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js");
+
+    fun other() = if (this == CLOUDFLARE) GOOGLE else CLOUDFLARE
+}
+
+internal data class TierSample(val elapsed: Long, val outcome: ProbeOutcome, val download: TierDownload? = null)
 
 internal data class TierSnapshot(
     val run: Any,
@@ -89,14 +101,17 @@ internal data class TierSnapshot(
 internal interface AutoTierEnv {
     fun snapshot(): TierSnapshot?
     fun eligible(guid: String): ProfileItem?
-    suspend fun measure(workers: CoroutineScope, snapshot: TierSnapshot, guid: String, download: Boolean): TierSample
+    suspend fun measure(
+        workers: CoroutineScope, snapshot: TierSnapshot, guid: String, download: TierDownload?,
+        onData: () -> Unit = {}
+    ): TierSample
     fun switch(snapshot: TierSnapshot, target: String, candidate: ProfileItem, onRestored: () -> Unit, valid: () -> Boolean): Boolean
     fun canCommit(snapshot: TierSnapshot, target: String, candidate: ProfileItem): Boolean
     fun searching(active: Boolean)
     fun isTransientlyUnavailable(): Boolean = false
     fun delayTestUrl(): String = "https://www.gstatic.com/generate_204"
     fun inFlightNativeProbes(): Int = 0
-    fun failed(snapshot: TierSnapshot?, e: Exception) {}
+    fun failed(guid: String?, e: Exception) {}
 }
 
 internal class AutoTierEngine(
@@ -110,6 +125,8 @@ internal class AutoTierEngine(
 ) {
     companion object {
         private const val DISCOVERY_MARGIN_MS = 500L
+        private const val FIRST_BYTE_MS = 900L
+        private const val BODY_IDLE_MS = 1_550L
         private const val RESERVE_HINT_TTL_MS = 10 * 60_000L
         private const val MAX_RESERVE_HINTS = 8
     }
@@ -136,6 +153,19 @@ internal class AutoTierEngine(
     private var networkReadyAt: Long? = null
     private var nextFastReturnAt = 0L
     private var retryingHandoverSearch = false
+    private var alternating = false
+    private var candidateEndpoint = TierDownload.CLOUDFLARE
+    private var retryDue: Long? = null
+    // A core reload can temporarily hide the snapshot without changing the route or the candidate pool.
+    private data class Rotation(
+        val network: Any, val groups: List<TierGroup>, val active: String, val config: ProfileItem,
+        val settings: AutoTierSettings, val checkUrl: String
+    )
+    private var rotation: Rotation? = null
+    private val attempts = TierDownload.entries.associateWith { ConcurrentHashMap.newKeySet<String>() }
+    private var googleCursor = AutoTierPolicy.Cursor()
+    private var cloudflareCursor = policy.cursor
+    private val retryAfter = ConcurrentHashMap<String, Long>()
 
     // Unlike probe measurements, these hints survive handovers within one VPN session.
     // Android Network identifies a live connection. A reconnect gets a new key, even on the same transport.
@@ -281,14 +311,20 @@ internal class AutoTierEngine(
                 policy.invalidateRecovering(keepTimer = true)
                 recoveringConfig = null
                 journal.recovery(policy.nextRecovery, policy.confirming)
-                env.failed(snapshot, e)
+                env.failed(snapshot?.active, e)
                 previous = null
+                sleep(policy.errorDelay)
+                continue
             }
             val now = clock()
             val policyWait = if (networkReadyAt != null && policy.confirming) {
                 (policy.nextRecovery - now).coerceAtLeast(1L)
             } else policy.sleepInterval(now)
-            val waitMs = if (ranking.needsConfirmation) minOf(policyWait, TierRanking.CONFIRM_DELAY_MS) else policyWait
+            val waitMs = when {
+                snapshot != null && policy.inFailure && retryDue != null -> (checkNotNull(retryDue) - now).coerceAtLeast(0)
+                ranking.needsConfirmation -> minOf(policyWait, TierRanking.CONFIRM_DELAY_MS)
+                else -> policyWait
+            }
             val pause = when {
                 switched -> TierWaitReason.SWITCHED
                 policy.confirming && networkReadyAt != null -> TierWaitReason.RECOVERY_CONFIRMATION
@@ -307,6 +343,10 @@ internal class AutoTierEngine(
                     journal.phase(TierPhase.UNKNOWN)
                     previous = null
                     continue
+                } catch (e: Exception) {
+                    env.failed(snapshot.active, e)
+                    previous = null
+                    sleep(policy.errorDelay)
                 }
             } else {
                 if (snapshot != null && pause != null) {
@@ -317,7 +357,19 @@ internal class AutoTierEngine(
         }
     }
 
+    private fun resetRotation() {
+        candidateEndpoint = TierDownload.CLOUDFLARE
+        alternating = false
+        attempts.values.forEach { it.clear() }
+        googleCursor = AutoTierPolicy.Cursor()
+    }
+
     private fun syncSnapshotState(snapshot: TierSnapshot) {
+        val current = Rotation(snapshot.network, snapshot.groups, snapshot.active, snapshot.config, snapshot.settings, snapshot.checkUrl)
+        if (rotation != current) {
+            resetRotation()
+            retryAfter.clear()
+        }
         val networkSwitched = policyNetwork != null && policyNetwork != snapshot.network
         val checkChanged = policyCheckUrl != snapshot.checkUrl
         if (checkChanged || policySettings != snapshot.settings) {
@@ -376,6 +428,9 @@ internal class AutoTierEngine(
                 policy.armImmediateRecovery()
             }
         }
+        if (rotation == current) policy.cursor = cloudflareCursor
+        cloudflareCursor = policy.cursor
+        rotation = current
         previous = snapshot
     }
 
@@ -422,15 +477,7 @@ internal class AutoTierEngine(
                 if (guid == snapshot.active) continue
                 val item = hint?.config ?: env.eligible(guid) ?: continue
                 if (!snapshot.contains(guid, item)) continue
-                val sample = try {
-                    // The same fresh HTTP download checks reachability and 64 KiB for either order.
-                    probe(workers, snapshot, guid, true)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    env.failed(snapshot, e)
-                    return null
-                }
+                val sample = probe(workers, snapshot, guid, TierDownload.CLOUDFLARE)
                 val completedAt = clock()
                 if (!stillCurrent(snapshot)) throw StaleProbe()
                 if (env.eligible(guid) != item) {
@@ -453,8 +500,13 @@ internal class AutoTierEngine(
         testedDownloadMs: MutableMap<String, Long>
     ): HandoverResult = coroutineScope {
         val slots = AutoTierPolicy.MAX_CANDIDATES - env.inFlightNativeProbes() - 1
+        val progress = DownloadProgress()
         val active = async {
-            measure(workers, snapshot, snapshot.active, snapshot.config, true).also(events::add)
+            measure(workers, snapshot, snapshot.active, snapshot.config, true, onData = progress::received)
+                .also {
+                    events.add(it)
+                    if (it.outcome != ProbeOutcome.OK) progress.finished.complete(Unit)
+                }
         }
         val alternative = if (slots >= 2) async {
             handoverCandidate(workers, snapshot, snapshot.groups.take(1))
@@ -470,7 +522,7 @@ internal class AutoTierEngine(
             val request = if (active.isCompleted) snapshot else {
                 snapshot.copy(settings = snapshot.settings.copy(timeoutSeconds = 1))
             }
-            val result = env.measure(workers, request, snapshot.active, true)
+            val result = env.measure(workers, request, snapshot.active, TierDownload.CLOUDFLARE, progress::received)
             val completedAt = clock()
             if (stillCurrent(snapshot) && env.eligible(snapshot.active) == snapshot.config) {
                 journal.probeCompleted(completedAt, result.outcome)
@@ -478,14 +530,27 @@ internal class AutoTierEngine(
             events.add(snapshot.event(snapshot.active, TierEventKind.DOWNLOAD, result.elapsed, result.outcome, wallClock()))
             result.outcome == ProbeOutcome.OK
         }
+        val google = if (snapshot.activeProbe == null) null else async {
+            progress.tryGoogle(workers, snapshot)
+        }
         try {
             if (active.await().outcome == ProbeOutcome.OK || confirmation.await()) {
                 return@coroutineScope HandoverResult(healthy = true)
             }
+            val ready = listOfNotNull(alternative, reserve).filter { it.isCompleted }
+            val saved = when {
+                google == null -> null
+                google.isCompleted -> google.await()
+                progress.googleReceiving -> withinOrNull(1_000L, sleep) { google.await() }
+                else -> null
+            }
+            if (saved != null) {
+                events.add(recordSample(snapshot, snapshot.active, snapshot.config, true, saved))
+                return@coroutineScope HandoverResult(healthy = true)
+            }
             if (!stillCurrent(snapshot)) throw StaleProbe()
             // Prefer a ready primary peer, but never block a usable reserve on a slower peer.
-            for (task in listOfNotNull(alternative, reserve)) {
-                if (!task.isCompleted) continue
+            for (task in ready) {
                 val checked = task.await() ?: continue
                 if (env.eligible(checked.guid) != checked.item) {
                     forgetReserve(snapshot.network, checked.guid)
@@ -499,6 +564,7 @@ internal class AutoTierEngine(
             }
             HandoverResult(healthy = false)
         } finally {
+            google?.cancel()
             confirmation.cancel()
             alternative?.cancel()
             reserve?.cancel()
@@ -506,16 +572,19 @@ internal class AutoTierEngine(
     }
 
     private suspend fun cycle(workers: CoroutineScope, snapshot: TierSnapshot): Boolean {
+        retryDue = null
         val tested = ConcurrentHashMap<String, ProfileItem>()
         val testedDownloadMs = ConcurrentHashMap<String, Long>()
         val recoveryCheckMs = ConcurrentHashMap<String, Long>()
         val candidateVersions = ConcurrentHashMap<String, ProfileItem>()
         val events = ConcurrentLinkedQueue<TierEvent>()
         val confirming = policy.confirming
+        var rescuedByGoogle = false
+        var publishedFailure: TierEvent? = null
         // The backup and preferred checks can now finish in either order.
         fun activeCheckMs(): Long? {
             val check = events.firstOrNull { it.guid == snapshot.active && it.kind == TierEventKind.CHECK } ?: return null
-            return if (check.outcome == ProbeOutcome.OK) check.elapsed else -1L
+            return if (check.outcome == ProbeOutcome.OK) check.elapsed else if (rescuedByGoogle) null else -1L
         }
 
         val recBefore = policy.recoveringGuid
@@ -527,11 +596,18 @@ internal class AutoTierEngine(
         val checkCond = checkCondition(snapshot)
         val fastHandover = networkReadyAt != null && pendingFastRecoveryNetwork == snapshot.network
         val fastRecoveryAt = networkReadyAt?.takeIf { (fastHandover || policy.confirming) && clock() >= nextFastReturnAt }
+        fun finishFastRecovery() {
+            if (pendingFastRecoveryNetwork == snapshot.network) pendingFastRecoveryNetwork = null
+            if (!policy.confirming || fastRecoveryAt == null) networkReadyAt = null
+        }
+
         val handover = if (fastHandover && snapshot.groups.size > 1 && snapshot.active in snapshot.groups.first().profiles) {
             checkHandover(workers, snapshot, events, tested, testedDownloadMs).also {
                 if (!stillCurrent(snapshot)) throw StaleProbe()
             }
         } else null
+        val batchEndpoint = candidateEndpoint
+        val attempted = attempts.getValue(batchEndpoint)
         val policyOutcome = policy.evaluateDecision(
             active = snapshot.active,
             groups = snapshot.groups,
@@ -547,11 +623,35 @@ internal class AutoTierEngine(
                 cache.preferredCandidates(candidates, snapshot.network, env::eligible, checkCond, clock(), maxCheckMs = maxMs)
             },
             handover = handover,
-            fastRecoveryAt = fastRecoveryAt
+            fastRecoveryAt = fastRecoveryAt,
+            attempted = if (batchEndpoint == TierDownload.GOOGLE) attempted else emptySet(),
+            failoverCursor = if (batchEndpoint == TierDownload.GOOGLE) googleCursor else policy.cursor,
+            rescue = {
+                if (snapshot.activeProbe == null) return@evaluateDecision false
+                val due = clock() + policy.errorDelay
+                if (!stillCurrent(snapshot)) throw StaleProbe()
+                // A core reload can cancel the wait. Keep the failed check and consume this handover first.
+                finishFastRecovery()
+                publishedFailure = events.firstOrNull { it.guid == snapshot.active }?.also(journal::add)
+                retryDue = due
+                val saved = withinOrNull((due - clock()).coerceAtLeast(0), sleep) { googleSample(workers, snapshot) }
+                if (!stillCurrent(snapshot)) {
+                    sleep((due - clock()).coerceAtLeast(0))
+                    throw StaleProbe()
+                }
+                if (saved != null) {
+                    events.add(recordSample(snapshot, snapshot.active, snapshot.config, true, saved))
+                    rescuedByGoogle = true
+                }
+                rescuedByGoogle
+            }
         ) { guid, download, purpose ->
             if (!stillCurrent(snapshot)) throw StaleProbe()
-            val item = env.eligible(guid) ?: return@evaluateDecision false
-            if (!snapshot.contains(guid, item)) return@evaluateDecision false
+            val item = env.eligible(guid)
+            if (item == null || !snapshot.contains(guid, item)) {
+                if (purpose == ProbePurpose.FAILOVER) attempted.add(guid)
+                return@evaluateDecision false
+            }
             when (purpose) {
                 ProbePurpose.ACTIVE -> {
                     val result = measure(workers, snapshot, guid, item, download)
@@ -586,9 +686,10 @@ internal class AutoTierEngine(
                 }
 
                 ProbePurpose.FAILOVER -> {
-                    val result = measure(workers, snapshot, guid, item, true)
+                    val result = measure(workers, snapshot, guid, item, true, batchEndpoint)
                     events.add(result)
                     if (!stillCurrent(snapshot)) throw StaleProbe()
+                    attempted.add(guid)
                     val passed = result.outcome == ProbeOutcome.OK && env.eligible(guid) == item
                     if (passed) {
                         tested[guid] = item
@@ -600,15 +701,26 @@ internal class AutoTierEngine(
         }
         if (!stillCurrent(snapshot)) throw StaleProbe()
 
+        if (policyOutcome != null || !policy.inFailure) {
+            resetRotation()
+        } else if (policy.searchingReserve) {
+            if (snapshot.groups.all { group ->
+                    group.profiles.all { id ->
+                        id == snapshot.active || id in attempted || env.eligible(id)?.let { snapshot.contains(id, it) } != true
+                    }
+                }) {
+                alternating = true
+                attempted.clear()
+            }
+            if (alternating) candidateEndpoint = batchEndpoint.other()
+        }
+
         // Carry only the cause of an uninterrupted outage across missed batches.
         // The parallel handover probes still run just once.
         val handoverFailure = policy.inFailure && (handover != null || retryingHandoverSearch)
         retryingHandoverSearch = handoverFailure && policyOutcome == null
-        if (pendingFastRecoveryNetwork == snapshot.network) {
-            pendingFastRecoveryNetwork = null
-        }
+        finishFastRecovery()
         val recAfter = policy.recoveringGuid
-        if (recAfter == null || fastRecoveryAt == null) networkReadyAt = null
         recoveringConfig = if (recAfter != null) {
             candidateVersions[recAfter] ?: recoveringConfig
         } else {
@@ -631,7 +743,7 @@ internal class AutoTierEngine(
         val now = clock()
         if (current == null ||
             policy.inFailure ||
-            (current.kind == TierEventKind.DOWNLOAD && current.outcome != ProbeOutcome.OK) ||
+            current.outcome != ProbeOutcome.OK ||
             confirming ||
             policy.confirming ||
             policy.immediateRecoveryArmed ||
@@ -704,7 +816,7 @@ internal class AutoTierEngine(
             }
         }
 
-        events.forEach(journal::add)
+        events.forEach { if (it !== publishedFailure) journal.add(it) }
         journal.recovery(policy.nextRecovery, policy.confirming)
         if (policy.confirming && !confirming) {
             journal.add(TierEvent(TierEventKind.RECOVERY, time = wallClock()))
@@ -844,7 +956,7 @@ internal class AutoTierEngine(
                             async {
                                 val item = observe(guid) ?: return@async
                                 if (!snapshot.contains(guid, item) || !stillCurrent(snapshot)) return@async
-                                val sample = probe(workers, snapshot, guid, false)
+                                val sample = probe(workers, snapshot, guid, null)
                                 val completedAt = clock()
                                 currentCoroutineContext().ensureActive()
                                 if (stillCurrent(snapshot) && observe(guid) == item) {
@@ -893,9 +1005,9 @@ internal class AutoTierEngine(
     private fun checkCondition(snapshot: TierSnapshot): ProbeCondition =
         ProbeCondition(url = snapshot.checkUrl, timeoutSeconds = snapshot.settings.timeoutSeconds, minKibPerSecond = 0)
 
-    private fun downloadCondition(snapshot: TierSnapshot): ProbeCondition =
+    private fun downloadCondition(snapshot: TierSnapshot, download: TierDownload): ProbeCondition =
         ProbeCondition(
-            url = "https://speed.cloudflare.com/__down?bytes=${AutoTierPolicy.SAMPLE_BYTES}",
+            url = download.url,
             timeoutSeconds = snapshot.settings.timeoutSeconds,
             minKibPerSecond = snapshot.settings.minKibPerSecond
         )
@@ -909,18 +1021,86 @@ internal class AutoTierEngine(
         workers: CoroutineScope,
         snapshot: TierSnapshot,
         guid: String,
-        download: Boolean
+        download: TierDownload?,
+        onData: () -> Unit = {}
     ): TierSample {
+        val retryAt = retryAfter[guid]
+        if (retryAt != null) {
+            if (clock() < retryAt) return TierSample(-1L, ProbeOutcome.ERROR, download)
+            retryAfter.remove(guid, retryAt)
+        }
         val sample = try {
-            env.measure(workers, snapshot, guid, download)
+            env.measure(workers, snapshot, guid, download, onData)
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: StaleProbe) {
             throw e
         } catch (e: Exception) {
             forgetReserve(snapshot.network, guid)
-            throw e
+            if (guid == snapshot.active) throw e
+            env.failed(guid, e)
+            retryAfter[guid] = clock() + policy.errorDelay
+            return TierSample(-1L, ProbeOutcome.ERROR, download)
         }
         if (sample.outcome != ProbeOutcome.OK) forgetReserve(snapshot.network, guid)
         return sample
+    }
+
+    private suspend fun googleSample(
+        workers: CoroutineScope,
+        snapshot: TierSnapshot,
+        onData: () -> Unit = {}
+    ): TierSample? = try {
+        env.measure(workers, snapshot, snapshot.active, TierDownload.GOOGLE, onData)
+            .takeIf { it.outcome == ProbeOutcome.OK }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        env.failed(snapshot.active, e)
+        null
+    }
+
+    private inner class DownloadProgress {
+        val finished = CompletableDeferred<Unit>()
+        private val lastData = AtomicLong(-1L)
+        private val other = AtomicReference<Job?>()
+        @Volatile var googleReceiving = false
+            private set
+
+        fun received() {
+            lastData.set(clock())
+            other.getAndSet(null)?.cancel()
+            googleReceiving = false
+        }
+
+        suspend fun tryGoogle(workers: CoroutineScope, snapshot: TierSnapshot): TierSample? {
+            withinOrNull(FIRST_BYTE_MS, sleep) { finished.await() }
+            while (true) {
+                val last = lastData.get()
+                val remaining = last + BODY_IDLE_MS - clock()
+                if (last >= 0 && remaining > 0) {
+                    sleep(remaining)
+                    continue
+                }
+                if (!stillCurrent(snapshot)) return null
+                val result = try {
+                    coroutineScope {
+                        val job = coroutineContext.job
+                        other.set(job)
+                        try {
+                            if (lastData.get() != last) null
+                            else googleSample(workers, snapshot) { googleReceiving = true }
+                        } finally {
+                            other.compareAndSet(job, null)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    continue
+                }
+                if (result != null || lastData.get() == last) return result
+            }
+        }
     }
 
     private suspend fun measure(
@@ -928,10 +1108,18 @@ internal class AutoTierEngine(
         snapshot: TierSnapshot,
         guid: String,
         item: ProfileItem,
-        download: Boolean
+        download: Boolean,
+        address: TierDownload = TierDownload.CLOUDFLARE,
+        onData: () -> Unit = {}
     ): TierEvent {
         currentCoroutineContext().ensureActive()
-        val sample = probe(workers, snapshot, guid, download)
+        val sample = probe(workers, snapshot, guid, address.takeIf { download }, onData)
+        return recordSample(snapshot, guid, item, download, sample)
+    }
+
+    private suspend fun recordSample(
+        snapshot: TierSnapshot, guid: String, item: ProfileItem, download: Boolean, sample: TierSample
+    ): TierEvent {
         val completedAt = clock()
         currentCoroutineContext().ensureActive()
         if (stillCurrent(snapshot) && env.eligible(guid) == item) {
@@ -941,7 +1129,7 @@ internal class AutoTierEngine(
                 network = snapshot.network,
                 profile = item,
                 method = snapshot.probeMethod(guid, download),
-                condition = if (download) downloadCondition(snapshot) else checkCondition(snapshot),
+                condition = sample.download?.let { downloadCondition(snapshot, it) } ?: checkCondition(snapshot),
                 elapsedMs = sample.elapsed,
                 outcome = sample.outcome,
                 now = clock()
