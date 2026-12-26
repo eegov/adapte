@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="event_when">%1$s, %2$s</string>
+    <string name="event_two_sentences">%1$s. %2$s</string>
+    <string name="event_why">Vì sao máy chủ đổi</string>
+    <string name="event_stopped">%1$s ngừng phản hồi</string>
+    <string name="event_replaced_in">Thay thế trong %1$s</string>
+    <string name="event_moved_to">Đã chuyển sang “%1$s”</string>
+    <string name="event_main_back">Gói đăng ký chính hoạt động trở lại</string>
+    <string name="event_group_back">“%1$s” hoạt động trở lại</string>
+    <string name="event_page">Đổi máy chủ</string>
+    <string name="event_before">Trước khi đổi</string>
+    <string name="event_checks_now">Kiểm tra của chế độ Tự động</string>
+    <string name="log_title">Nhật ký</string>
+    <string name="log_empty">Không có mục nào</string>
+    <string name="backup_note">Bản sao lưu chứa gói đăng ký và máy chủ. Đừng gửi cho người khác.</string>
+    <string name="backup_save_file">Lưu vào tệp</string>
+    <string name="backup_restore_file">Khôi phục từ tệp</string>
+    <string name="backup_share">Chia sẻ bản sao lưu</string>
+    <string name="backup_server">Máy chủ</string>
+    <string name="backup_save">Lưu</string>
+    <string name="backup_restore">Khôi phục</string>
+    <string name="backup_restore_warning">Bản sao lưu sẽ thay thế mọi gói đăng ký, máy chủ và cài đặt. Không thể hoàn tác.</string>
+    <string name="about_licenses">Giấy phép</string>
+    <string name="about_based">Dựa trên v2rayNG</string>
+    <string name="about_app_id">Gói ứng dụng</string>
+</resources>

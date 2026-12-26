@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="event_when">%1$s，%2$s</string>
+    <string name="event_two_sentences">%1$s。%2$s</string>
+    <string name="event_why">伺服器為何切換</string>
+    <string name="event_stopped">%1$s 停止回應</string>
+    <string name="event_replaced_in">%1$s內完成替換</string>
+    <string name="event_moved_to">已切換到「%1$s」</string>
+    <string name="event_main_back">主要訂閱已恢復</string>
+    <string name="event_group_back">「%1$s」已恢復</string>
+    <string name="event_page">伺服器切換</string>
+    <string name="event_before">切換前的記錄</string>
+    <string name="event_checks_now">自動模式檢查</string>
+    <string name="log_title">日誌</string>
+    <string name="log_empty">沒有記錄</string>
+    <string name="backup_note">備份包含訂閱和伺服器，請勿傳送給他人。</string>
+    <string name="backup_save_file">儲存到檔案</string>
+    <string name="backup_restore_file">從檔案還原</string>
+    <string name="backup_share">分享備份</string>
+    <string name="backup_server">伺服器</string>
+    <string name="backup_save">儲存</string>
+    <string name="backup_restore">還原</string>
+    <string name="backup_restore_warning">備份將取代所有訂閱、伺服器和設定。此操作無法復原。</string>
+    <string name="about_licenses">授權條款</string>
+    <string name="about_based">以 v2rayNG 為基礎</string>
+    <string name="about_app_id">應用程式套件</string>
+</resources>

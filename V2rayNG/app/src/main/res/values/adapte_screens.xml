@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="event_when">%1$s, %2$s</string>
+    <string name="event_two_sentences">%1$s. %2$s</string>
+    <string name="event_why">Why the server changed</string>
+    <string name="event_stopped">%1$s stopped responding</string>
+    <string name="event_replaced_in">Replaced in %1$s</string>
+    <string name="event_moved_to">Moved to “%1$s”</string>
+    <string name="event_main_back">The main subscription works again</string>
+    <string name="event_group_back">“%1$s” works again</string>
+    <string name="event_page">Server change</string>
+    <string name="event_before">Before the change</string>
+    <string name="event_checks_now">Auto checks</string>
+    <string name="log_title">Log</string>
+    <string name="log_empty">No entries</string>
+    <string name="backup_note">The backup contains subscriptions and servers. Do not send it to others.</string>
+    <string name="backup_save_file">Save to file</string>
+    <string name="backup_restore_file">Restore from file</string>
+    <string name="backup_share">Share backup</string>
+    <string name="backup_server">Server</string>
+    <string name="backup_save">Save</string>
+    <string name="backup_restore">Restore</string>
+    <string name="backup_restore_warning">The backup will replace all subscriptions, servers and settings. This cannot be undone.</string>
+    <string name="about_licenses">Licenses</string>
+    <string name="about_based">Based on v2rayNG</string>
+    <string name="about_app_id">App package</string>
+</resources>

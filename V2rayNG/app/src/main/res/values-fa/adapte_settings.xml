@@ -24,10 +24,10 @@
     <string name="settings_root_look_sub">پوسته، رنگ‌ها، زبان</string>
     <string name="settings_root_check_sub">مرتب‌سازی و نشانی‌های بررسی</string>
     <string name="settings_root_expert_sub">DNS، پروکسی، هسته، root</string>
-    <string name="settings_root_diag_sub">دلیل تعویض سرور و بررسی‌ها</string>
+    <string name="settings_root_diag_sub">دلیل تعویض سرور و گزارش</string>
     <string name="settings_root_logs">گزارش برنامه</string>
     <string name="settings_root_backup">پشتیبان‌گیری</string>
-    <string name="settings_root_about_sub">Adapté %1$s</string>
+    <string name="settings_root_about_sub">نسخه و به‌روزرسانی‌ها</string>
 
     <string name="settings_conn_title">اتصال</string>
     <string name="settings_conn_start_section">شروع</string>

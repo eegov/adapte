@@ -24,10 +24,10 @@
     <string name="settings_root_look_sub">پوسته، رنگ یل، زوون</string>
     <string name="settings_root_check_sub">مرتب کردن و نشونی یل</string>
     <string name="settings_root_expert_sub">DNS، پروکسی، هسته، root</string>
-    <string name="settings_root_diag_sub">دلیل عوض بیدن سرور و بررسی یل</string>
+    <string name="settings_root_diag_sub">دلیل عوض بیدن سرور و گزارش</string>
     <string name="settings_root_logs">گزارش برنامه</string>
     <string name="settings_root_backup">پشتیبان</string>
-    <string name="settings_root_about_sub">Adapté %1$s</string>
+    <string name="settings_root_about_sub">نسخه و وروزرسانی یل</string>
 
     <string name="settings_conn_title">اتصال</string>
     <string name="settings_conn_start_section">شروع</string>

@@ -102,11 +102,13 @@ Tap the pencil in the selected group or long press its name to edit it. The All 
 
 While the app is open, starting the VPN or switching automatically leaves the list and tab in place. Opening or resuming the app with an active VPN selects the active group, scrolls to the server and highlights it once. From Home this happens when you first open the list. Rotation and returning from another screen preserve your position. Touching the list or searching cancels a pending jump. Long press the pill or use the menu to locate the selected profile manually. This also clears the search.
 
-Open **More → Diagnostics** above the server list and select a subscription on the Servers tab. The regular menu test respects search filters. The report flags partial samples. A separate whole-group test in the same menu preserves saved latencies. Results stay in Home screen memory until the next test. Tap a category to filter rows.
+**Diagnostics** opens from settings or from the **More** menu above the server list. The top of the screen explains why the server changed during the current VPN session: the time, the new server and the reason. Tap a change to see its measurements and the log entries before it. Auto checks, Server tests and the app log are below.
+
+Select a subscription in **Server tests**. The regular menu test respects search filters. The report flags partial samples. A separate whole-group test in the same menu preserves saved latencies. Results stay in Home screen memory until the next test. Tap a category to filter rows.
 
 The report shows faster servers first after a test. Sorting the view by latency is temporary. Turn it off to restore manual order. The menu command to sort by test results saves the new order.
 
-The Auto failover tab in Diagnostics keeps up to 100 events for the current VPN session. It shows when a search began, which server passed and whether the switch succeeded. The next return check time is the earliest possible start.
+**Auto checks** keeps up to 100 events for the current VPN session. It shows when a search began, which server passed and whether the switch succeeded. The next return check time is the earliest possible start.
 
 | Metric | Measurement |
 | --- | --- |
@@ -122,7 +124,7 @@ With IPv6 disabled, Adapté skips IPv6 entries in the **For Android VPN** field 
 
 ## Settings
 
-The icon at the top left of Home opens settings. Phones no longer have a side drawer. The first screen lists subscriptions, Auto, apps, routing, connection, appearance, server check, diagnostics, the app log, backup and updates. DNS, the local proxy, fragmentation, the core, the tunnel and root are under **For advanced users**. The search at the top finds any setting by name. If a change needs a VPN restart, it happens when you return to Home.
+The icon at the top left of Home opens settings. Phones no longer have a side drawer. The first screen lists subscriptions, Auto, apps, routing, connection, appearance, server check, diagnostics, backup and About. The app log opens from Diagnostics, and updates are checked in About. DNS, the local proxy, fragmentation, the core, the tunnel and root are under **For advanced users**. The search at the top finds any setting by name. If a change needs a VPN restart, it happens when you return to Home.
 
 ## Appearance
 
@@ -144,7 +146,7 @@ Announcements from `Announce`, `#announce:` and `#notice:` appear as text. Tap t
 
 ## WebDAV backup
 
-Use HTTPS for WebDAV backups. HTTP can be allowed only for private, link-local and loopback IP addresses and for names ending in `.local`, `.lan` or `.home.arpa`. Adapté asks for confirmation before the first upload or restore over HTTP and again after the address changes. Over HTTP the password and server data travel unencrypted, and away from home they may end up on someone else's network. Redirects from HTTPS to HTTP are not followed. An empty address turns WebDAV off.
+Use HTTPS for WebDAV backups. HTTP can be allowed only for private, link-local and loopback IP addresses and for names ending in `.local`, `.lan` or `.home.arpa`. Adapté asks for confirmation before the first upload or restore over HTTP and again after the address changes. Over HTTP the password and server data travel unencrypted, and away from home they may end up on someone else's network. Redirects from HTTPS to HTTP are not followed. Restoring replaces all subscriptions, servers and settings, so Adapté asks for confirmation every time. An empty address turns WebDAV off.
 
 ## Ideas
 

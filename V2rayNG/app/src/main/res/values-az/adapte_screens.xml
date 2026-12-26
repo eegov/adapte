@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="event_when">%1$s, %2$s</string>
+    <string name="event_two_sentences">%1$s. %2$s</string>
+    <string name="event_why">Server niyə dəyişdi</string>
+    <string name="event_stopped">%1$s cavab vermir</string>
+    <string name="event_replaced_in">Əvəzləmə: %1$s</string>
+    <string name="event_moved_to">«%1$s» qrupuna keçildi</string>
+    <string name="event_main_back">Əsas abunəlik yenidən işləyir</string>
+    <string name="event_group_back">«%1$s» yenidən işləyir</string>
+    <string name="event_page">Server dəyişikliyi</string>
+    <string name="event_before">Dəyişiklikdən əvvəl</string>
+    <string name="event_checks_now">Avto yoxlamaları</string>
+    <string name="log_title">Jurnal</string>
+    <string name="log_empty">Qeyd yoxdur</string>
+    <string name="backup_note">Nüsxədə abunəliklər və serverlər var. Onu başqalarına göndərmə.</string>
+    <string name="backup_save_file">Fayla saxla</string>
+    <string name="backup_restore_file">Fayldan bərpa et</string>
+    <string name="backup_share">Nüsxəni paylaş</string>
+    <string name="backup_server">Server</string>
+    <string name="backup_save">Saxla</string>
+    <string name="backup_restore">Bərpa et</string>
+    <string name="backup_restore_warning">Nüsxə bütün abunəlikləri, serverləri və tənzimləmələri əvəz edəcək. Bunu geri qaytarmaq olmaz.</string>
+    <string name="about_licenses">Lisenziyalar</string>
+    <string name="about_based">v2rayNG əsasında</string>
+    <string name="about_app_id">Tətbiq paketi</string>
+</resources>

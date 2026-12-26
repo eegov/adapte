@@ -24,10 +24,10 @@
     <string name="settings_root_look_sub">Giao diện, màu sắc, ngôn ngữ</string>
     <string name="settings_root_check_sub">Sắp xếp và địa chỉ kiểm tra</string>
     <string name="settings_root_expert_sub">DNS, proxy, lõi, root</string>
-    <string name="settings_root_diag_sub">Lý do đổi máy chủ, kiểm tra</string>
+    <string name="settings_root_diag_sub">Lý do đổi máy chủ, nhật ký</string>
     <string name="settings_root_logs">Nhật ký ứng dụng</string>
     <string name="settings_root_backup">Sao lưu</string>
-    <string name="settings_root_about_sub">Adapté %1$s</string>
+    <string name="settings_root_about_sub">Phiên bản và cập nhật</string>
 
     <string name="settings_conn_title">Kết nối</string>
     <string name="settings_conn_start_section">Khởi động</string>

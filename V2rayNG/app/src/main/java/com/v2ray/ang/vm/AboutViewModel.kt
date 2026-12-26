@@ -9,10 +9,9 @@ import com.v2ray.ang.util.Utils
 
 class AboutViewModel(application: Application) : BaseViewModel(application) {
 
-    val versionText: String by lazy {
-        val libVersion = CoreNativeManager.getLibVersion()
-        "v${BuildConfig.VERSION_NAME} ($libVersion)"
-    }
+    val coreVersion: String by lazy { CoreNativeManager.getLibVersion() }
+
+    val versionText: String by lazy { "v${BuildConfig.VERSION_NAME} ($coreVersion)" }
 
     val appIdText: String = BuildConfig.APPLICATION_ID
 

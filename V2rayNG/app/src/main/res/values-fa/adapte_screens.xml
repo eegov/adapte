@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="event_when">%1$s، %2$s</string>
+    <string name="event_two_sentences">%1$s. %2$s</string>
+    <string name="event_why">چرا سرور عوض شد</string>
+    <string name="event_stopped">%1$s دیگر پاسخ نداد</string>
+    <string name="event_replaced_in">جایگزینی در %1$s</string>
+    <string name="event_moved_to">انتقال به «%1$s»</string>
+    <string name="event_main_back">اشتراک اصلی دوباره کار می‌کند</string>
+    <string name="event_group_back">«%1$s» دوباره کار می‌کند</string>
+    <string name="event_page">تعویض سرور</string>
+    <string name="event_before">پیش از تعویض</string>
+    <string name="event_checks_now">بررسی‌های حالت خودکار</string>
+    <string name="log_title">گزارش</string>
+    <string name="log_empty">موردی وجود ندارد</string>
+    <string name="backup_note">پشتیبان شامل اشتراک‌ها و سرورهاست. آن را برای دیگران نفرستید.</string>
+    <string name="backup_save_file">ذخیره در فایل</string>
+    <string name="backup_restore_file">بازیابی از فایل</string>
+    <string name="backup_share">هم‌رسانی پشتیبان</string>
+    <string name="backup_server">سرور</string>
+    <string name="backup_save">ذخیره</string>
+    <string name="backup_restore">بازیابی</string>
+    <string name="backup_restore_warning">پشتیبان جایگزین همه اشتراک‌ها، سرورها و تنظیمات می‌شود. این کار برگشت‌پذیر نیست.</string>
+    <string name="about_licenses">مجوزها</string>
+    <string name="about_based">بر پایه v2rayNG</string>
+    <string name="about_app_id">بسته برنامه</string>
+</resources>

@@ -22,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.enums.Language
 import com.v2ray.ang.ui.mobile.compose.AdapteActionRow
@@ -394,14 +393,6 @@ fun AdapteSettingsScreen(
                         }
                         row { shape ->
                             AdapteNavRow(
-                                title = stringResource(R.string.settings_root_logs),
-                                subtitle = stringResource(R.string.title_logcat),
-                                shape = shape,
-                                onClick = external.onOpenLogcat,
-                            )
-                        }
-                        row { shape ->
-                            AdapteNavRow(
                                 title = stringResource(R.string.settings_root_backup),
                                 shape = shape,
                                 onClick = external.onOpenBackup,
@@ -409,15 +400,8 @@ fun AdapteSettingsScreen(
                         }
                         row { shape ->
                             AdapteNavRow(
-                                title = stringResource(R.string.update_check_for_update),
-                                shape = shape,
-                                onClick = external.onOpenCheckUpdate,
-                            )
-                        }
-                        row { shape ->
-                            AdapteNavRow(
                                 title = stringResource(R.string.title_about),
-                                subtitle = stringResource(R.string.settings_root_about_sub, BuildConfig.VERSION_NAME),
+                                subtitle = stringResource(R.string.settings_root_about_sub),
                                 shape = shape,
                                 onClick = external.onOpenAbout,
                             )
