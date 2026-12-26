@@ -62,6 +62,7 @@ internal object MmkvTestStorage {
         )
         for ((storage, values) in bindings) {
             reset(storage)
+            whenever(storage.containsKey(any())).thenAnswer { values.containsKey(it.getArgument<String>(0)) }
             whenever(storage.decodeString(any())).thenAnswer { values[it.getArgument<String>(0)] }
             whenever(storage.decodeString(any(), anyOrNull())).thenAnswer {
                 values[it.getArgument<String>(0)] ?: it.getArgument<String?>(1)

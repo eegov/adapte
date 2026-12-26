@@ -806,7 +806,7 @@ object AngConfigManager {
         subItem.remarks = remarks
         subItem.autoRemarks = autoRemarks
         subItem.url = url
-        MmkvManager.encodeSubscription("", subItem)
+        MmkvManager.saveUserSubscription("", subItem)
         return 1
     }
 
