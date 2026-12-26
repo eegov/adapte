@@ -1,1 +1,1 @@
-A V2Ray client for Android, support Xray core and v2fly core
+Android VPN client that switches to a backup server when your connection fails

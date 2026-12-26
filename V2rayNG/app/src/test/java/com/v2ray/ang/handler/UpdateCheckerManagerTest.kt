@@ -1,8 +1,11 @@
 package com.v2ray.ang.handler
 
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.dto.CheckUpdateStatus
 import com.v2ray.ang.dto.GitHubRelease
+import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil
 import okhttp3.Credentials
 import org.junit.jupiter.api.AfterAll
@@ -273,6 +276,42 @@ class UpdateCheckerManagerTest {
                 "https://github.com/eegov/adapte/releases/download/v2.6.0/v2rayNG_2.6.0_arm64-v8a.apk",
                 preReleaseResult.downloadUrl
             )
+        }
+    }
+
+    @Test
+    fun firstAdapteReleaseMatchesEachArmAbiAndOnlyUpdatesOlderVersions() {
+        val base = "https://github.com/eegov/adapte/releases/download/v2.4.9.1"
+        val abis = listOf("arm64-v8a", "armeabi-v7a")
+        val assets = abis.joinToString { abi ->
+            val file = "Adapte_2.4.9.1_$abi.apk"
+            """{"name":"$file","browser_download_url":"$base/$file"}"""
+        }
+        val release = """{"tag_name":"v2.4.9.1","body":"First release","prerelease":false,"assets":[$assets]}"""
+        FixtureServer(mapOf(LATEST_PATH to (200 to release))).use { server ->
+            for (abi in abis) {
+                val update = resolve(false, server.apiUrl, "2.4.9", abi)
+                assertEquals(CheckUpdateStatus.UPDATE_AVAILABLE, update.status)
+                assertEquals("$base/Adapte_2.4.9.1_$abi.apk", update.downloadUrl)
+                val current = resolve(false, server.apiUrl, "2.4.9.1", abi)
+                assertEquals(CheckUpdateStatus.UP_TO_DATE, current.status)
+            }
+        }
+    }
+
+    @Test
+    fun subscriptionUsesUpstreamVersionUnlessOverridden() {
+        // Compared with the build, not a literal, so an upstream version bump does not break the test.
+        val upstreamVersion = BuildConfig.VERSION_NAME.substringBeforeLast('.')
+        assertTrue(Regex("""\d+\.\d+\.\d+""").matches(upstreamVersion), upstreamVersion)
+        for (agent in listOf(null, "CustomAgent")) {
+            HttpTargetServer("ok").use { target ->
+                HttpUtil.getUrlContentWithUserAgent(
+                    UrlContentRequest("http://127.0.0.1:${target.port}/", userAgent = agent)
+                )
+                val header = target.receivedHeaders.single().single { it.first.equals("User-Agent", true) }
+                assertEquals(agent ?: "v2rayNG/$upstreamVersion", header.second)
+            }
         }
     }
 

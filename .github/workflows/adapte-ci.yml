@@ -51,7 +51,6 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          build-root-directory: V2rayNG
           # dev fills the cache, pull requests only read it.
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
