@@ -1,9 +1,40 @@
 package com.v2ray.ang.core
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SessionClockTest {
+    @Test
+    fun `proxy and root can finish stopping after stopService returns without cancelling restart`() {
+        val clock = SessionClock()
+        clock.onStart(100L)
+        val ticket = clock.onRestartRequested(200L)
+        assertTrue(clock.shouldRestart(ticket))
+        clock.onCoreStopped()
+        assertTrue(clock.shouldRestart(ticket))
+        var launches = 0
+        clock.dispatchRestart(ticket) { launches++ }
+        assertEquals(1, launches)
+        assertEquals(100L, clock.onStart(700L))
+        assertFalse(clock.shouldRestart(ticket))
+    }
+
+    @Test
+    fun `explicit stop or a newer request invalidates delayed launch even without a running core`() {
+        val clock = SessionClock()
+        val first = clock.onRestartRequested(100L)
+        val next = clock.onRestartRequested(200L)
+        clock.cancelRestart(first)
+        assertFalse(clock.shouldRestart(first))
+        assertTrue(clock.shouldRestart(next))
+        clock.onCoreStopped()
+        clock.cancelRestart(next)
+        assertFalse(clock.shouldRestart(next))
+        clock.dispatchRestart(next) { error("cancelled during validation") }
+    }
+
     @Test
     fun `cold start records start time and keeps it across restart from manual server switch`() {
         val clock = SessionClock(restartGraceMs = 10_000L)

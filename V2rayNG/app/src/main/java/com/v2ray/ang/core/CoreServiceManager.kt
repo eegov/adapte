@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.system.OsConstants
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.R
 import com.v2ray.ang.contracts.IDialerService
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.dto.ConnectionTestResult
@@ -39,11 +40,13 @@ import com.v2ray.ang.service.CoreVpnService
 import com.v2ray.ang.service.DialerNativeService
 import com.v2ray.ang.service.DialerWebviewService
 import com.v2ray.ang.service.NetworkMonitor
+import com.v2ray.ang.service.VpnTunnel
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.ensureActive
@@ -157,7 +160,7 @@ object CoreServiceManager {
     @Volatile
     private var isHandoverReloading = false
     internal val isCoreReloading: Boolean
-        get() = isHandoverReloading
+        get() = isHandoverReloading || (getService() as? CoreVpnService)?.manualSwitch?.active == true
 
     /** Tun descriptor the core was started with, null in the proxy only and root run modes. */
     @Volatile
@@ -322,57 +325,64 @@ object CoreServiceManager {
         }
     }
 
+    private fun prepareCore(service: Service, guid: String, config: ProfileItem): RunningVpn {
+        val result = CoreConfigManager.getV2rayConfig(service, guid)
+        if (!result.status) error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
+        return RunningVpn(guid, config, result.content, ExitCountryStore.serverKeyFor(guid, config))
+    }
+
     @Throws(Exception::class)
     private fun launchCore(
         service: Service,
         vpnInterface: ParcelFileDescriptor?,
         expectedGen: Any,
-        owner: NetworkMonitor? = null
+        owner: NetworkMonitor? = null,
+        prepared: RunningVpn? = null,
+        manual: Boolean = false,
     ): Boolean {
-        val guid = MmkvManager.getSelectServer() ?: error("No server selected")
-        val config = MmkvManager.decodeServerConfig(guid) ?: error("Failed to decode server config")
-
-        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop profile=$guid")
-        val result = CoreConfigManager.getV2rayConfig(service, guid)
-        if (!result.status) {
-            error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
+        val vpn = prepared ?: run {
+            val selected = MmkvManager.getSelectServer() ?: error("No server selected")
+            val profile = MmkvManager.decodeServerConfig(selected) ?: error("Failed to decode server config")
+            prepareCore(service, selected, profile)
         }
-        val exitCountryKey = ExitCountryStore.serverKeyFor(guid, config)
-
-        var tunFd = vpnInterface?.fd ?: 0
+        val guid = vpn.guid
+        val config = vpn.config
+        val exitCountryKey = vpn.exitCountryKey
+        val tunFd = if (vpnInterface != null && service is CoreVpnService) {
+            checkNotNull(service.tunnel).coreFd(vpnInterface.fd)
+        } else 0
         val dialerMode = BrowserDialerMode.from(config.browserDialerMode)
         val dialerAddr = if (dialerMode != null) {
             "127.0.0.1:${Utils.findRandomFreePort()}"
         } else {
             ""
         }
-        if (SettingsManager.isUsingHevTun()) {
-            tunFd = 0
-        }
-
         val cachedCountry = ExitCountryStore.loadCountryByKey(config.remarks, exitCountryKey)
         val needExitProbe = ExitCountryStore.needsLookupByKey(config.remarks, exitCountryKey) &&
-            ActiveProbe.isSafeForExitCountry(result.content)
+            ActiveProbe.isSafeForExitCountry(vpn.content)
         exitCountryScope.coroutineContext.cancelChildren()
 
-        synchronized(publicationLock) {
+        if (!manual) synchronized(publicationLock) {
             if (!isActiveSession(expectedGen, owner)) return false
             currentConfig = config
             NotificationManager.showNotification(currentConfig, guid = guid, exitCountry = cachedCountry)
         }
-        if (dialerAddr.isNotNullEmpty()) {
-            CoreNativeManager.reconcileBrowserDialer(dialerAddr)
+        if (manual || dialerAddr.isNotNullEmpty()) {
+            synchronized(publicationLock) {
+                if (!isActiveSession(expectedGen, owner)) return false
+                CoreNativeManager.reconcileBrowserDialer(dialerAddr)
+            }
         }
         if (!isActiveSession(expectedGen, owner)) return false
         var startedProbe: ActiveProbe? = null
         val startedVpn = if (vpnInterface != null) {
-            startVpnCore(RunningVpn(guid, config, result.content, exitCountryKey), tunFd, needExitProbe) {
+            startVpnCore(vpn, tunFd, needExitProbe) {
                 isActiveSession(expectedGen, owner)
             }.also { startedProbe = it.activeProbe }
         } else if (needExitProbe) {
             val mode = runModeLabel(service, null)
             startedProbe = ActiveProbe.startOptional(
-                content = result.content,
+                content = vpn.content,
                 previous = currentProbe,
                 onConflict = { failure ->
                     LogUtil.w(AppConfig.TAG, "$mode exit country: retrying probe bind profile=$guid", failure)
@@ -387,7 +397,7 @@ object CoreServiceManager {
             }
             null
         } else {
-            coreController.startLoop(result.content, tunFd)
+            coreController.startLoop(vpn.content, tunFd)
             null
         }
 
@@ -426,8 +436,16 @@ object CoreServiceManager {
                 currentProbe = startedProbe
                 exitCountrySession = lookupSession
                 publishedGuid = guid
-                val event = if (owner == null) AppConfig.MSG_STATE_START_SUCCESS else AppConfig.MSG_STATE_RUNNING
-                MessageHelper.sendMsg2UI(service, event, runningProfile(guid))
+                if (manual) {
+                    currentConfig = config
+                    NotificationManager.stopSpeedNotification()
+                    NotificationManager.showNotification(config, guid = guid, exitCountry = cachedCountry, manualSwitch = true)
+                } else {
+                    val event = if (owner == null) AppConfig.MSG_STATE_START_SUCCESS else AppConfig.MSG_STATE_RUNNING
+                    if (service !is CoreVpnService || !service.manualSwitch.active) {
+                        MessageHelper.sendMsg2UI(service, event, runningProfile(guid))
+                    }
+                }
                 NotificationManager.startSpeedNotification()
                 true
             }
@@ -554,6 +572,135 @@ object CoreServiceManager {
         startedAt
     )
 
+    private fun restartService(control: ServiceControl, ticket: Any): Job {
+        val context = control.getService().applicationContext
+        val cancel = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                if (intent.getIntExtra("key", 0) == AppConfig.MSG_STATE_STOP) {
+                    sessionClock.cancelRestart(ticket)
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context, cancel, IntentFilter(AppConfig.BROADCAST_ACTION_SERVICE), ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        try {
+            control.stopService()
+        } catch (e: Exception) {
+            context.unregisterReceiver(cancel)
+            throw e
+        }
+        return shutdownScope.launch {
+            try {
+                delay(500L)
+                if (sessionClock.shouldRestart(ticket)) {
+                    val started = LauncherManager.startService(context) { sessionClock.dispatchRestart(ticket, it) }
+                    if (!started) sessionClock.dispatchRestart(ticket) { sessionClock.onStartFailed() }
+                }
+            } finally {
+                context.unregisterReceiver(cancel)
+            }
+        }
+    }
+
+    private fun requestManualSwitch(service: CoreVpnService) {
+        val expectedGen = generation
+        val switches = service.manualSwitch
+        val ticket = synchronized(publicationLock) { switches.request() }
+        service.vpnScope.launch {
+            reloadLock.withLock {
+                try {
+                    switchManually(service, expectedGen, ticket)
+                } finally {
+                    if (switches.finish(ticket)) service.onAutoTierPauseChanged()
+                }
+            }
+        }
+    }
+
+    private fun switchManually(service: CoreVpnService, expectedGen: Any, ticket: Any) {
+        val switches = service.manualSwitch
+        fun live() = switches.active && generation === expectedGen && !stopRequested && getService() === service
+        if (!live() || !switches.current(ticket)) return
+        val (previous, oldTunnel) = ManualSwitch.reusableSession(isRunning(), runningVpn, service.tunnel) ?: run {
+            val restart = synchronized(publicationLock) {
+                if (!live() || !switches.current(ticket)) return
+                sessionClock.onRestartRequested(SystemClock.elapsedRealtime())
+            }
+            LogUtil.w(AppConfig.TAG, "VPN manual switch: incomplete session, restarting service")
+            restartService(service, restart)
+            return
+        }
+        val target = MmkvManager.getSelectServer()
+
+        fun restart(profile: RunningVpn, tunnel: VpnTunnel) {
+            check(live())
+            val rebuild = service.tunnel != tunnel
+            if (rebuild) service.stopSharingForRestart()
+            connectionTestScope.coroutineContext.cancelChildren()
+            exitCountryScope.coroutineContext.cancelChildren()
+            if (isRunning()) coreController.stopLoop()
+            check(live())
+            val descriptor = service.replaceTunnel(tunnel)
+            synchronized(publicationLock) {
+                check(live())
+                currentVpnInterface = descriptor
+            }
+            check(launchCore(service, descriptor, expectedGen, prepared = profile, manual = true))
+            if (rebuild && live()) service.resumeSharing()
+        }
+
+        isReloading = true
+        try {
+            val result = switches.execute(
+                ticket = ticket,
+                live = ::live,
+                prepare = {
+                    val guid = checkNotNull(target)
+                    val config = LauncherManager.validateProfile(service, guid)
+                    val tunnel = VpnTunnel.capture(guid)
+                    prepareCore(service, guid, config) to tunnel
+                },
+                stillSelected = { MmkvManager.getSelectServer() == target },
+                replace = { (profile, tunnel) -> restart(profile, tunnel) },
+                restore = { restart(previous, oldTunnel) },
+                failure = { phase, e ->
+                    val guid = if (phase == "rollback") previous.guid else target
+                    LogUtil.w(AppConfig.TAG, "VPN manual switch: $phase failed profile=$guid type=${e.javaClass.simpleName}")
+                },
+            )
+            synchronized(publicationLock) {
+                when (switches.completion(ticket, live(), result)) {
+                    ManualSwitch.Completion.IGNORE -> return
+                    ManualSwitch.Completion.STOP -> {
+                        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, "")
+                        return@synchronized
+                    }
+                    ManualSwitch.Completion.RUNNING -> Unit
+                }
+                val error = when (result) {
+                    ManualSwitch.Result.INVALID -> R.string.toast_config_file_invalid
+                    ManualSwitch.Result.RESTORED -> R.string.toast_services_failure
+                    else -> null
+                }
+                if (error != null && target != null && target != previous.guid) {
+                    MmkvManager.restoreSelectionIfCurrent(target, previous.guid)
+                }
+                val current = runningVpn ?: return
+                val message = if (result == ManualSwitch.Result.CANCELLED) {
+                    null
+                } else {
+                    error ?: LauncherManager.certificateWarning(current.config)
+                }
+                val profile = runningProfile(current.guid).copy(switchErrorRes = message)
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, profile)
+            }
+            if (result == ManualSwitch.Result.FAILED) service.stopService()
+        } finally {
+            isReloading = false
+        }
+    }
+
     internal fun switchVpnProfile(
         expected: RunningVpn,
         target: String,
@@ -570,8 +717,13 @@ object CoreServiceManager {
 
         reloadLock.withLock {
             fun live() = !stopRequested && currentVpnInterface === tun && runningVpn === expected
-            if (!live() || !isRunning() || !valid()) return false
-            val fd = if (SettingsManager.isUsingHevTun()) 0 else tun.fd
+            if (service !is CoreVpnService || service.manualSwitch.active || !live() || !isRunning() || !valid()) return false
+            val tunnel = service.tunnel ?: return false
+            tunnel.coreMismatch(result.content)?.let { reason ->
+                LogUtil.w(AppConfig.TAG, "VPN auto tiers: switch refused profile=$target reason=$reason")
+                return false
+            }
+            val fd = tunnel.coreFd(tun.fd)
             val cachedCountry = ExitCountryStore.loadCountryByKey(tested.remarks, targetExitKey)
             val needExitProbe = ExitCountryStore.needsLookupByKey(tested.remarks, targetExitKey) &&
                 ActiveProbe.isSafeForExitCountry(result.content)
@@ -586,9 +738,10 @@ object CoreServiceManager {
                 check(valid()) { "Probe became stale" }
                 val lookupSession = Any()
                 synchronized(publicationLock) {
-                    check(live() && MmkvManager.replaceSelectionIfCurrent(expected.guid, expected.config, target, tested)) {
-                        "Selection changed during switch"
+                    val committed = live() && service.manualSwitch.commitAutoSwitch {
+                        MmkvManager.replaceSelectionIfCurrent(expected.guid, expected.config, target, tested)
                     }
+                    check(committed) { "Selection changed during switch" }
                     currentConfig = next.config
                     runningVpn = next
                     currentProbe = next.activeProbe
@@ -627,7 +780,9 @@ object CoreServiceManager {
                         exitCountrySession = rollbackSession
                         publishedGuid = expected.guid
                         onRestored()
-                        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(expected.guid))
+                        if (!service.manualSwitch.active) {
+                            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(expected.guid))
+                        }
                         NotificationManager.startSpeedNotification()
                     }
                     if (needRollbackProbe && rollbackExitKey != null && restored.activeProbe != null) {
@@ -670,6 +825,9 @@ object CoreServiceManager {
         if (!isRunning()) return false
         val tunFd = currentVpnInterface
         val previous = runningVpn
+        fun deferHandover() = service is CoreVpnService &&
+            service.manualSwitch.deferHandoverIfActive { reloadCore(owner) }
+        if (deferHandover()) return false
         val expectedGen = generation
         fun live() = !stopRequested && networkMonitor === owner && currentVpnInterface === tunFd && getService() === service
         var reloaded = false
@@ -677,13 +835,27 @@ object CoreServiceManager {
         try {
             isReloading = true
             isHandoverReloading = true
+            val prepared = if (previous != null && service is CoreVpnService) {
+                try {
+                    service.tunnel?.forHandover(
+                        previous,
+                        MmkvManager.getSelectServer(),
+                        capture = { if (SettingsManager.isVpnMode()) VpnTunnel.capture(it) else null },
+                        prepare = { guid -> MmkvManager.decodeServerConfig(guid)?.let { prepareCore(service, guid, it) } },
+                    ) ?: previous
+                } catch (e: Exception) {
+                    LogUtil.w(AppConfig.TAG, "VPN handover: using saved config profile=${previous.guid} type=${e.javaClass.simpleName}")
+                    previous
+                }
+            } else null
+            if (!live() || deferHandover()) return false
             connectionTestScope.coroutineContext.cancelChildren()
             exitCountryScope.coroutineContext.cancelChildren()
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
 
             coreController.stopLoop()
             if (!live()) return false
-            if (!launchCore(service, tunFd, expectedGen, owner) || !live()) return false
+            if (!launchCore(service, tunFd, expectedGen, owner, prepared) || !live()) return false
 
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
             reloaded = true
@@ -693,18 +865,18 @@ object CoreServiceManager {
             if (!live()) return false
             if (tunFd != null && previous != null) {
                 try {
-                    fun unchanged() = previous.canRestore(
-                        MmkvManager.getSelectServer(), MmkvManager.decodeServerConfig(previous.guid)
-                    )
-                    if (!isRunning() && unchanged()) {
-                        val fd = if (SettingsManager.isUsingHevTun()) 0 else tunFd.fd
+                    fun canRestore() = (service is CoreVpnService && service.manualSwitch.active) ||
+                        previous.canRestore(MmkvManager.getSelectServer(), MmkvManager.decodeServerConfig(previous.guid))
+                    if (isRunning() && runningVpn === previous) return true
+                    if (!isRunning() && canRestore()) {
+                        val fd = (service as? CoreVpnService)?.tunnel?.coreFd(tunFd.fd) ?: return false
                         if (!live()) return false
                         val rollbackExitKey = previous.exitCountryKey
                         val rollbackCountry = ExitCountryStore.loadCountryByKey(previous.config.remarks, rollbackExitKey)
                         val needRollbackProbe = ExitCountryStore.needsLookupByKey(previous.config.remarks, rollbackExitKey) &&
                             ActiveProbe.isSafeForExitCountry(previous.content)
                         val restored = startVpnCore(previous, fd, needRollbackProbe, ::live)
-                        check(isRunning() && unchanged()) { "VPN handover rollback invalid" }
+                        check(isRunning() && canRestore()) { "VPN handover rollback invalid" }
                         val rollbackSession = Any()
                         synchronized(publicationLock) {
                             if (!live()) return false
@@ -713,7 +885,9 @@ object CoreServiceManager {
                             currentProbe = restored.activeProbe
                             exitCountrySession = rollbackSession
                             publishedGuid = previous.guid
-                            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(previous.guid))
+                            if (!service.manualSwitch.active) {
+                                MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(previous.guid))
+                            }
                             NotificationManager.showNotification(
                                 previous.config,
                                 guid = previous.guid,
@@ -1015,6 +1189,7 @@ object CoreServiceManager {
                     synchronized(publicationLock) {
                         val guid = publishedGuid
                         val service = serviceControl.getService()
+                        if (service is CoreVpnService && service.manualSwitch.active) return
                         if (guid != null && isRunning()) {
                             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(guid))
                         } else {
@@ -1043,7 +1218,10 @@ object CoreServiceManager {
 
                 AppConfig.MSG_STATE_STOP -> {
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Stop service")
-                    sessionClock.onExplicitStop()
+                    synchronized(publicationLock) {
+                        (serviceControl.getService() as? CoreVpnService)?.manualSwitch?.cancel()
+                        sessionClock.onExplicitStop()
+                    }
                     serviceControl.stopService()
                 }
 
@@ -1053,15 +1231,18 @@ object CoreServiceManager {
                     // daemon before stopping it instead of relying on possibly stale UI state.
                     if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
 
-                    sessionClock.onRestartRequested(SystemClock.elapsedRealtime())
+                    val service = serviceControl.getService()
+                    if (service is CoreVpnService && intent.getStringExtra("content") == LauncherManager.RELOAD_PROFILE &&
+                        SettingsManager.isVpnMode() && !SettingsManager.isRootMode()
+                    ) {
+                        requestManualSwitch(service)
+                        return
+                    }
                     val pendingResult = goAsync()
-                    CoroutineScope(Dispatchers.Default).launch {
+                    val ticket = sessionClock.onRestartRequested(SystemClock.elapsedRealtime())
+                    shutdownScope.launch {
                         try {
-                            serviceControl.stopService()
-                            delay(500L)
-                            if (!LauncherManager.startService(serviceControl.getService())) {
-                                sessionClock.onStartFailed()
-                            }
+                            if (sessionClock.shouldRestart(ticket)) restartService(serviceControl, ticket).join()
                         } finally {
                             pendingResult.finish()
                         }

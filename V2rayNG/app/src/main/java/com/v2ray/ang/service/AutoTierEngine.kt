@@ -50,7 +50,8 @@ internal data class TierSnapshot(
     val network: Any,
     val settings: AutoTierSettings,
     val groups: List<TierGroup>,
-    val checkUrl: String
+    val checkUrl: String,
+    val manualSelection: Any? = null,
 ) {
     fun tierOf(guid: String, item: ProfileItem): Int? {
         val group = item.subscriptionId.ifBlank { AppConfig.DEFAULT_SUBSCRIPTION_ID }
@@ -143,6 +144,7 @@ internal class AutoTierEngine(
     private var ranking = TierRanking()
     private var pendingRankingConfig: ProfileItem? = null
     private var cooldownUntil = 0L
+    private var cooldownSelection: Any? = null
 
     private var lastReadyNetwork: Any? = null
     private var lastSignalReady: Boolean? = null
@@ -365,6 +367,10 @@ internal class AutoTierEngine(
     }
 
     private fun syncSnapshotState(snapshot: TierSnapshot) {
+        if (cooldownSelection !== snapshot.manualSelection) {
+            cooldownSelection = snapshot.manualSelection
+            cooldownUntil = 0L
+        }
         val current = Rotation(snapshot.network, snapshot.groups, snapshot.active, snapshot.config, snapshot.settings, snapshot.checkUrl)
         if (rotation != current) {
             resetRotation()

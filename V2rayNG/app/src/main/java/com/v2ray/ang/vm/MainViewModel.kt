@@ -423,7 +423,8 @@ class MainViewModel(
                 setConnecting(false)
                 _uiState.update { it.copy(startedAt = event.profile.startedAt) }
                 autoTierModel.runningChanged(event.profile)
-                if (changed || profileJob?.isActive != true) {
+                event.profile.switchErrorRes?.let { toastError(it) }
+                if (event.profile.switchErrorRes != null || changed || profileJob?.isActive != true) {
                     resolveActiveProfile(guid)
                 } else {
                     tryRevealActiveProfile()

@@ -3,9 +3,7 @@ package com.v2ray.ang.core
 /**
  * Tracks when the current VPN/proxy/root session was switched on (`SystemClock.elapsedRealtime()`).
  *
- * Manual server switches and restarts stop and start the service through [com.v2ray.ang.AppConfig.MSG_STATE_RESTART],
- * while auto-tier switches and network handovers reload the core in place. Both keep the original
- * start time; an explicit stop, failed start, or expired restart clears it.
+ * Only a full service restart needs a carry. In-place core changes leave the clock running.
  */
 internal class SessionClock(private val restartGraceMs: Long = RESTART_GRACE_MS) {
     @Volatile
@@ -14,9 +12,11 @@ internal class SessionClock(private val restartGraceMs: Long = RESTART_GRACE_MS)
 
     private var carriedStartedAt: Long = 0L
     private var carriedUntil: Long = 0L
+    private var pendingRestart: Any? = null
 
     @Synchronized
     fun onStart(now: Long): Long {
+        pendingRestart = null
         val next = if (carriedStartedAt > 0L && now in carriedStartedAt..carriedUntil) {
             carriedStartedAt
         } else {
@@ -37,17 +37,34 @@ internal class SessionClock(private val restartGraceMs: Long = RESTART_GRACE_MS)
 
     /** Carries [startedAt] across the stop/start gap of a service restart. */
     @Synchronized
-    fun onRestartRequested(now: Long) {
+    fun onRestartRequested(now: Long): Any {
+        val ticket = Any()
+        pendingRestart = ticket
         val active = startedAt.takeIf { it > 0L }
             ?: carriedStartedAt.takeIf { it > 0L && now in it..carriedUntil }
-            ?: return
+            ?: return ticket
         carriedStartedAt = active
         carriedUntil = now + restartGraceMs
+        return ticket
+    }
+
+    @Synchronized
+    fun shouldRestart(ticket: Any) = pendingRestart === ticket
+
+    @Synchronized
+    fun dispatchRestart(ticket: Any, start: () -> Unit) {
+        if (pendingRestart === ticket) start()
+    }
+
+    @Synchronized
+    fun cancelRestart(ticket: Any) {
+        if (shouldRestart(ticket)) onExplicitStop()
     }
 
     /** Drops any carried restart timestamp when an explicit stop arrives. */
     @Synchronized
     fun onExplicitStop() {
+        pendingRestart = null
         carriedStartedAt = 0L
         carriedUntil = 0L
     }

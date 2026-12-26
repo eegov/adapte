@@ -144,7 +144,10 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         val profile = CoreServiceManager.runningVpn ?: return null
         val network = currentNetwork() ?: return null
         val groups = AutoTierScope.groupsFor(settings, profile.guid) { it == profile.config } ?: return null
-        return TierSnapshot(profile, profile.guid, profile.config, network, settings, groups, delayTestUrl())
+        return TierSnapshot(
+            profile, profile.guid, profile.config, network, settings, groups, delayTestUrl(),
+            manualSelection = service.manualSwitch.lastSuccess,
+        )
     }
 
     override fun eligible(guid: String): ProfileItem? = AutoTierScope.eligible(guid)
