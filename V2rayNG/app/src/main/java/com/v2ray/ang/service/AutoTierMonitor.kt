@@ -105,8 +105,8 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
 
     override fun inFlightNativeProbes(): Int = AutoTierNativeProbes.inFlight
 
-    override fun failed(snapshot: TierSnapshot?, e: Exception) {
-        LogUtil.w(AppConfig.TAG, "VPN auto tiers: evaluation failed profile=${snapshot?.active} type=${e.javaClass.simpleName}")
+    override fun failed(guid: String?, e: Exception) {
+        LogUtil.w(AppConfig.TAG, "VPN auto tiers: evaluation failed profile=$guid type=${e.javaClass.simpleName}")
     }
 
     override fun switch(
@@ -153,20 +153,17 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         workers: CoroutineScope,
         snapshot: TierSnapshot,
         guid: String,
-        download: Boolean
+        download: TierDownload?,
+        onData: () -> Unit
     ): TierSample {
         var timedOut = false
         val settings = snapshot.settings
         val active = guid == snapshot.active
-        val url = if (download) {
-            "https://speed.cloudflare.com/__down?bytes=${AutoTierPolicy.SAMPLE_BYTES}"
-        } else {
-            snapshot.checkUrl
-        }
+        val url = download?.url ?: snapshot.checkUrl
         currentCoroutineContext().ensureActive()
-        val method = snapshot.probeMethod(guid, download)
+        val method = snapshot.probeMethod(guid, download != null)
         val ms = if (method == ProbeMethod.DOWNLOAD_LOCAL_PROXY) {
-            measureActiveDownload(workers, url, guid, settings.timeoutSeconds, checkNotNull(snapshot.activeProbe))
+            measureActiveDownload(workers, url, guid, settings.timeoutSeconds, checkNotNull(snapshot.activeProbe), onData)
         } else {
             AutoTierNativeProbes.measure(workers, settings.timeoutSeconds * 1000L, { timedOut = true }) {
                 val config = CoreConfigManager.getV2rayConfig4Speedtest(service, guid)
@@ -180,10 +177,10 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
             timedOut || ms == -2L -> ProbeOutcome.TIMEOUT
             ms == -3L -> ProbeOutcome.TLS
             ms < 0L -> ProbeOutcome.ERROR
-            download && !AutoTierPolicy.downloadPassed(ms, settings.minKibPerSecond) -> ProbeOutcome.SLOW
+            download != null && !AutoTierPolicy.downloadPassed(ms, settings.minKibPerSecond) -> ProbeOutcome.SLOW
             else -> ProbeOutcome.OK
         }
-        return TierSample(ms, outcome)
+        return TierSample(ms, outcome, download)
     }
 
     private suspend fun measureActiveDownload(
@@ -191,7 +188,8 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         url: String,
         guid: String,
         timeout: Int,
-        probe: ActiveProbe
+        probe: ActiveProbe,
+        onData: () -> Unit
     ): Long {
         val client = probe.client(timeout)
         val request = okhttp3.Request.Builder().url(url).header("Accept-Encoding", "identity").build()
@@ -200,7 +198,7 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         val start = SystemClock.elapsedRealtime()
         val task = workers.async {
             call.execute().use { response ->
-                if (response.code != 200 || !AutoTierPolicy.fullSample(response.body.byteStream())) return@async -1L
+                if (response.code != 200 || !AutoTierPolicy.fullSample(response.body.byteStream(), onData)) return@async -1L
                 SystemClock.elapsedRealtime() - start
             }
         }

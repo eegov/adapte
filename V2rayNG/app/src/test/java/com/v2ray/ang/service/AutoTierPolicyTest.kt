@@ -44,6 +44,17 @@ class AutoTierPolicyTest {
     }
 
     @Test
+    fun `a local sample reports progress and ignores the remaining body length`() {
+        for (length in listOf(0, 65_535, 65_536, 66_000, 255_084)) {
+            val input = ByteArray(length).inputStream()
+            var reads = 0
+            assertEquals(length >= 65_536, AutoTierPolicy.fullSample(input) { reads++ })
+            assertEquals(if (length == 0) 0 else 8, reads)
+            assertEquals((length - 65_536).coerceAtLeast(0), input.available())
+        }
+    }
+
+    @Test
     fun `download must finish within budget`() {
         assertTrue(AutoTierPolicy.downloadPassed(4000))
         assertFalse(AutoTierPolicy.downloadPassed(4001))

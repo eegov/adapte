@@ -102,12 +102,21 @@ internal class FakeAutoTierEnv(
     override fun delayTestUrl() = checkUrl
     val signals = MutableStateFlow(TierSignal(initialNetwork, true, 0L))
     val switches = mutableListOf<Triple<Long, String, String>>()
+    // Keep the original probe order assertions separate from the active Google requests.
+    // downloads below records every download attempt, including both active addresses.
     val probeLog = mutableListOf<Triple<Long, String, Boolean>>()
     val limiter = NativeProbeLimiter(AutoTierPolicy.MAX_CANDIDATES, clock::sleep)
     private val activeNativeNow = AtomicInteger(0)
     val maxObservedNativeConcurrency = AtomicInteger(0)
     var probeHandler: suspend (network: Any, guid: String, download: Boolean) -> TierSample =
         { _, _, _ -> TierSample(100L, ProbeOutcome.OK) }
+    var googleHandler: (suspend (guid: String) -> TierSample)? = null
+    val downloads = mutableListOf<Triple<Long, String, TierDownload>>()
+
+    fun startCore(selected: List<String> = settings.groupIds) {
+        val content = """{"inbounds":[],"outbounds":[{"tag":"proxy"}],"routing":{"rules":[]}}"""
+        runToken = RunningVpn(active, profiles.getValue(active), content).start(selected, null, { throw it }) {}
+    }
 
     init {
         for (g in groups) {
@@ -168,25 +177,32 @@ internal class FakeAutoTierEnv(
         workers: CoroutineScope,
         snapshot: TierSnapshot,
         guid: String,
-        download: Boolean
+        download: TierDownload?,
+        onData: () -> Unit
     ): TierSample {
-        probeLog.add(Triple(clock.now, guid, download))
-        if (!useLimiter) {
-            return probeHandler(snapshot.network, guid, download)
+        if (download != null) downloads.add(Triple(clock.now, guid, download))
+        if (guid != active || download != TierDownload.GOOGLE) probeLog.add(Triple(clock.now, guid, download != null))
+        suspend fun attempt(): TierSample {
+            val result = if (download == TierDownload.GOOGLE) {
+                googleHandler?.invoke(guid) ?: if (guid == active) TierSample(-1L, ProbeOutcome.ERROR)
+                    else probeHandler(snapshot.network, guid, true)
+            } else probeHandler(snapshot.network, guid, download != null)
+            return result.copy(download = download)
         }
+        if (!useLimiter) return attempt()
         var sample = TierSample(-1L, ProbeOutcome.TIMEOUT)
         var timedOut = false
         limiter.measure(workers, snapshot.settings.timeoutSeconds * 1000L, { timedOut = true }) {
             val current = activeNativeNow.incrementAndGet()
             maxObservedNativeConcurrency.accumulateAndGet(current, ::maxOf)
             try {
-                sample = probeHandler(snapshot.network, guid, download)
+                sample = attempt()
                 sample.elapsed
             } finally {
                 activeNativeNow.decrementAndGet()
             }
         }
-        return if (timedOut) TierSample(-1L, ProbeOutcome.TIMEOUT) else sample
+        return if (timedOut) TierSample(-1L, ProbeOutcome.TIMEOUT, download) else sample
     }
 
     override fun switch(
@@ -1339,11 +1355,6 @@ class AutoTierEngineTest {
         } finally {
             job.cancelAndJoin()
         }
-    }
-
-    private fun FakeAutoTierEnv.startCore(selected: List<String> = settings.groupIds) {
-        val content = """{"inbounds":[],"outbounds":[{"tag":"proxy"}],"routing":{"rules":[]}}"""
-        runToken = RunningVpn(active, profiles.getValue(active), content).start(selected, null, { throw it }) {}
     }
 
     @Test
