@@ -9,12 +9,12 @@ Adapté is an Android VPN client based on [v2rayNG](https://github.com/2dust/v2r
 ## Connect
 
 1. Download the file ending in `arm64-v8a.apk` from [Releases](https://github.com/eegov/adapte/releases/latest) and install it. For a 32-bit ARM phone, choose `armeabi-v7a.apk`.
-2. Copy your subscription link, tap **+** and import from the clipboard. You need your own server or subscription.
+2. Copy your subscription link, tap **+** and paste it from the clipboard. You need your own server or subscription.
 3. Tap a server in the list and allow Android to set up the VPN.
 
 ## Set a backup
 
-On phones, Auto turns on for the first eligible subscription. If your mobile network sometimes allows only certain destinations, add a subscription that works under those restrictions. Open **Settings → Auto**, select both groups, drag your own server's group to the top and the backup subscription to second place. Save the order. Pinning a server pauses automatic switching.
+On phones, Auto turns on for the first eligible subscription. If your mobile network sometimes allows only certain destinations, add a subscription that works under those restrictions. Open **Settings → Auto**, turn on both subscriptions and use the up arrow to put your own server's subscription first and the backup second. Pinning a server pauses automatic switching.
 
 > [!CAUTION]
 > Switching servers manually briefly disconnects the VPN. Apps may connect directly during that time. To prevent this, enable **Always-on VPN** and **Block connections without VPN** for Adapté in Android. When the VPN is off, all apps will lose internet access, including those you excluded from the VPN.

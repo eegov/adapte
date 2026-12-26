@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subs_empty_note">আপনার সাবস্ক্রিপশনগুলো এখানে দেখা যাবে।</string>
+    <string name="subs_update_all">সব আপডেট করুন</string>
+    <string name="subs_update_selective">নির্বাচিত আপডেট করুন…</string>
+    <string name="sub_manual_subtitle">ম্যানুয়ালি যোগ করা</string>
+    <string name="sub_update_disabled_subtitle">আপডেট বন্ধ</string>
+    <string name="sub_updated_today_at">আজ %1$s</string>
+    <string name="sub_updated_yesterday_at">গতকাল %1$s</string>
+    <string name="sub_updated_all_today_at">আজ %1$s আপডেট হয়েছে</string>
+    <string name="sub_updated_all_yesterday_at">গতকাল %1$s আপডেট হয়েছে</string>
+    <string name="sub_updated_all_on">আপডেট হয়েছে %1$s</string>
+
+    <string name="sub_fallback_title">সাবস্ক্রিপশন</string>
+    <string name="sub_manual_note">আপনি নিজে যোগ করেছেন এমন সার্ভার।</string>
+    <string name="sub_name_section">নাম</string>
+    <string name="sub_name_from_sub">সাবস্ক্রিপশন থেকে নিন</string>
+    <string name="sub_provider_named">প্রোভাইডার নাম দিয়েছে “%1$s”</string>
+    <string name="sub_custom_name">নিজস্ব নাম</string>
+    <string name="sub_not_set_neuter">নির্ধারিত নয়</string>
+    <string name="sub_any_value">যেকোনো</string>
+    <string name="sub_default_value">ডিফল্ট</string>
+    <string name="sub_url_hidden">লুকানো</string>
+    <string name="sub_headers_set">নির্ধারিত</string>
+    <string name="sub_from_provider">প্রোভাইডার থেকে</string>
+    <string name="sub_update_now">এখন আপডেট করুন</string>
+    <string name="sub_update_section">আপডেট</string>
+    <string name="sub_auto_update_title">স্বয়ংক্রিয় আপডেট</string>
+    <string name="sub_update_interval">ব্যবধান, মিনিট</string>
+    <string name="sub_filter_section">কোন সার্ভার রাখবেন</string>
+    <string name="sub_filter_include_title">নামে থাকবে</string>
+    <string name="sub_filter_exclude_title">নামে থাকবে না</string>
+    <string name="sub_advanced_title">উন্নত</string>
+    <string name="sub_advanced_sub">লিঙ্ক, হেডার, চেইন</string>
+    <string name="sub_advanced_section_request">অনুরোধ</string>
+    <string name="sub_advanced_url">লিঙ্ক</string>
+    <string name="sub_advanced_headers">হেডার</string>
+    <string name="sub_allow_http">HTTP অনুমোদন করুন</string>
+    <string name="sub_allow_http_sub">এনক্রিপশন ছাড়া লিঙ্ক দেখা যেতে পারে</string>
+    <string name="sub_advanced_section_servers">সার্ভার</string>
+    <string name="sub_advanced_regex">রেগুলার এক্সপ্রেশন</string>
+    <string name="sub_proxy_chain_no_auto">চেইনের সাথে অটো কাজ করে না</string>
+    <string name="sub_create_server">সার্ভার তৈরি করুন</string>
+    <string name="sub_delete">সাবস্ক্রিপশন মুছুন</string>
+    <string name="sub_delete_confirm_title">সাবস্ক্রিপশন মুছবেন?</string>
+    <string name="sub_delete_confirm_note">এর সার্ভারগুলোও তালিকা থেকে মুছে যাবে।</string>
+    <string name="sub_share_show_qr">QR কোড দেখান</string>
+    <string name="sub_share_copy_link">লিঙ্ক কপি করুন</string>
+
+    <string name="sub_info_traffic_of">%1$s / %2$s</string>
+    <string name="sub_info_traffic_unlimited">%1$s, সীমাহীন</string>
+    <string name="sub_info_expiry_until">%1$s পর্যন্ত</string>
+    <string name="sub_info_expired">মেয়াদ শেষ</string>
+    <plurals name="sub_info_days_left">
+        <item quantity="one">%1$d দিন বাকি</item>
+        <item quantity="other">%1$d দিন বাকি</item>
+    </plurals>
+    <string name="sub_info_traffic_label">ট্রাফিক</string>
+    <string name="sub_info_expiry_label">মেয়াদ</string>
+    <string name="sub_info_support">সহায়তা</string>
+    <string name="sub_info_web_page">সাবস্ক্রিপশন পেজ</string>
+    <string name="sub_info_open_settings">সাবস্ক্রিপশন সেটিংস</string>
+    <string name="sub_new_announcement">নতুন ঘোষণা</string>
+
+    <string name="add_sheet_title">যোগ করুন</string>
+    <string name="add_paste_clipboard">ক্লিপবোর্ড থেকে পেস্ট করুন</string>
+    <string name="add_paste_clipboard_sub">সাবস্ক্রিপশন বা সার্ভার লিঙ্ক</string>
+    <string name="add_scan_qr">QR কোড স্ক্যান করুন</string>
+    <string name="add_choose_file">ফাইল নির্বাচন করুন</string>
+    <string name="add_create_manually">ম্যানুয়ালি তৈরি করুন</string>
+    <string name="add_create_manually_sub">VLESS, Hysteria2 এবং অন্যান্য</string>
+
+    <string name="manual_section_server">সার্ভার</string>
+    <string name="manual_section_multi">একাধিক সার্ভার</string>
+    <string name="manual_policy_group">পলিসি গ্রুপ</string>
+    <string name="manual_policy_group_sub">তালিকা থেকে স্বয়ংক্রিয়ভাবে সার্ভার বেছে নেয়</string>
+    <string name="manual_proxy_chain">চেইন</string>
+    <string name="manual_proxy_chain_sub">এক সার্ভার অন্যটির মাধ্যমে চালায়</string>
+    <string name="manual_section_subscription">সাবস্ক্রিপশন</string>
+    <string name="manual_subscription_or_group">সাবস্ক্রিপশন বা গ্রুপ</string>
+    <string name="manual_subscription_or_group_sub">লিঙ্ক বা নাম ম্যানুয়ালি লিখুন</string>
+
+    <string name="auto_intro_title">অটো চালু করবেন?</string>
+    <string name="auto_intro_note">সার্ভার কাজ না করলে Adapté নিজেই সচল সার্ভার খুঁজে নেবে। এই ক্রমে পরীক্ষা করবে: %1$s।</string>
+    <string name="auto_intro_enable">চালু করুন</string>
+    <string name="auto_intro_change_order">ক্রম পরিবর্তন করুন</string>
+
+    <string name="auto_screen_note">সার্ভার ব্যর্থ হলে Adapté নিজেই অন্যটি খুঁজে নেবে। সাবস্ক্রিপশন উপর থেকে নিচে পরীক্ষা করা হয়।</string>
+    <string name="auto_enabled_title">চালু</string>
+    <string name="auto_no_eligible_groups">অটোর জন্য উপযুক্ত সাবস্ক্রিপশন নেই</string>
+    <string name="auto_order_section">সাবস্ক্রিপশনের ক্রম</string>
+    <string name="auto_group_primary">প্রধান</string>
+    <string name="auto_group_backup">ব্যাকআপ</string>
+    <string name="auto_group_unused">ব্যবহৃত নয়</string>
+    <string name="auto_chain_not_supported">চেইনের সাথে কাজ করে না</string>
+    <string name="auto_move_up_desc">উপরে তুলুন: %1$s</string>
+    <string name="auto_main_button_section">মূল স্ক্রিনের বোতাম</string>
+    <string name="auto_button_pinned_sub">সাড়া না দিলেও সার্ভার স্থির থাকবে</string>
+    <string name="auto_fine_tuning_title">সূক্ষ্ম সেটিংস</string>
+    <string name="auto_fine_tuning_sub">পরীক্ষার ব্যবধান ও গতি</string>
+    <string name="auto_fine_tuning_note">সাধারণত পরিবর্তনের প্রয়োজন নেই।</string>
+    <string name="auto_fine_interval">সংযোগ পরীক্ষা প্রতি, সে</string>
+    <string name="auto_fine_retry">পুনরায় খোঁজা, সে</string>
+    <string name="auto_fine_timeout">উত্তরের অপেক্ষা, সে</string>
+    <string name="auto_fine_recovery">প্রধান সাবস্ক্রিপশন পরীক্ষা, সে</string>
+    <string name="auto_fine_download">সার্ভার তুলনা প্রতি, সে</string>
+    <string name="auto_fine_speed">সর্বনিম্ন গতি, KiB/s</string>
+    <string name="auto_fine_reset">ডিফল্ট ফিরিয়ে আনুন</string>
+    <string name="auto_fine_reset_done">ডিফল্ট মান পুনরুদ্ধার হয়েছে</string>
+</resources>

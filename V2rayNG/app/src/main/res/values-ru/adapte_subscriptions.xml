@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subs_empty_note">Здесь появятся твои подписки.</string>
+    <string name="subs_update_all">Обновить все</string>
+    <string name="subs_update_selective">Обновить с выбором</string>
+    <string name="sub_manual_subtitle">Добавлены вручную</string>
+    <string name="sub_update_disabled_subtitle">Обновление выключено</string>
+    <string name="sub_updated_today_at">Сегодня в %1$s</string>
+    <string name="sub_updated_yesterday_at">Вчера в %1$s</string>
+    <string name="sub_updated_all_today_at">Обновлялись сегодня в %1$s</string>
+    <string name="sub_updated_all_yesterday_at">Обновлялись вчера в %1$s</string>
+    <string name="sub_updated_all_on">Обновлялись %1$s</string>
+
+    <string name="sub_fallback_title">Подписка</string>
+    <string name="sub_manual_note">Серверы, которые ты добавил сам.</string>
+    <string name="sub_name_section">Название</string>
+    <string name="sub_name_from_sub">Брать из подписки</string>
+    <string name="sub_provider_named">Провайдер назвал её «%1$s»</string>
+    <string name="sub_custom_name">Своё название</string>
+    <string name="sub_not_set_neuter">Не задано</string>
+    <string name="sub_any_value">Любое</string>
+    <string name="sub_default_value">По умолчанию</string>
+    <string name="sub_url_hidden">Скрыта</string>
+    <string name="sub_headers_set">Заданы</string>
+    <string name="sub_from_provider">От провайдера</string>
+    <string name="sub_update_now">Обновить сейчас</string>
+    <string name="sub_update_section">Обновление</string>
+    <string name="sub_auto_update_title">Обновлять автоматически</string>
+    <string name="sub_update_interval">Как часто, минут</string>
+    <string name="sub_filter_section">Какие серверы брать</string>
+    <string name="sub_filter_include_title">Название содержит</string>
+    <string name="sub_filter_exclude_title">Название не содержит</string>
+    <string name="sub_advanced_title">Дополнительно</string>
+    <string name="sub_advanced_sub">Ссылка, заголовки, цепочки</string>
+    <string name="sub_advanced_section_request">Запрос</string>
+    <string name="sub_advanced_url">Ссылка</string>
+    <string name="sub_advanced_headers">Заголовки</string>
+    <string name="sub_allow_http">Разрешить HTTP</string>
+    <string name="sub_allow_http_sub">Без шифрования ссылку могут увидеть</string>
+    <string name="sub_advanced_section_servers">Серверы</string>
+    <string name="sub_advanced_regex">Регулярное выражение</string>
+    <string name="sub_proxy_chain_no_auto">С цепочкой «Авто» не работает</string>
+    <string name="sub_create_server">Создать сервер</string>
+    <string name="sub_delete">Удалить подписку</string>
+    <string name="sub_delete_confirm_title">Удалить подписку?</string>
+    <string name="sub_delete_confirm_note">Её серверы тоже исчезнут из списка.</string>
+    <string name="sub_share_show_qr">Показать QR-код</string>
+    <string name="sub_share_copy_link">Скопировать ссылку</string>
+
+    <string name="sub_info_traffic_of">%1$s из %2$s</string>
+    <string name="sub_info_traffic_unlimited">%1$s, без ограничений</string>
+    <string name="sub_info_expiry_until">до %1$s</string>
+    <string name="sub_info_expired">истёк</string>
+    <plurals name="sub_info_days_left">
+        <item quantity="one">остался %1$d день</item>
+        <item quantity="few">осталось %1$d дня</item>
+        <item quantity="many">осталось %1$d дней</item>
+        <item quantity="other">осталось %1$d дней</item>
+    </plurals>
+    <string name="sub_info_traffic_label">Трафик</string>
+    <string name="sub_info_expiry_label">Срок</string>
+    <string name="sub_info_support">Поддержка</string>
+    <string name="sub_info_web_page">Страница подписки</string>
+    <string name="sub_info_open_settings">Настройки подписки</string>
+    <string name="sub_new_announcement">Новое объявление</string>
+
+    <string name="add_sheet_title">Добавить</string>
+    <string name="add_paste_clipboard">Вставить из буфера</string>
+    <string name="add_paste_clipboard_sub">Ссылка на подписку или сервер</string>
+    <string name="add_scan_qr">Сканировать QR-код</string>
+    <string name="add_choose_file">Выбрать файл</string>
+    <string name="add_create_manually">Создать вручную</string>
+    <string name="add_create_manually_sub">VLESS, Hysteria2 и другие</string>
+
+    <string name="manual_section_server">Сервер</string>
+    <string name="manual_section_multi">Несколько серверов</string>
+    <string name="manual_policy_group">Политика группы</string>
+    <string name="manual_policy_group_sub">Сам выбирает сервер из списка</string>
+    <string name="manual_proxy_chain">Цепочка</string>
+    <string name="manual_proxy_chain_sub">Один сервер через другой</string>
+    <string name="manual_section_subscription">Подписка</string>
+    <string name="manual_subscription_or_group">Подписка или группа</string>
+    <string name="manual_subscription_or_group_sub">Указать ссылку или название вручную</string>
+
+    <string name="auto_intro_title">Включить «Авто»?</string>
+    <string name="auto_intro_note">Если сервер откажет, Adapté сам найдёт рабочий. Начнёт с подписок в этом порядке: %1$s.</string>
+    <string name="auto_intro_enable">Включить</string>
+    <string name="auto_intro_change_order">Изменить порядок</string>
+
+    <string name="auto_screen_note">Если сервер откажет, Adapté сам найдёт другой. Подписки проверяет сверху вниз.</string>
+    <string name="auto_enabled_title">Включено</string>
+    <string name="auto_no_eligible_groups">Нет подписок, подходящих для «Авто»</string>
+    <string name="auto_order_section">Порядок подписок</string>
+    <string name="auto_group_primary">Основная</string>
+    <string name="auto_group_backup">Запасная</string>
+    <string name="auto_group_unused">Не используется</string>
+    <string name="auto_chain_not_supported">С цепочкой не работает</string>
+    <string name="auto_move_up_desc">Поднять выше: %1$s</string>
+    <string name="auto_main_button_section">Кнопка на главном экране</string>
+    <string name="auto_button_pinned_sub">Сервер останется, даже если откажет</string>
+    <string name="auto_fine_tuning_title">Тонкая настройка</string>
+    <string name="auto_fine_tuning_sub">Частота проверок и скорость</string>
+    <string name="auto_fine_tuning_note">Обычно менять не нужно.</string>
+    <string name="auto_fine_interval">Проверять связь каждые, с</string>
+    <string name="auto_fine_retry">Повторить поиск через, с</string>
+    <string name="auto_fine_timeout">Ждать ответа, с</string>
+    <string name="auto_fine_recovery">Проверять основную подписку каждые, с</string>
+    <string name="auto_fine_download">Сравнивать серверы каждые, с</string>
+    <string name="auto_fine_speed">Минимальная скорость, КиБ/с</string>
+    <string name="auto_fine_reset">Вернуть исходные</string>
+    <string name="auto_fine_reset_done">Исходные значения возвращены</string>
+</resources>

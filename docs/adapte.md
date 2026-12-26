@@ -9,10 +9,10 @@ Adapté selects a server based on connection checks. You can compare servers in 
 On phones, Auto turns on for the first subscription with a URL if the group has no inbound or outbound chain and you haven't saved or paused auto failover before. Add other groups in the order you want. If you delete that first subscription without changing the settings and no other subscription has a URL, Auto turns on for the next one you add. On TV you enable it manually.
 
 1. Open **Settings → Auto**.
-2. Select groups and drag the handle on the right to move your preferred subscription to the top. Save your selection.
+2. Turn on the subscriptions you need. Tap the up arrow to move your main subscription to the top. Changes are saved at once.
 3. Start the VPN with a regular profile in one of these groups. Switching requires at least two eligible profiles.
 
-Once saved, priorities are independent of tab order. When you first open older settings with no explicit priorities, Adapté uses subscription order. To disable failover, clear all checkboxes and save. Subscription refresh has its own settings.
+Priorities are independent of tab order. When you first open older settings with no explicit priorities, Adapté uses subscription order. To disable failover, turn off **Enabled**. Adapté remembers the order and the unused subscriptions for the next time. Subscription refresh has its own settings.
 
 Auto works in regular VPN mode. It skips custom JSON configurations, chains, balancers, groups with inbound or outbound chains and profiles that use a browser dialer. Selecting a profile outside the chosen groups leaves it under manual control. Reconnect if a subscription refresh changes the active profile's ID or configuration.
 
@@ -20,21 +20,21 @@ Auto works in regular VPN mode. It skips custom JSON configurations, chains, bal
 
 Tap **Auto** or **Pinned** beside the connection status on the home screen. The artwork has a wavy edge in Auto and a circular edge when pinned. Pinning stops failover checks, backup searches, returns to higher priorities and speed-based switches. If the pinned server fails, choose another server yourself. When Auto can replace an unresponsive server, tap **Find a replacement** to resume Auto.
 
-Pinning preserves your groups, their order and advanced settings. It survives VPN and app restarts and manual server selections. Checks resume immediately when you switch back to Auto. With no groups selected, **Enable Auto** opens failover settings.
+Pinning preserves your groups, their order and advanced settings. It survives VPN and app restarts and manual server selections. Checks resume immediately when you switch back to Auto. With no groups selected, the button says **Enable Auto**. It opens a sheet with the proposed order, where you can turn Auto on or change the order first. If no subscription is suitable, it opens the Auto screen.
 
 Auto can also be inactive because the server is outside your groups, its type or group is unsupported, there are no alternatives, or a subscription change requires a reconnect. The same status appears in proxy-only and root modes. Tap it to open failover settings.
 
 ### Advanced settings
 
-Expand **Advanced settings**. Restoring defaults resets all six fields and keeps your groups. Tap **Save** to apply changes.
+Open **Fine-tuning** on the Auto screen. **Reset to defaults** resets all six fields and keeps your groups. Changes are saved at once.
 
 | Setting | Default | Range | Purpose |
 | --- | ---: | ---: | --- |
-| Check interval | 30 s | 5-3600 s | Pause between routine checks |
-| Retry after failure | 5 s | 1-60 s | Delay before retrying, including after an unsuccessful backup search |
-| Probe timeout | 5 s | 1-60 s | Time allowed for a single probe |
-| Return check | 90 s | 5-3600 s | Delay before checking higher priorities and between failed attempts |
-| Speed test interval | 300 s | 10-86400 s | How often to download test data on a healthy connection |
+| Check connection every | 30 s | 5-3600 s | Pause between routine checks |
+| Retry search after | 5 s | 1-60 s | Delay before retrying, including after an unsuccessful backup search |
+| Wait for reply | 5 s | 1-60 s | Time allowed for a single probe |
+| Check primary subscription every | 90 s | 5-3600 s | Delay before checking higher priorities and between failed attempts |
+| Compare servers every | 300 s | 10-86400 s | How often to download test data on a healthy connection |
 | Minimum speed | 16 KiB/s | 1-1024 KiB/s | Download threshold including connection setup |
 
 Requests take additional time. Scheduled tests run on the next cycle after the interval expires.
@@ -92,7 +92,7 @@ Adapté rejects a profile at startup or during checks if its settings cannot pro
 
 If a selected chain lacks a server, Adapté explains why it cannot start the VPN. An existing connection continues until the next start. Subscription entry and exit servers cannot replace the selected server. If a routing rule's server was removed or cannot be configured, traffic for that rule uses the selected server or the selected group's balancer.
 
-**Server list.** Tap the Servers bar at the bottom or swipe up. The connection collapses into a pill below the list. Tap or swipe the pill or press Back to return home. Tap a server to select it and connect if the VPN is off. Tapping the running server selects it without restarting the VPN. Long press to open its card. Use **More → Reorder** to rearrange servers. The menu also includes tests, diagnostics, sorting, export, deletion and service restart. Use **+** beside the groups to import or add subscriptions. Home shows this button only when there are no servers. Settings opens from the top left of Home.
+**Server list.** Tap the Servers bar at the bottom or swipe up. The connection collapses into a pill below the list. Tap or swipe the pill or press Back to return home. Tap a server to select it and connect if the VPN is off. Tapping the running server selects it without restarting the VPN. Long press to open its card. Use **More → Reorder** to rearrange servers. The menu also includes tests, diagnostics, sorting, export, deletion and service restart. Use **+** beside the groups to add a subscription or server from the clipboard, a QR code or a file. **Create manually** lists the protocols, policy groups, chains and empty groups. Home shows this button only when there are no servers. Settings opens from the top left of Home.
 
 Each server shows its protocol, transport and security, for example `VLESS / XHTTP / REALITY`. Plain TCP and transport names that repeat the protocol are omitted. The `insecure` marker means the server certificate isn't verified. Custom JSON profiles show the protocol inside the configuration. Long names wrap to two lines.
 
@@ -138,9 +138,17 @@ The flag moves only while Home is visible and the VPN is on. System animation se
 
 TV uses the [light and dark Adapté palettes](../V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/compose/AdaptePalette.kt) or Dynamic Color regardless of the flag.
 
+## Subscriptions
+
+**Settings → Subscriptions** lists your subscriptions. Drag the handle on the right to change their order. **Update all** and **Update selected…** refresh them. Tap a subscription to change its name, updates and server filters, share it or delete it. The link, headers and proxy chain are under **Advanced**. Changes are saved at once.
+
+The link stays hidden on these screens. To replace it, enter a new one under **Advanced → Link**. An empty field keeps the current link. Sharing a subscription reveals its link.
+
+If the provider sends traffic, an expiry date or an announcement, a card with them appears above the subscription's servers. Tap it for the full text and the provider's support link.
+
 ## Subscription names and announcements
 
-On import, Adapté uses the URL fragment as the name and falls back to the domain. On refresh it checks the `Profile-Title` header, an initial `#profile-title:` line and `Content-Disposition`, in that order. Manual names persist. Enable provider naming to resume automatic updates.
+On import, Adapté uses the URL fragment as the name and falls back to the domain. On refresh it checks the `Profile-Title` header, an initial `#profile-title:` line and `Content-Disposition`, in that order. Manual names persist. Turn on **Use subscription name** to resume automatic updates.
 
 Announcements from `Announce`, `#announce:` and `#notice:` appear as text. Tap to read the full message without following links. If the provider omits `Subscription-Userinfo`, Adapté leaves usage data blank. See [SubscriptionInfoParser.kt](../V2rayNG/app/src/main/java/com/v2ray/ang/handler/SubscriptionInfoParser.kt).
 
@@ -178,7 +186,7 @@ When distributing builds, retain the [license](../LICENSE), copyright notices an
 
 For Wi-Fi changes use ADB over USB and an independent internet connection on the computer. Set logging to Info before starting the VPN. Look for `VPN auto tiers`. If the service process cached the old level, stop the VPN and restart the app, including the service process. Never publish raw logs, subscription links or profile data.
 
-1. Update the debug build preserving data. Check subscriptions and saved groups. Deselect every group and confirm checks stop. Test range limits, empty field rejection, persistence after reopening and reset without losing selections.
+1. Update the debug build preserving data. Check subscriptions and saved groups. Turn off **Enabled** and confirm checks stop. In **Fine-tuning**, test range limits, empty field rejection, persistence after reopening and reset without losing selected subscriptions.
 2. Test primary and backup profiles manually on each network. Confirm data transfers through the backup on mobile. Select two test groups with one regular profile each. Start on the primary and simulate its failure with the backup available. Compare the notification, selected profile and app traffic through the VPN.
 3. Repeat with multiple profiles, including slow and unreachable servers. Check parallel searches, priority, queue progress and retry after all candidates fail. Include a server that answers small requests quickly but stalls during downloads. Compare the outcome with the timeout and speed threshold.
 4. Test total network loss and switches between Wi-Fi and mobile data in both directions. Check for immediate probes and return after two successes. Compare notifications with speed visible and hidden, idle and transferring, and after waking the screen.

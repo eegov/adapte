@@ -16,7 +16,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -27,7 +29,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -40,7 +41,6 @@ import com.v2ray.ang.dto.TierStatus
 import com.v2ray.ang.handler.ExitCountryStore
 import com.v2ray.ang.ui.mobile.compose.AppColors
 import com.v2ray.ang.ui.mobile.compose.LocalLiveColors
-import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.Themed
 import com.v2ray.ang.ui.mobile.compose.liveBackground
 import com.v2ray.ang.ui.mobile.main.AutoTierMode
@@ -49,11 +49,15 @@ import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.PlayerPhase
 import com.v2ray.ang.ui.mobile.main.PlayerState
 import com.v2ray.ang.ui.mobile.main.resolvePlayerState
+import com.v2ray.ang.ui.mobile.subscriptions.AdapteAddSheet
+import com.v2ray.ang.ui.mobile.subscriptions.AutoIntroSheet
+import com.v2ray.ang.ui.mobile.subscriptions.ManualCreateScreen
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 private const val TIER_POLL_MS = 2_000L
 private const val LIST_DELAY_MS = 300L
@@ -180,20 +184,71 @@ private fun MainScreenContent(
         delay(LIST_DELAY_MS)
         listWanted = true
     }
-    var showAdd by rememberSaveable { mutableStateOf(false) }
-    if (showAdd) Themed {
-        SelectListDialog(
-            options = ImportMenuAction.entries,
-            optionText = { stringResource(it.labelRes) },
-            onSelected = {
-                showAdd = false
-                onAction(it.action)
-            },
-            onDismiss = { showAdd = false }
-        )
-    }
+    val scope = rememberCoroutineScope()
     val screens = rememberSaveableStateHolder()
     var cardGuid by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
+    var showManualCreate by rememberSaveable { mutableStateOf(false) }
+    val stringListSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
+    var autoIntroIds by rememberSaveable(stateSaver = stringListSaver) { mutableStateOf<List<String>>(emptyList()) }
+    var autoIntroNames by rememberSaveable(stateSaver = stringListSaver) { mutableStateOf<List<String>>(emptyList()) }
+
+    val handleAction: (MainAction) -> Unit = { action ->
+        if (action == MainAction.RequestEnableAutoTiers) {
+            scope.launch {
+                val proposed = mainViewModel.loadProposedAutoTierGroups()
+                if (proposed.isNotEmpty()) {
+                    autoIntroIds = proposed.map { it.first }
+                    autoIntroNames = proposed.map { it.second }
+                } else {
+                    onAction(MainAction.ConfigureAutoTiers)
+                }
+            }
+        } else {
+            onAction(action)
+        }
+    }
+
+    if (showManualCreate) {
+        Themed {
+            ManualCreateScreen(
+                onSelectConfigType = { configType ->
+                    showManualCreate = false
+                    onAction(MainAction.ImportManually(configType))
+                },
+                onCreateSubscription = {
+                    showManualCreate = false
+                    onAction(MainAction.CreateSubscription)
+                },
+                onBackClick = { showManualCreate = false },
+            )
+        }
+        return
+    }
+
+    if (showAdd) Themed {
+        AdapteAddSheet(
+            onPasteClipboard = { onAction(MainAction.ImportClipboard) },
+            onScanQr = { onAction(MainAction.ImportQRcode) },
+            onChooseFile = { onAction(MainAction.ImportConfigLocal) },
+            onCreateManually = { showManualCreate = true },
+            onDismiss = { showAdd = false },
+        )
+    }
+    if (autoIntroIds.isNotEmpty() && autoIntroNames.isNotEmpty()) {
+        Themed {
+            AutoIntroSheet(
+                proposedGroupIds = autoIntroIds,
+                proposedGroupNames = autoIntroNames,
+                onEnable = { ids -> onAction(MainAction.EnableAutoTiers(ids)) },
+                onChangeOrder = { onAction(MainAction.ConfigureAutoTiers) },
+                onDismiss = {
+                    autoIntroIds = emptyList()
+                    autoIntroNames = emptyList()
+                },
+            )
+        }
+    }
 
     val colors = LocalLiveColors.current
     CompositionLocalProvider(
@@ -217,7 +272,7 @@ private fun MainScreenContent(
                 state = player,
                 hint = hint,
                 isLoading = isLoading,
-                onAction = onAction,
+                onAction = handleAction,
                 onMenu = { onNavigate(MainDestination.Settings) },
                 onAdd = { showAdd = true },
                 onOpenList = { setList(true) },
@@ -239,7 +294,7 @@ private fun MainScreenContent(
                     onAdd = { showAdd = true },
                     onClose = { setList(false) },
                     onDiagnostics = onDiagnostics,
-                    onAction = onAction,
+                    onAction = handleAction,
                     cardGuid = cardGuid,
                     onCardChange = { cardGuid = it },
                     modifier = Modifier.placedWhen { sheet.listShown }

@@ -51,6 +51,7 @@ import com.v2ray.ang.ui.mobile.server.ServerTrojanActivity
 import com.v2ray.ang.ui.mobile.server.ServerVlessActivity
 import com.v2ray.ang.ui.mobile.server.ServerVmessActivity
 import com.v2ray.ang.ui.mobile.server.ServerWireguardActivity
+import com.v2ray.ang.ui.mobile.subscriptions.createManualServerIntent
 import com.v2ray.ang.util.Base64Util
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -164,6 +165,9 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainAction.ImportQRcode -> qrScanner.launch(Unit)
             MainAction.ImportConfigLocal -> importConfigLocal()
             is MainAction.ImportManually -> importManually(action.type)
+            MainAction.CreateSubscription -> settingsActivityLauncher.launch(
+                Intent(this, SubEditActivity::class.java)
+            )
             MainAction.RestartService -> {
                 if (mainViewModel.uiState.value.isRunning) mainViewModel.setConnecting(true)
                 LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
@@ -251,24 +255,11 @@ open class MainActivity : HelperBaseComponentActivity() {
     }
 
     private fun importManually(createConfigType: Int) {
-        val intent = when (createConfigType) {
-            EConfigType.POLICYGROUP.value -> Intent(this, ServerGroupActivity::class.java)
-            EConfigType.PROXYCHAIN.value -> Intent(this, ServerProxyChainActivity::class.java)
-            EConfigType.VMESS.value -> Intent(this, ServerVmessActivity::class.java)
-            EConfigType.VLESS.value -> Intent(this, ServerVlessActivity::class.java)
-            EConfigType.SHADOWSOCKS.value -> Intent(this, ServerShadowsocksActivity::class.java)
-            EConfigType.SOCKS.value -> Intent(this, ServerSocksActivity::class.java)
-            EConfigType.HTTP.value -> Intent(this, ServerHttpActivity::class.java)
-            EConfigType.TROJAN.value -> Intent(this, ServerTrojanActivity::class.java)
-            EConfigType.WIREGUARD.value -> Intent(this, ServerWireguardActivity::class.java)
-            EConfigType.HYSTERIA2.value -> Intent(this, ServerHysteria2Activity::class.java)
-            EConfigType.MASQUE.value -> Intent(this, ServerMasqueActivity::class.java)
-            else -> Intent(this, ServerHttpActivity::class.java).apply {
-                putExtra("createConfigType", createConfigType)
-            }
-        }.apply {
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
-        }
+        val intent = createManualServerIntent(
+            context = this,
+            createConfigType = createConfigType,
+            subscriptionId = mainViewModel.uiState.value.selectedGroupId,
+        )
         profileEditorLauncher.launch(intent)
     }
 

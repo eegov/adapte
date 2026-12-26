@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subs_empty_note">你的訂閱會顯示在這裡。</string>
+    <string name="subs_update_all">全部更新</string>
+    <string name="subs_update_selective">選擇更新…</string>
+    <string name="sub_manual_subtitle">手動新增</string>
+    <string name="sub_update_disabled_subtitle">已關閉更新</string>
+    <string name="sub_updated_today_at">今天 %1$s</string>
+    <string name="sub_updated_yesterday_at">昨天 %1$s</string>
+    <string name="sub_updated_all_today_at">今天 %1$s 更新</string>
+    <string name="sub_updated_all_yesterday_at">昨天 %1$s 更新</string>
+    <string name="sub_updated_all_on">更新於 %1$s</string>
+
+    <string name="sub_fallback_title">訂閱</string>
+    <string name="sub_manual_note">你自己新增的伺服器。</string>
+    <string name="sub_name_section">名稱</string>
+    <string name="sub_name_from_sub">使用訂閱名稱</string>
+    <string name="sub_provider_named">服務商命名為「%1$s」</string>
+    <string name="sub_custom_name">自訂名稱</string>
+    <string name="sub_not_set_neuter">未設定</string>
+    <string name="sub_any_value">任意</string>
+    <string name="sub_default_value">預設</string>
+    <string name="sub_url_hidden">已隱藏</string>
+    <string name="sub_headers_set">已設定</string>
+    <string name="sub_from_provider">來自服務商</string>
+    <string name="sub_update_now">立即更新</string>
+    <string name="sub_update_section">更新</string>
+    <string name="sub_auto_update_title">自動更新</string>
+    <string name="sub_update_interval">更新間隔（分鐘）</string>
+    <string name="sub_filter_section">篩選伺服器</string>
+    <string name="sub_filter_include_title">名稱包含</string>
+    <string name="sub_filter_exclude_title">名稱不含</string>
+    <string name="sub_advanced_title">進階</string>
+    <string name="sub_advanced_sub">連結、標頭、代理鏈</string>
+    <string name="sub_advanced_section_request">請求</string>
+    <string name="sub_advanced_url">連結</string>
+    <string name="sub_advanced_headers">標頭</string>
+    <string name="sub_allow_http">允許 HTTP</string>
+    <string name="sub_allow_http_sub">未加密時連結可能被看見</string>
+    <string name="sub_advanced_section_servers">伺服器</string>
+    <string name="sub_advanced_regex">正規表示式</string>
+    <string name="sub_proxy_chain_no_auto">代理鏈不支援自動切換</string>
+    <string name="sub_create_server">建立伺服器</string>
+    <string name="sub_delete">刪除訂閱</string>
+    <string name="sub_delete_confirm_title">刪除訂閱？</string>
+    <string name="sub_delete_confirm_note">該訂閱的伺服器也會從清單中移除。</string>
+    <string name="sub_share_show_qr">顯示 QR 碼</string>
+    <string name="sub_share_copy_link">複製連結</string>
+
+    <string name="sub_info_traffic_of">%1$s / %2$s</string>
+    <string name="sub_info_traffic_unlimited">%1$s，不限流量</string>
+    <string name="sub_info_expiry_until">至 %1$s</string>
+    <string name="sub_info_expired">已過期</string>
+    <plurals name="sub_info_days_left">
+        <item quantity="other">剩餘 %1$d 天</item>
+    </plurals>
+    <string name="sub_info_traffic_label">流量</string>
+    <string name="sub_info_expiry_label">有效期</string>
+    <string name="sub_info_support">客服支援</string>
+    <string name="sub_info_web_page">訂閱頁面</string>
+    <string name="sub_info_open_settings">訂閱設定</string>
+    <string name="sub_new_announcement">新公告</string>
+
+    <string name="add_sheet_title">新增</string>
+    <string name="add_paste_clipboard">從剪貼簿貼上</string>
+    <string name="add_paste_clipboard_sub">訂閱或伺服器連結</string>
+    <string name="add_scan_qr">掃描 QR 碼</string>
+    <string name="add_choose_file">選擇檔案</string>
+    <string name="add_create_manually">手動建立</string>
+    <string name="add_create_manually_sub">VLESS、Hysteria2 等</string>
+
+    <string name="manual_section_server">伺服器</string>
+    <string name="manual_section_multi">多個伺服器</string>
+    <string name="manual_policy_group">策略群組</string>
+    <string name="manual_policy_group_sub">自動從清單中選擇伺服器</string>
+    <string name="manual_proxy_chain">代理鏈</string>
+    <string name="manual_proxy_chain_sub">透過另一台伺服器轉發</string>
+    <string name="manual_section_subscription">訂閱</string>
+    <string name="manual_subscription_or_group">訂閱或群組</string>
+    <string name="manual_subscription_or_group_sub">手動輸入連結或名稱</string>
+
+    <string name="auto_intro_title">開啟「自動」？</string>
+    <string name="auto_intro_note">伺服器失效時，Adapté 會自動尋找可用伺服器。檢查順序：%1$s。</string>
+    <string name="auto_intro_enable">開啟</string>
+    <string name="auto_intro_change_order">變更順序</string>
+
+    <string name="auto_screen_note">伺服器失效時，Adapté 會自動切換到其他伺服器。訂閱會由上往下檢查。</string>
+    <string name="auto_enabled_title">已開啟</string>
+    <string name="auto_no_eligible_groups">沒有可用於「自動」的訂閱</string>
+    <string name="auto_order_section">訂閱順序</string>
+    <string name="auto_group_primary">主力</string>
+    <string name="auto_group_backup">備用</string>
+    <string name="auto_group_unused">未使用</string>
+    <string name="auto_chain_not_supported">代理鏈不支援</string>
+    <string name="auto_move_up_desc">上移：%1$s</string>
+    <string name="auto_main_button_section">主畫面按鈕</string>
+    <string name="auto_button_pinned_sub">即使失效也維持目前伺服器</string>
+    <string name="auto_fine_tuning_title">微調</string>
+    <string name="auto_fine_tuning_sub">檢測頻率與最低速度</string>
+    <string name="auto_fine_tuning_note">通常不需要變更。</string>
+    <string name="auto_fine_interval">連線檢測間隔（秒）</string>
+    <string name="auto_fine_retry">失敗後重試間隔（秒）</string>
+    <string name="auto_fine_timeout">等待回應逾時（秒）</string>
+    <string name="auto_fine_recovery">主訂閱恢復檢測間隔（秒）</string>
+    <string name="auto_fine_download">測速比較間隔（秒）</string>
+    <string name="auto_fine_speed">最低速度（KiB/s）</string>
+    <string name="auto_fine_reset">恢復預設值</string>
+    <string name="auto_fine_reset_done">已恢復預設值</string>
+</resources>

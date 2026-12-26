@@ -90,9 +90,12 @@ sealed interface MainAction {
     data object ImportClipboard : MainAction
     data object ImportConfigLocal : MainAction
     data class ImportManually(val type: Int) : MainAction
+    data object CreateSubscription : MainAction
     data object RestartService : MainAction
     data object LocateSelectedServer : MainAction
     data class SetAutoTiersPaused(val paused: Boolean) : MainAction
+    data class EnableAutoTiers(val groupIds: List<String>) : MainAction
+    data object RequestEnableAutoTiers : MainAction
     data object ConfigureAutoTiers : MainAction
 
     data class SelectGroup(val groupId: String) : MainAction

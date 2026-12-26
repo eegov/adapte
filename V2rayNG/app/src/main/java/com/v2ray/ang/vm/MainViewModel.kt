@@ -53,6 +53,7 @@ import com.v2ray.ang.ui.mobile.main.PlayerProfile
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
+import com.v2ray.ang.ui.mobile.subscriptions.AutoTierRememberedGroups
 import com.v2ray.ang.util.CountryFlag
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -603,6 +604,7 @@ class MainViewModel(
             is MainAction.LocateHandled -> consumeLocateTarget(action.target)
             is MainAction.MoveServer -> moveServer(action)
             is MainAction.SetAutoTiersPaused -> autoTierModel.setPaused(action.paused)
+            is MainAction.EnableAutoTiers -> enableAutoTiersAsync(action.groupIds)
             is MainAction.ShareQRCode -> {
                 val bitmap = share2QRCode(action.guid)
                 _uiState.update { it.copy(shareQRCodeBitmap = bitmap) }
@@ -619,8 +621,10 @@ class MainViewModel(
             MainAction.ImportQRcode,
             MainAction.ImportConfigLocal,
             is MainAction.ImportManually,
+            MainAction.CreateSubscription,
             MainAction.RestartService,
             MainAction.LocateSelectedServer,
+            MainAction.RequestEnableAutoTiers,
             MainAction.ConfigureAutoTiers,
             is MainAction.EditGroup,
             is MainAction.EditServer -> {
@@ -824,6 +828,7 @@ class MainViewModel(
                     GroupMapItem(
                         id = it.guid,
                         remarks = it.subscription.remarks,
+                        usageInfo = it.subscription.usageInfo,
                     )
                 }
                 val selectedGroup = resolveSelectedGroup(groups)
@@ -886,6 +891,41 @@ class MainViewModel(
     }
 
     // ---------- Business actions (coroutine-based) ----------
+    internal suspend fun loadProposedAutoTierGroups(): List<Pair<String, String>> = withContext(ioDispatcher) {
+        val subs = MmkvManager.decodeSubscriptions()
+        val byId = subs.associateBy { it.guid }
+        AutoTierRememberedGroups.resolveGroupsToEnable(subs).mapNotNull { id ->
+            val name = byId[id]?.subscription?.remarks?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            id to name
+        }
+    }
+
+    private fun enableAutoTiersAsync(groupIds: List<String>) {
+        if (groupIds.isEmpty()) return
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val current = AutoTierSettings.load()
+                val validIds = MmkvManager.decodeSubsList().toSet()
+                val filtered = groupIds.distinct().filter { id ->
+                    if (id !in validIds) return@filter false
+                    val sub = MmkvManager.decodeSubscription(id) ?: return@filter false
+                    sub.prevProfile.isNullOrBlank() && sub.nextProfile.isNullOrBlank()
+                }
+                if (filtered.isEmpty()) return@launch
+                AutoTierRememberedGroups.save(filtered)
+                AutoTierSettings.saveDraft(current.copy(groupIds = filtered))
+                AutoTierSettings.setPaused(false)
+                MessageHelper.sendMsg2Service(app, AppConfig.MSG_TIER_PAUSE, "")
+                withContext(Dispatchers.Main) { autoTierModel.refresh() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Main screen: enable auto tiers failed", e)
+                toastError(R.string.toast_failure)
+            }
+        }
+    }
+
     private fun importClipboardAsync() {
         try {
             val text = Utils.getClipboard(app)

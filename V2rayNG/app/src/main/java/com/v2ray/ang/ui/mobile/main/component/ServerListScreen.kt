@@ -78,6 +78,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -102,6 +103,12 @@ import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.PlayerState
+import com.v2ray.ang.ui.mobile.subscriptions.SubscriptionInfoCard
+import com.v2ray.ang.ui.mobile.subscriptions.SubscriptionInfoSheet
+import com.v2ray.ang.ui.mobile.subscriptions.announcementReadKey
+import com.v2ray.ang.ui.mobile.subscriptions.currentUiLocale
+import com.v2ray.ang.ui.mobile.subscriptions.formatSubscriptionInfo
+import com.v2ray.ang.ui.mobile.subscriptions.rememberSubscriptionFormatStrings
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -157,6 +164,11 @@ internal fun ServerListScreen(
         mutableStateOf<ServerDeleteTarget?>(null)
     }
     var shareTarget by remember { mutableStateOf<Pair<String, ProfileItem>?>(null) }
+    var readAnnouncements by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    var infoGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+    val formatStrings = rememberSubscriptionFormatStrings()
+    val locale = currentUiLocale()
+    val nowMillis = remember(groups) { System.currentTimeMillis() }
     val pagerState = rememberPagerState(
         initialPage = groups.indexOfFirst { it.id == uiState.selectedGroupId }.coerceAtLeast(0),
         pageCount = { groups.size.coerceAtLeast(1) }
@@ -181,7 +193,8 @@ internal fun ServerListScreen(
     val target = uiState.locateTarget
     val blocked = touchingRows || showSearch || reordering ||
         showDelAllConfirm || showDelDuplicateConfirm || showDelInvalidConfirm || showSubscriptionUpdateDialog ||
-        showRemoveConfirm != null || cardGuid != null || shareTarget != null || uiState.shareQRCodeBitmap != null
+        showRemoveConfirm != null || cardGuid != null || shareTarget != null || infoGroupId != null ||
+        uiState.shareQRCodeBitmap != null
     LaunchedEffect(blocked) {
         if (blocked) mainViewModel.cancelAutoReveal()
     }
@@ -269,6 +282,22 @@ internal fun ServerListScreen(
                 onDismiss = { showSubscriptionUpdateDialog = false }
             )
         }
+        infoGroupId?.let { gid ->
+            val group = groups.firstOrNull { it.id == gid }
+            val formatted = group?.let { formatSubscriptionInfo(it.usageInfo, nowMillis, locale, formatStrings) }
+            if (group != null && formatted != null) {
+                SubscriptionInfoSheet(
+                    title = group.remarks,
+                    info = formatted,
+                    onDismiss = { infoGroupId = null },
+                    onOpenSettings = if (group.id.isNotEmpty()) {
+                        { onAction(MainAction.EditGroup(group.id)) }
+                    } else null,
+                )
+            } else {
+                infoGroupId = null
+            }
+        }
     }
 
     // Stable, so a new UI state does not recompose every visible row.
@@ -348,7 +377,11 @@ internal fun ServerListScreen(
                     ServerSearchField(uiState.searchQuery) { onAction(MainAction.Search(it)) }
                 } else {
                     GroupChips(
-                        groups, pagerState.currentPage.coerceIn(0, groups.lastIndex.coerceAtLeast(0)), open, onAdd,
+                        groups = groups,
+                        selectedIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex.coerceAtLeast(0)),
+                        open = open,
+                        readAnnouncements = readAnnouncements,
+                        onAdd = onAdd,
                         onEdit = { onAction(MainAction.EditGroup(it)) }
                     ) { page ->
                         mainViewModel.cancelPendingLocate()
@@ -391,6 +424,28 @@ internal fun ServerListScreen(
                 key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
             ) { page ->
                 val group = groups.getOrNull(page) ?: return@HorizontalPager
+                val groupInfo = remember(group.usageInfo, nowMillis, locale, formatStrings) {
+                    formatSubscriptionInfo(group.usageInfo, nowMillis, locale, formatStrings)
+                }
+                val groupAnnounceKey = groupInfo?.announcement?.let { announcementReadKey(group.id, it) }
+                val announcementRead = groupAnnounceKey == null || groupAnnounceKey in readAnnouncements
+                val headerContent: (@Composable () -> Unit)? = if (groupInfo != null && uiState.searchQuery.isEmpty()) {
+                    {
+                        Themed {
+                            SubscriptionInfoCard(
+                                info = groupInfo,
+                                announcementRead = announcementRead,
+                                onClick = {
+                                    if (groupAnnounceKey != null && groupAnnounceKey !in readAnnouncements) {
+                                        readAnnouncements = readAnnouncements + groupAnnounceKey
+                                    }
+                                    infoGroupId = group.id
+                                },
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                        }
+                    }
+                } else null
                 GroupPagerPage(
                     groupId = group.id,
                     mainViewModel = mainViewModel,
@@ -410,7 +465,8 @@ internal fun ServerListScreen(
                     onServerCard = onServerCard,
                     contentPadding = remember(capsuleHeight) { PaddingValues(bottom = capsuleHeight + 8.dp) },
                     warmup = warmup.takeUnless { open && page == pagerState.settledPage },
-                    animateLocate = open
+                    animateLocate = open,
+                    headerContent = headerContent,
                 )
             }
         }
@@ -476,6 +532,7 @@ private fun GroupChips(
     groups: List<GroupMapItem>,
     selectedIndex: Int,
     open: Boolean,
+    readAnnouncements: List<String>,
     onAdd: () -> Unit,
     onEdit: (String) -> Unit,
     onSelect: (Int) -> Unit
@@ -488,7 +545,18 @@ private fun GroupChips(
             groups.forEachIndexed { index, group ->
                 // "All" is a view of the other groups and has nothing to edit.
                 val edit = if (group.id.isEmpty()) null else ({ onEdit(group.id) })
-                key(group.id) { GroupChip(group.remarks, index == selectedIndex, open, edit) { onSelect(index) } }
+                val announce = group.usageInfo?.announce?.trim()?.takeIf { it.isNotEmpty() }
+                val hasUnreadAnnouncement = announce != null &&
+                    announcementReadKey(group.id, announce) !in readAnnouncements
+                key(group.id) {
+                    GroupChip(
+                        name = group.remarks,
+                        selected = index == selectedIndex,
+                        open = open,
+                        hasUnreadAnnouncement = hasUnreadAnnouncement,
+                        onEdit = edit,
+                    ) { onSelect(index) }
+                }
             }
         }
         HeaderButton(R.drawable.ic_add_24dp, R.string.acc_add, onClick = onAdd)
@@ -496,7 +564,14 @@ private fun GroupChips(
 }
 
 @Composable
-private fun GroupChip(name: String, selected: Boolean, open: Boolean, onEdit: (() -> Unit)?, onClick: () -> Unit) {
+private fun GroupChip(
+    name: String,
+    selected: Boolean,
+    open: Boolean,
+    hasUnreadAnnouncement: Boolean,
+    onEdit: (() -> Unit)?,
+    onClick: () -> Unit
+) {
     val colors = LocalLiveColors.current
     val chosen = animateFloatAsState(
         if (selected) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec(), label = "Chip"
@@ -534,11 +609,29 @@ private fun GroupChip(name: String, selected: Boolean, open: Boolean, onEdit: ((
         Text(
             name,
             color = remember(colors) { ColorProducer { lerp(colors[{ onSurface }], colors[{ onPrimary }], chosen.value) } },
-            modifier = Modifier.padding(start = 22.dp, end = if (selected && onEdit != null) 0.dp else 22.dp),
+            modifier = Modifier.padding(
+                start = 22.dp,
+                end = when {
+                    selected && onEdit != null -> 0.dp
+                    !selected && hasUnreadAnnouncement -> 8.dp
+                    else -> 22.dp
+                },
+            ),
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )
+        if (!selected && hasUnreadAnnouncement) {
+            val dotDesc = stringResource(R.string.sub_new_announcement)
+            Box(
+                Modifier
+                    .padding(end = 18.dp)
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .drawBehind { drawRect(colors[{ primary }]) }
+                    .semantics { contentDescription = dotDesc }
+            )
+        }
         if (selected && onEdit != null) IconButton(onClick = onEdit, Modifier.size(48.dp)) {
             Icon(
                 painterResource(R.drawable.ic_edit_24dp),

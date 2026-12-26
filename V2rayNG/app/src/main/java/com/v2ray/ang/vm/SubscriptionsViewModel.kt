@@ -11,10 +11,17 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.extension.moveItem
+import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.ui.mobile.subscriptions.AutoTierAction
+import com.v2ray.ang.ui.mobile.subscriptions.AutoTierActionOutcome
+import com.v2ray.ang.ui.mobile.subscriptions.AutoTierRememberedGroups
+import com.v2ray.ang.ui.mobile.subscriptions.computeAutoTierAction
+import com.v2ray.ang.ui.mobile.subscriptions.reorderSubscriptionIds
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.QRCodeDecoder
 import com.v2ray.ang.util.Utils
@@ -22,13 +29,43 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+internal data class AppliedAutoTierAction(
+    val outcome: AutoTierActionOutcome,
+    val saved: AutoTierSettings? = null,
+)
+
+internal fun moveSubscriptionByIdInStorage(fromId: String, toId: String): Boolean {
+    val reordered = reorderSubscriptionIds(MmkvManager.decodeSubsList(), fromId, toId) ?: return false
+    MmkvManager.encodeSubsList(reordered.toMutableList())
+    SettingsChangeManager.makeSetupGroupTab()
+    return true
+}
+
+internal fun applyAutoTierActionInStorage(action: AutoTierAction): AppliedAutoTierAction {
+    val current = AutoTierSettings.load()
+    val freshSubs = MmkvManager.decodeSubscriptions()
+    val remembered = AutoTierRememberedGroups.load()
+    val outcome = computeAutoTierAction(action, current, freshSubs, remembered)
+    if (outcome !is AutoTierActionOutcome.Update) {
+        return AppliedAutoTierAction(outcome)
+    }
+    outcome.rememberedGroups?.let { AutoTierRememberedGroups.save(it) }
+    var saved = AutoTierSettings.saveDraft(outcome.settings)
+    if (outcome.unpauseIfEnabling && saved.groupIds.isNotEmpty() && saved.paused) {
+        saved = AutoTierSettings.setPaused(false)
+    }
+    return AppliedAutoTierAction(outcome, saved)
+}
 
 class SubscriptionsViewModel private constructor(application: Application, loadImmediately: Boolean) : BaseViewModel(application) {
     constructor(application: Application) : this(application, true)
@@ -50,21 +87,69 @@ class SubscriptionsViewModel private constructor(application: Application, loadI
     private val storage = Mutex()
     private val _autoTiers = MutableStateFlow<AutoTierSettings?>(null)
     internal val autoTiers = _autoTiers.asStateFlow()
+    private val _serverCreatedEvents = Channel<Unit>(Channel.BUFFERED)
+    internal val serverCreatedEvents = _serverCreatedEvents.receiveAsFlow()
+
+    internal fun notifyServerCreated() {
+        _serverCreatedEvents.trySend(Unit)
+    }
 
     internal fun loadAutoTiers(onLoaded: () -> Unit = {}) = editStoredList("load auto tiers", onSuccess = onLoaded) {
         _autoTiers.value = AutoTierSettings.load()
     }
 
-    internal fun saveAutoTiers(settings: AutoTierSettings, onSaved: () -> Unit = {}) = editStoredList(
-        operation = "save auto tiers",
-        onSuccess = onSaved
-    ) {
-        check(MmkvManager.decodeSubsList().containsAll(settings.groupIds))
-        check(settings.groupIds.all { id ->
-            val sub = MmkvManager.decodeSubscription(id) ?: return@all false
-            sub.prevProfile.isNullOrBlank() && sub.nextProfile.isNullOrBlank()
-        })
-        _autoTiers.value = AutoTierSettings.saveDraft(settings)
+    internal fun applyAutoTierAction(
+        action: AutoTierAction,
+        onApplied: (AutoTierActionOutcome) -> Unit = {},
+    ) = editStoredList("apply auto tier action") {
+        val applied = applyAutoTierActionInStorage(action)
+        when (applied.outcome) {
+            AutoTierActionOutcome.NoChange -> Unit
+            AutoTierActionOutcome.NoEligibleGroups -> {
+                toast(R.string.auto_no_eligible_groups)
+            }
+            is AutoTierActionOutcome.Update -> {
+                applied.saved?.let { _autoTiers.value = it }
+                MessageHelper.sendMsg2Service(app, AppConfig.MSG_TIER_PAUSE, "")
+            }
+        }
+        onApplied(applied.outcome)
+    }
+
+    internal fun importClipboard() {
+        try {
+            val text = Utils.getClipboard(app)
+            importBatchConfig(text)
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Subscription list: clipboard import failed", e)
+            toastError(R.string.toast_failure)
+        }
+    }
+
+    internal fun importBatchConfig(configText: String) {
+        launchLoading {
+            withContext(Dispatchers.IO) {
+                try {
+                    // The import downloads subscriptions, so the list must stay usable meanwhile.
+                    // Reordering reads the stored order and keeps the imported ones.
+                    val (count, countSub) = AngConfigManager.importBatchConfig(configText, "", true)
+                    if (count > 0 || countSub > 0) {
+                        SettingsChangeManager.makeSetupGroupTab()
+                        storage.withLock { reload() }
+                    }
+                    when {
+                        count > 0 -> toast(getString(R.string.title_import_config_count, count))
+                        countSub > 0 -> Unit
+                        else -> toastError(R.string.toast_failure)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "Subscription list: import batch config failed", e)
+                    toastError(R.string.toast_failure)
+                }
+            }
+        }
     }
 
     internal fun reloadInBackground() = editStoredList("reload") { reload() }
@@ -75,7 +160,9 @@ class SubscriptionsViewModel private constructor(application: Application, loadI
     }
 
     internal fun moveById(fromId: String, toId: String) = editStoredList("move", fromId) {
-        move(subscriptions.indexOfFirst { it.guid == fromId }, subscriptions.indexOfFirst { it.guid == toId })
+        if (moveSubscriptionByIdInStorage(fromId, toId)) {
+            reload()
+        }
     }
 
     internal fun removeInBackground(subId: String) = editStoredList("remove", subId) {
@@ -161,7 +248,7 @@ class SubscriptionsViewModel private constructor(application: Application, loadI
         SubscriptionUpdateViewModel(app).updateSubscriptionsOnly(
             subId = subId,
             onLoadingStateChanged = { loading -> setLoading(loading) },
-            onUpdated = { reload() }
+            onUpdated = { reloadInBackground() }
         )
     }
 }

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subs_empty_note">Suas assinaturas aparecerão aqui.</string>
+    <string name="subs_update_all">Atualizar todas</string>
+    <string name="subs_update_selective">Atualizar selecionadas…</string>
+    <string name="sub_manual_subtitle">Adicionados manualmente</string>
+    <string name="sub_update_disabled_subtitle">Atualizações desativadas</string>
+    <string name="sub_updated_today_at">Hoje às %1$s</string>
+    <string name="sub_updated_yesterday_at">Ontem às %1$s</string>
+    <string name="sub_updated_all_today_at">Atualizadas hoje às %1$s</string>
+    <string name="sub_updated_all_yesterday_at">Atualizadas ontem às %1$s</string>
+    <string name="sub_updated_all_on">Atualizadas em %1$s</string>
+
+    <string name="sub_fallback_title">Assinatura</string>
+    <string name="sub_manual_note">Servidores adicionados por você.</string>
+    <string name="sub_name_section">Nome</string>
+    <string name="sub_name_from_sub">Usar nome da assinatura</string>
+    <string name="sub_provider_named">Nome do provedor: “%1$s”</string>
+    <string name="sub_custom_name">Nome personalizado</string>
+    <string name="sub_not_set_neuter">Não definido</string>
+    <string name="sub_any_value">Qualquer</string>
+    <string name="sub_default_value">Padrão</string>
+    <string name="sub_url_hidden">Oculto</string>
+    <string name="sub_headers_set">Definidos</string>
+    <string name="sub_from_provider">Do provedor</string>
+    <string name="sub_update_now">Atualizar agora</string>
+    <string name="sub_update_section">Atualização</string>
+    <string name="sub_auto_update_title">Atualizar automaticamente</string>
+    <string name="sub_update_interval">Frequência, minutos</string>
+    <string name="sub_filter_section">Quais servidores manter</string>
+    <string name="sub_filter_include_title">Nome contém</string>
+    <string name="sub_filter_exclude_title">Nome não contém</string>
+    <string name="sub_advanced_title">Avançado</string>
+    <string name="sub_advanced_sub">Link, cabeçalhos, cadeias</string>
+    <string name="sub_advanced_section_request">Solicitação</string>
+    <string name="sub_advanced_url">Link</string>
+    <string name="sub_advanced_headers">Cabeçalhos</string>
+    <string name="sub_allow_http">Permitir HTTP</string>
+    <string name="sub_allow_http_sub">Sem criptografia, o link pode ser visto</string>
+    <string name="sub_advanced_section_servers">Servidores</string>
+    <string name="sub_advanced_regex">Expressão regular</string>
+    <string name="sub_proxy_chain_no_auto">O modo Auto não funciona com cadeia</string>
+    <string name="sub_create_server">Criar servidor</string>
+    <string name="sub_delete">Excluir assinatura</string>
+    <string name="sub_delete_confirm_title">Excluir assinatura?</string>
+    <string name="sub_delete_confirm_note">Os servidores dela também sairão da lista.</string>
+    <string name="sub_share_show_qr">Mostrar código QR</string>
+    <string name="sub_share_copy_link">Copiar link</string>
+
+    <string name="sub_info_traffic_of">%1$s de %2$s</string>
+    <string name="sub_info_traffic_unlimited">%1$s, ilimitado</string>
+    <string name="sub_info_expiry_until">até %1$s</string>
+    <string name="sub_info_expired">expirado</string>
+    <plurals name="sub_info_days_left">
+        <item quantity="one">falta %1$d dia</item>
+        <item quantity="many">faltam %1$d dias</item>
+        <item quantity="other">faltam %1$d dias</item>
+    </plurals>
+    <string name="sub_info_traffic_label">Tráfego</string>
+    <string name="sub_info_expiry_label">Validade</string>
+    <string name="sub_info_support">Suporte</string>
+    <string name="sub_info_web_page">Página da assinatura</string>
+    <string name="sub_info_open_settings">Configurações da assinatura</string>
+    <string name="sub_new_announcement">Novo aviso</string>
+
+    <string name="add_sheet_title">Adicionar</string>
+    <string name="add_paste_clipboard">Colar da área de transferência</string>
+    <string name="add_paste_clipboard_sub">Link de assinatura ou servidor</string>
+    <string name="add_scan_qr">Ler código QR</string>
+    <string name="add_choose_file">Escolher arquivo</string>
+    <string name="add_create_manually">Criar manualmente</string>
+    <string name="add_create_manually_sub">VLESS, Hysteria2 e outros</string>
+
+    <string name="manual_section_server">Servidor</string>
+    <string name="manual_section_multi">Vários servidores</string>
+    <string name="manual_policy_group">Grupo de política</string>
+    <string name="manual_policy_group_sub">Escolhe um servidor da lista automaticamente</string>
+    <string name="manual_proxy_chain">Cadeia</string>
+    <string name="manual_proxy_chain_sub">Passa um servidor por outro</string>
+    <string name="manual_section_subscription">Assinatura</string>
+    <string name="manual_subscription_or_group">Assinatura ou grupo</string>
+    <string name="manual_subscription_or_group_sub">Informar link ou nome manualmente</string>
+
+    <string name="auto_intro_title">Ativar Auto?</string>
+    <string name="auto_intro_note">Se um servidor falhar, o Adapté encontra outro que funcione. Ele verificará nesta ordem: %1$s.</string>
+    <string name="auto_intro_enable">Ativar</string>
+    <string name="auto_intro_change_order">Alterar ordem</string>
+
+    <string name="auto_screen_note">Se um servidor falhar, o Adapté encontra outro automaticamente. As assinaturas são verificadas de cima para baixo.</string>
+    <string name="auto_enabled_title">Ativado</string>
+    <string name="auto_no_eligible_groups">Nenhuma assinatura disponível para o modo Auto</string>
+    <string name="auto_order_section">Ordem das assinaturas</string>
+    <string name="auto_group_primary">Principal</string>
+    <string name="auto_group_backup">Reserva</string>
+    <string name="auto_group_unused">Não usada</string>
+    <string name="auto_chain_not_supported">Não funciona com cadeia</string>
+    <string name="auto_move_up_desc">Mover para cima: %1$s</string>
+    <string name="auto_main_button_section">Botão na tela inicial</string>
+    <string name="auto_button_pinned_sub">O servidor permanece mesmo se deixar de responder</string>
+    <string name="auto_fine_tuning_title">Ajuste fino</string>
+    <string name="auto_fine_tuning_sub">Intervalos de verificação e velocidade</string>
+    <string name="auto_fine_tuning_note">Normalmente não precisa alterar.</string>
+    <string name="auto_fine_interval">Verificar conexão a cada, s</string>
+    <string name="auto_fine_retry">Repetir busca após, s</string>
+    <string name="auto_fine_timeout">Aguardar resposta, s</string>
+    <string name="auto_fine_recovery">Verificar assinatura principal a cada, s</string>
+    <string name="auto_fine_download">Comparar servidores a cada, s</string>
+    <string name="auto_fine_speed">Velocidade mínima, KiB/s</string>
+    <string name="auto_fine_reset">Restaurar padrões</string>
+    <string name="auto_fine_reset_done">Valores padrão restaurados</string>
+</resources>

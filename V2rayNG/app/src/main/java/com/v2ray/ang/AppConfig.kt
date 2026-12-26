@@ -75,6 +75,7 @@ object AppConfig {
     const val PREF_DELAY_TEST_URL = "pref_delay_test_url"
     const val PREF_AUTO_TIER_GROUPS = "adapte_auto_tier_groups"
     const val PREF_AUTO_TIER_SETTINGS = "adapte_auto_tier_settings"
+    const val PREF_AUTO_TIER_LAST_GROUPS = "adapte_auto_tier_last_groups"
     const val PREF_HINT_AUTO_SHOWN = "adapte_hint_auto_shown"
     const val PREF_HINT_PINNED_SHOWN = "adapte_hint_pinned_shown"
     const val PREF_IP_API_URL = "pref_ip_api_url"
