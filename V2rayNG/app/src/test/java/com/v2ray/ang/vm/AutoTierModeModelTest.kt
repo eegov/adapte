@@ -76,6 +76,19 @@ class AutoTierModeModelTest {
     private fun mode(running: RunningProfile? = null) = readAutoTierView(running).mode
 
     @Test
+    fun firstLinkChangesTheCurrentModelWithoutRestart() = modelTest { model, seen ->
+        settings.clear()
+        model.refresh()
+        settle()
+        assertEquals(OFF, model.mode.value)
+        MmkvManager.saveUserSubscription("home", SubscriptionItem(url = "https://example.invalid/sub"), false)
+        model.refresh()
+        settle()
+        assertEquals(AUTO, model.mode.value)
+        assertTrue(AUTO in seen)
+    }
+
+    @Test
     fun `a server in the selected groups is automatic both stopped and running`() {
         assertEquals(AUTO, mode())
         assertEquals(AUTO, mode(running("a")))

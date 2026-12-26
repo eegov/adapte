@@ -52,9 +52,13 @@ class SubEditViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun saveSubscription(editSubId: String, subItem: SubscriptionItem) {
+        saveEditedSubscription(editSubId, subItem, preserveMetadata = false)
+    }
+
+    private fun persistSubscription(editSubId: String, subItem: SubscriptionItem) {
         if (TextUtils.isEmpty(subItem.remarks) || subItem.invalidSettings() != null) return
 
-        MmkvManager.encodeSubscription(editSubId, subItem)
+        MmkvManager.saveUserSubscription(editSubId, subItem)
         SubscriptionUpdater.syncOne(subId = editSubId)
         SettingsChangeManager.makeSetupGroupTab()
         toastSuccess(R.string.toast_success)
@@ -74,13 +78,17 @@ class SubEditViewModel(application: Application) : BaseViewModel(application) {
     }
 
     internal fun saveSubscriptionWithCurrentMetadata(id: String, item: SubscriptionItem) {
+        saveEditedSubscription(id, item, preserveMetadata = true)
+    }
+
+    private fun saveEditedSubscription(id: String, item: SubscriptionItem, preserveMetadata: Boolean) {
         if (isLoading.value) return
         launchLoading {
             try {
                 withContext(Dispatchers.IO) {
                     // A refresh can finish after the editor was opened.
-                    val current = loadSubscription(id)
-                    saveSubscription(id.ifEmpty { Utils.getUuid() }, item.withSubscriptionMetadata(current))
+                    val edited = if (preserveMetadata) item.withSubscriptionMetadata(loadSubscription(id)) else item
+                    persistSubscription(if (preserveMetadata && id.isEmpty()) Utils.getUuid() else id, edited)
                 }
             } catch (e: CancellationException) {
                 throw e

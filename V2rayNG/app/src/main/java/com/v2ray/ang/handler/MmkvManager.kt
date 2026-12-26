@@ -1,6 +1,8 @@
 package com.v2ray.ang.handler
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +14,7 @@ import com.tencent.mmkv.MMKV
 import com.tencent.mmkv.MMKVHandler
 import com.tencent.mmkv.MMKVLogLevel
 import com.tencent.mmkv.MMKVRecoverStrategic
+import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import com.v2ray.ang.AppConfig.PREF_IS_BOOTED
 import com.v2ray.ang.AppConfig.PREF_ROUTING_RULESET
@@ -28,6 +31,7 @@ import com.v2ray.ang.dto.entities.WebDavConfig
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.moveGuid
+import com.v2ray.ang.service.AutoTierPolicy
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.flow.collectLatest
@@ -757,6 +761,44 @@ object MmkvManager {
     fun decodeSubscription(subscriptionId: String): SubscriptionItem? {
         val json = subStorage.decodeString(subscriptionId) ?: return null
         return JsonUtil.fromJsonSafe(json, SubscriptionItem::class.java)
+    }
+
+    internal fun hasSetting(key: String) = settingsStorage.containsKey(key)
+
+    private fun isTelevision(): Boolean {
+        val app = AngApplication.application
+        return (app.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+            Configuration.UI_MODE_TYPE_TELEVISION || app.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    }
+
+    @Synchronized
+    internal fun saveUserSubscription(guid: String, item: SubscriptionItem, television: Boolean = isTelevision()): String {
+        val id = guid.ifBlank { Utils.getUuid() }
+        val candidate = !television && item.url.isNotBlank() &&
+            AutoTierPolicy.isEligibleGroup(item.prevProfile, item.nextProfile) &&
+            decodeSubscriptions().none { it.subscription.url.isNotBlank() }
+        val previous = subStorage.decodeString(id)
+        val ids = decodeSubsList()
+        val adding = id !in ids
+        val json = JsonUtil.toJson(item)
+        requireStorageWrite(subStorage.encode(id, json), "Subscription write failed")
+        try {
+            if (adding) {
+                requireStorageWrite(mainStorage.encode(KEY_SUB_IDS, JsonUtil.toJson(ids + id)), "Subscription index write failed")
+            }
+            if (candidate) AutoTierSettings.selectFirstSubscription(id)
+        } catch (failure: Exception) {
+            if (previous == null) subStorage.remove(id)
+            else requireStorageWrite(subStorage.encode(id, previous), "Subscription rollback failed")
+            if (adding) {
+                val current = decodeSubsList()
+                if (current.remove(id)) {
+                    requireStorageWrite(mainStorage.encode(KEY_SUB_IDS, JsonUtil.toJson(current)), "Index rollback failed")
+                }
+            }
+            throw failure
+        }
+        return id
     }
 
     /**
