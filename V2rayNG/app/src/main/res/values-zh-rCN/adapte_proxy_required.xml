@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_chain_no_servers">代理链中没有可用的服务器。</string>
+    <string name="adapte_server_invalid">服务器设置无效。请检查配置或选择其他服务器。</string>
+</resources>

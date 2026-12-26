@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_chain_no_servers">هیچ سرور قابل استفاده‌ای در زنجیره باقی نمانده است.</string>
+    <string name="adapte_server_invalid">تنظیمات سرور نامعتبر است. نمایه را بررسی کنید یا سرور دیگری انتخاب کنید.</string>
+</resources>

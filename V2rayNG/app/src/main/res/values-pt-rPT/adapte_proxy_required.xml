@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_chain_no_servers">Não há servidores válidos na cadeia de proxies.</string>
+    <string name="adapte_server_invalid">As definições do servidor são inválidas. Verifique o perfil ou escolha outro servidor.</string>
+</resources>

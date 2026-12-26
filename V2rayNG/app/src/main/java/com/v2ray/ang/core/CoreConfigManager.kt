@@ -2,9 +2,13 @@ package com.v2ray.ang.core
 
 import android.content.Context
 import android.text.TextUtils
+import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.google.gson.JsonParseException
+import com.google.gson.Strictness
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.R
 import com.v2ray.ang.dto.ConfigResult
 import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.dto.V2rayConfig
@@ -25,6 +29,7 @@ import com.v2ray.ang.util.PackageUidResolver
 import com.v2ray.ang.util.Utils
 
 object CoreConfigManager {
+    private val outboundJson by lazy { GsonBuilder().setStrictness(Strictness.STRICT).create() }
     private var initConfigCache: String? = null
     private var initConfigCacheWithTun: String? = null
 
@@ -44,7 +49,7 @@ object CoreConfigManager {
             if (configContext.isCustom) {
                 return buildV2rayCustomConfig(configContext)
             }
-            return toConfigResult(configContext, buildUnifiedConfig(configContext))
+            return buildUnifiedConfig(configContext, forSpeedtest = false)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
             return ConfigResult(
@@ -71,10 +76,7 @@ object CoreConfigManager {
             if (configContext.isCustom) {
                 return buildV2rayCustomConfig(configContext)
             }
-            val v2rayConfig = buildUnifiedConfig(configContext)
-            postProcessForSpeedtest(v2rayConfig)
-
-            return toConfigResult(configContext, v2rayConfig)
+            return buildUnifiedConfig(configContext, forSpeedtest = true)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config for speedtest", e)
             return ConfigResult(
@@ -173,7 +175,7 @@ object CoreConfigManager {
      * The analyzed outbound plan is consumed in order and converted to concrete
      * outbounds before routing, DNS, and runtime extras are assembled.
      */
-    private fun buildUnifiedConfig(configContext: CoreConfigContext): V2rayConfig {
+    private fun buildUnifiedConfig(configContext: CoreConfigContext, forSpeedtest: Boolean): ConfigResult {
         require(configContext.resolvedOutbounds.isNotEmpty()) { "resolvedOutbounds must not be empty for a non-CUSTOM context" }
         val primaryResolvedOutbound = configContext.resolvedOutbounds.first()
 
@@ -193,14 +195,29 @@ object CoreConfigManager {
         // resolvedOutbounds is a single ordered plan: index 0 is primary and must be prepended,
         // the rest are routing outbounds and can be appended.
         configContext.resolvedOutbounds.forEachIndexed { index, spec ->
-            buildOutbounds(
-                resolvedOutbound = spec,
-                prepend = index == 0,
-                existingTags = existingTags,
-                v2rayConfig = v2rayConfig,
-                policyGroupBalancerTags = policyGroupBalancerTags,
-                balancerStrategies = balancerStrategies,
-            )
+            val previousCount = v2rayConfig.outbounds.size
+            val added = try {
+                buildOutbounds(
+                    resolvedOutbound = spec,
+                    prepend = index == 0,
+                    existingTags = existingTags,
+                    v2rayConfig = v2rayConfig,
+                    policyGroupBalancerTags = policyGroupBalancerTags,
+                    balancerStrategies = balancerStrategies,
+                )
+                v2rayConfig.outbounds.size > previousCount
+            } catch (_: IllegalArgumentException) {
+                LogUtil.w(AppConfig.TAG, "Invalid outbound settings for profile=${spec.entry.guid}")
+                false
+            }
+            if (index == 0 && !added) {
+                val message = if (spec.entry.profile.configType == EConfigType.PROXYCHAIN) {
+                    R.string.adapte_chain_no_servers
+                } else {
+                    R.string.adapte_server_invalid
+                }
+                return ConfigResult(false, configContext.guid, errorMessage = configContext.context.getString(message))
+            }
         }
 
         // User routing rules (policyGroupBalancerTags rewrites TAG_PROXY→balancer when main is POLICYGROUP).
@@ -234,7 +251,8 @@ object CoreConfigManager {
         applySpeedDisabled(v2rayConfig)
         resolveOutboundDomainsToHosts(v2rayConfig)
 
-        return v2rayConfig
+        if (forSpeedtest) postProcessForSpeedtest(v2rayConfig)
+        return toConfigResult(configContext, v2rayConfig)
     }
 
     /**
@@ -1160,14 +1178,19 @@ object CoreConfigManager {
     private fun convertProfile2Outbound(
         entry: ProfileEntry,
     ): V2rayConfig.OutboundBean? {
-        if (entry.profile.configType == EConfigType.CUSTOM_OUTBOUND) {
-            MmkvManager.decodeServerRaw(entry.guid)?.let {
-                return JsonUtil.fromJsonSafe(it, V2rayConfig.OutboundBean::class.java)
-            }
-            return null
-
+        if (entry.profile.configType != EConfigType.CUSTOM_OUTBOUND) {
+            return CoreOutboundBuilder.convert(entry.profile)
         }
-        return CoreOutboundBuilder.convert(entry.profile)
+        val raw = MmkvManager.decodeServerRaw(entry.guid) ?: return null
+        return try {
+            val json = outboundJson.fromJson(raw, JsonObject::class.java) ?: return null
+            val protocol = json.get("protocol") ?: return null
+            if (!protocol.isJsonPrimitive || !protocol.asJsonPrimitive.isString || protocol.asString.isBlank()) return null
+            outboundJson.fromJson(raw, V2rayConfig.OutboundBean::class.java)
+        } catch (_: JsonParseException) {
+            LogUtil.w(AppConfig.TAG, "Invalid custom outbound JSON")
+            null
+        }
     }
 
     //endregion
