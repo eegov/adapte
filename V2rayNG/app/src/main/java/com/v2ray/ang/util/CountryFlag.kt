@@ -21,6 +21,7 @@ object CountryFlag {
     private const val OPAQUE_ALPHA = 200
     private const val MIN_COLOR_DISTANCE_SQ = 60 * 60
     private const val MIN_SHARE_PERCENT = 2
+    private const val RIM_COLOR = 0x59808080
 
     private val paletteCache = ConcurrentHashMap<String, List<Int>>()
 
@@ -66,9 +67,11 @@ object CountryFlag {
         code.forEach { appendCodePoint(INDICATOR_FIRST + (it - 'A')) }
     }
 
-    /** A round flag [sizePx] wide, or null when [code] is malformed or the device font has no such flag. */
-    fun bitmap(code: String, sizePx: Int): Bitmap? {
-        if (!isCode(code) || sizePx <= 0) return null
+    /** The glyph of a flag as it is in the font: usually waving, with a transparent border around it. */
+    private class Glyph(val pixels: IntArray, val width: Int, val box: IntArray)
+
+    private fun render(code: String): Glyph? {
+        if (!isCode(code)) return null
         val glyph = emoji(code)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = RENDER_TEXT_PX }
         if (!paint.hasGlyph(glyph)) return null
@@ -82,25 +85,22 @@ object CountryFlag {
         raw.getPixels(pixels, 0, width, 0, 0, width, height)
         raw.recycle()
         val box = opaqueBounds(pixels, width, height) ?: return null
-        val side = minOf(box[2] - box[0], box[3] - box[1])
-        if (side <= 0) return null
-        val left = box[0] + ((box[2] - box[0]) - side) / 2
-        val top = box[1] + ((box[3] - box[1]) - side) / 2
-        return roundedSquare(pixels, width, left, top, side, sizePx).also { out ->
-            if (!paletteCache.containsKey(code)) {
-                val outPixels = IntArray(sizePx * sizePx)
-                out.getPixels(outPixels, 0, sizePx, 0, 0, sizePx, sizePx)
-                paletteCache.putIfAbsent(code, inFlagOrder(outPixels, sizePx, palette(outPixels, 3)))
-            }
-        }
+        return Glyph(pixels, width, box)
     }
 
-    private fun roundedSquare(pixels: IntArray, stride: Int, left: Int, top: Int, side: Int, sizePx: Int): Bitmap {
-        val cut = IntArray(side * side)
-        for (y in 0 until side) System.arraycopy(pixels, (top + y) * stride + left, cut, y * side, side)
-        val square = Bitmap.createBitmap(cut, side, side, Bitmap.Config.ARGB_8888)
-        val scaled = Bitmap.createScaledBitmap(square, sizePx, sizePx, true)
-        if (scaled !== square) square.recycle()
+    /** A round flag [sizePx] wide without gaps, or null when [code] is malformed or the device font has no such flag. */
+    fun bitmap(code: String, sizePx: Int): Bitmap? {
+        if (sizePx <= 0) return null
+        val glyph = render(code) ?: return null
+        if (!paletteCache.containsKey(code)) paletteCache.putIfAbsent(code, paletteOf(glyph))
+        val flat = FlatFlag.of(glyph.pixels, glyph.width, glyph.box) ?: return null
+        return round(flat.pixels, flat.side, sizePx).also { drawRim(it, sizePx) }
+    }
+
+    private fun round(square: IntArray, side: Int, sizePx: Int): Bitmap {
+        val source = Bitmap.createBitmap(square, side, side, Bitmap.Config.ARGB_8888)
+        val scaled = Bitmap.createScaledBitmap(source, sizePx, sizePx, true)
+        if (scaled !== source) source.recycle()
         val out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
@@ -110,17 +110,43 @@ object CountryFlag {
         return out
     }
 
+    /** A white band would melt into a light screen, and a black one into a dark screen. */
+    private fun drawRim(flag: Bitmap, sizePx: Int) {
+        val line = sizePx / 40f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = line
+            color = RIM_COLOR
+        }
+        Canvas(flag).drawCircle(sizePx / 2f, sizePx / 2f, (sizePx - line) / 2f, paint)
+    }
+
+    /**
+     * The colors of the app come from here, so they are taken from the plain square in the middle of the glyph and do
+     * not depend on how [bitmap] straightens the flag.
+     */
+    private fun paletteOf(glyph: Glyph): List<Int> {
+        val (left, top, right, bottom) = glyph.box
+        val side = minOf(right - left, bottom - top)
+        val x = left + (right - left - side) / 2
+        val y = top + (bottom - top - side) / 2
+        val square = IntArray(side * side)
+        for (row in 0 until side) System.arraycopy(glyph.pixels, (y + row) * glyph.width + x, square, row * side, side)
+        val small = round(square, side, PALETTE_PX)
+        val pixels = IntArray(PALETTE_PX * PALETTE_PX)
+        small.getPixels(pixels, 0, PALETTE_PX, 0, 0, PALETTE_PX, PALETTE_PX)
+        small.recycle()
+        return inFlagOrder(pixels, PALETTE_PX, palette(pixels, 3))
+    }
+
     /** [colors] if they are ready, without drawing the flag. */
     fun knownColors(code: String): List<Int>? = paletteCache[code]
 
     /** Up to three main colors of the flag, as opaque ARGB, see [inFlagOrder]. Empty when there is no flag. */
     fun colors(code: String): List<Int> {
         paletteCache[code]?.let { return it }
-        val bmp = bitmap(code, PALETTE_PX) ?: return emptyList()
-        val pixels = IntArray(PALETTE_PX * PALETTE_PX)
-        bmp.getPixels(pixels, 0, PALETTE_PX, 0, 0, PALETTE_PX, PALETTE_PX)
-        bmp.recycle()
-        return inFlagOrder(pixels, PALETTE_PX, palette(pixels, 3)).also { paletteCache[code] = it }
+        val glyph = render(code) ?: return emptyList()
+        return paletteOf(glyph).also { paletteCache[code] = it }
     }
 
     /** Left, top, right, bottom of the visible part, or null for a blank image. */

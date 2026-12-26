@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -106,6 +107,7 @@ internal fun PlayerScreen(
     onAdd: () -> Unit,
     onOpenList: () -> Unit,
     modifier: Modifier = Modifier,
+    onServerCard: (() -> Unit)? = null,
     sheet: ListSheetState? = null,
     flight: ModeFlight? = null
 ) {
@@ -126,7 +128,7 @@ internal fun PlayerScreen(
         LoadingLine(isLoading)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val controls: @Composable ColumnScope.() -> Unit = {
-                PlayerControls(state, hint, sheet, flight, onAction, onAdd, onOpenList)
+                PlayerControls(state, hint, sheet, flight, onAction, onAdd, onOpenList, onServerCard)
             }
             if (maxWidth > maxHeight) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -183,13 +185,22 @@ private fun PlayerControls(
     flight: ModeFlight?,
     onAction: (MainAction) -> Unit,
     onAdd: () -> Unit,
-    onOpenList: () -> Unit
+    onOpenList: () -> Unit,
+    onServerCard: (() -> Unit)?
 ) {
     val colors = LocalLiveColors.current
     Text(
         text = playerTitle(state),
         color = live { onSurface },
-        modifier = Modifier.fillMaxWidth().semantics { heading() },
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentWidth(Alignment.Start)
+            .then(
+                if (onServerCard == null) Modifier else Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = stringResource(R.string.server_details), onClick = onServerCard)
+            )
+            .semantics { heading() },
         fontSize = 28.sp,
         lineHeight = 34.sp,
         fontWeight = FontWeight.SemiBold,
@@ -263,40 +274,52 @@ private fun PlayerControls(
             textAlign = TextAlign.Center
         )
     }
-    // Without an answer there is no latency to tap, so the check gets its own button instead of the hint.
-    if (state.phase.isFailure && state.ping != null) {
-        TextButton(
-            onClick = { onAction(MainAction.TestCurrentServer) },
-            enabled = state.ping != PlayerPing.Testing,
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp)
-        ) {
-            Text(
-                stringResource(
-                    if (state.ping == PlayerPing.Testing) R.string.connection_test_testing else R.string.player_check_connection
-                ),
-                color = if (state.ping == PlayerPing.Testing) live { onSurfaceVariant } else live { primary },
-                fontSize = 15.sp
-            )
-        }
-        return
-    }
-    // The space stays reserved, so a passing hint does not move the button.
-    Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(top = 12.dp), Alignment.TopCenter) {
-        // Keeps the words on screen while they fade out.
-        val last = remember { arrayOfNulls<ModeHint>(1) }
-        if (hint != null) last[0] = hint
-        AnimatedVisibility(hint != null, enter = fadeIn(), exit = fadeOut()) {
-            last[0]?.let { HintText(stringResource(it.text)) }
-        }
+    // One place of one height in the middle between the button and the bar, so nothing on the screen moves when the
+    // words in it change. It has room for two lines of a hint.
+    val place = with(LocalDensity.current) { HINT_LINE.toDp() * 2 } + 18.dp
+    Box(Modifier.fillMaxWidth().heightIn(min = place), Alignment.Center) {
+        // Without an answer there is no latency to tap, so the check gets its own button instead of the hint.
+        if (state.phase.isFailure && state.ping != null) CheckButton(state.ping == PlayerPing.Testing) {
+            onAction(MainAction.TestCurrentServer)
+        } else PassingHint(hint)
     }
 }
+
+@Composable
+private fun CheckButton(testing: Boolean, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        enabled = !testing,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    ) {
+        Text(
+            stringResource(
+                if (testing) R.string.connection_test_testing else R.string.player_check_connection
+            ),
+            color = if (testing) live { onSurfaceVariant } else live { primary },
+            fontSize = 15.sp
+        )
+    }
+}
+
+@Composable
+private fun PassingHint(hint: ModeHint?) {
+    // Keeps the words on screen while they fade out.
+    val last = remember { arrayOfNulls<ModeHint>(1) }
+    if (hint != null) last[0] = hint
+    AnimatedVisibility(hint != null, enter = fadeIn(), exit = fadeOut()) {
+        last[0]?.let { HintText(stringResource(it.text)) }
+    }
+}
+
+private val HINT_LINE = 21.sp
 
 @Composable
 private fun HintText(text: String) = Text(
     text,
     modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
     fontSize = 15.sp,
-    lineHeight = 21.sp,
+    lineHeight = HINT_LINE,
     textAlign = TextAlign.Center,
     color = live { onSurfaceVariant }
 )

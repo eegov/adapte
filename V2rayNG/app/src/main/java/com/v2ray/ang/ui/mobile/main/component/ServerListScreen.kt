@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -28,7 +29,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -79,6 +79,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -103,6 +104,7 @@ import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.PlayerState
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -130,6 +132,8 @@ internal fun ServerListScreen(
     onClose: () -> Unit,
     onDiagnostics: () -> Unit,
     onAction: (MainAction) -> Unit,
+    cardGuid: String?,
+    onCardChange: (String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val groups = uiState.groups
@@ -152,7 +156,7 @@ internal fun ServerListScreen(
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
-    var actionsTarget by remember { mutableStateOf<Pair<String, ProfileItem>?>(null) }
+    var shareTarget by remember { mutableStateOf<Pair<String, ProfileItem>?>(null) }
     val pagerState = rememberPagerState(
         initialPage = groups.indexOfFirst { it.id == uiState.selectedGroupId }.coerceAtLeast(0),
         pageCount = { groups.size.coerceAtLeast(1) }
@@ -177,7 +181,7 @@ internal fun ServerListScreen(
     val target = uiState.locateTarget
     val blocked = touchingRows || showSearch || reordering ||
         showDelAllConfirm || showDelDuplicateConfirm || showDelInvalidConfirm || showSubscriptionUpdateDialog ||
-        showRemoveConfirm != null || actionsTarget != null || uiState.shareQRCodeBitmap != null
+        showRemoveConfirm != null || cardGuid != null || shareTarget != null || uiState.shareQRCodeBitmap != null
     LaunchedEffect(blocked) {
         if (blocked) mainViewModel.cancelAutoReveal()
     }
@@ -227,17 +231,29 @@ internal fun ServerListScreen(
             onDismissRemove = { showRemoveConfirm = null },
             onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) }
         )
-        actionsTarget?.let { (guid, profile) ->
+        // The card of the main screen is shown from here too: this screen is composed behind it.
+        cardGuid?.let { guid ->
+            ServerCardSheet(
+                guid = guid,
+                uiState = uiState,
+                onDismiss = { onCardChange(null) },
+                onAction = onAction,
+                onShare = { profile -> shareTarget = guid to profile },
+                onRemove = { name ->
+                    // The chosen server cannot be removed, so there is nothing to confirm: the refusal comes at once.
+                    if (uiState.confirmRemove && guid != uiState.selectedGuid) showRemoveConfirm = ServerDeleteTarget(guid, name)
+                    else onAction(MainAction.RemoveServer(guid))
+                }
+            )
+        }
+        shareTarget?.let { (guid, profile) ->
             ShareMethodDialog(
                 guid = guid,
                 profile = profile,
-                more = true,
-                onDismiss = { actionsTarget = null },
+                more = false,
+                onDismiss = { shareTarget = null },
                 onAction = onAction,
-                onRemove = { removed, name ->
-                    if (uiState.confirmRemove) showRemoveConfirm = ServerDeleteTarget(removed, name)
-                    else onAction(MainAction.RemoveServer(removed))
-                }
+                onRemove = { _, _ -> }
             )
         }
         uiState.shareQRCodeBitmap?.let {
@@ -266,7 +282,8 @@ internal fun ServerListScreen(
             if (!latestState.isRunning && !latestState.isConnecting) latestAction(MainAction.ToggleService)
         }
     }
-    val onMoreServer: (String, ProfileItem) -> Unit = remember { { guid, profile -> actionsTarget = guid to profile } }
+    val latestCardChange by rememberUpdatedState(onCardChange)
+    val onServerCard: (String) -> Unit = remember { { guid -> latestCardChange(guid) } }
 
     Box(modifier.fillMaxSize()) {
         Column(
@@ -330,7 +347,10 @@ internal fun ServerListScreen(
                 if (showSearch) {
                     ServerSearchField(uiState.searchQuery) { onAction(MainAction.Search(it)) }
                 } else {
-                    GroupChips(groups, pagerState.currentPage.coerceIn(0, groups.lastIndex.coerceAtLeast(0)), open, onAdd) { page ->
+                    GroupChips(
+                        groups, pagerState.currentPage.coerceIn(0, groups.lastIndex.coerceAtLeast(0)), open, onAdd,
+                        onEdit = { onAction(MainAction.EditGroup(it)) }
+                    ) { page ->
                         mainViewModel.cancelPendingLocate()
                         scope.launch { pagerState.navigateToPageOptimized(targetPage = page) }
                     }
@@ -387,7 +407,7 @@ internal fun ServerListScreen(
                     searchQuery = uiState.searchQuery,
                     reordering = reordering,
                     onSelectServer = onSelectServer,
-                    onMoreServer = onMoreServer,
+                    onServerCard = onServerCard,
                     contentPadding = remember(capsuleHeight) { PaddingValues(bottom = capsuleHeight + 8.dp) },
                     warmup = warmup.takeUnless { open && page == pagerState.settledPage },
                     animateLocate = open
@@ -452,14 +472,23 @@ private fun ServerSearchField(query: String, onChange: (String) -> Unit) {
 
 /** The groups and, always in reach at the end, the button that adds a subscription. */
 @Composable
-private fun GroupChips(groups: List<GroupMapItem>, selectedIndex: Int, open: Boolean, onAdd: () -> Unit, onSelect: (Int) -> Unit) {
+private fun GroupChips(
+    groups: List<GroupMapItem>,
+    selectedIndex: Int,
+    open: Boolean,
+    onAdd: () -> Unit,
+    onEdit: (String) -> Unit,
+    onSelect: (Int) -> Unit
+) {
     Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             groups.forEachIndexed { index, group ->
-                key(group.id) { GroupChip(group.remarks, index == selectedIndex, open) { onSelect(index) } }
+                // "All" is a view of the other groups and has nothing to edit.
+                val edit = if (group.id.isEmpty()) null else ({ onEdit(group.id) })
+                key(group.id) { GroupChip(group.remarks, index == selectedIndex, open, edit) { onSelect(index) } }
             }
         }
         HeaderButton(R.drawable.ic_add_24dp, R.string.acc_add, onClick = onAdd)
@@ -467,40 +496,57 @@ private fun GroupChips(groups: List<GroupMapItem>, selectedIndex: Int, open: Boo
 }
 
 @Composable
-private fun GroupChip(name: String, selected: Boolean, open: Boolean, onClick: () -> Unit) {
+private fun GroupChip(name: String, selected: Boolean, open: Boolean, onEdit: (() -> Unit)?, onClick: () -> Unit) {
     val colors = LocalLiveColors.current
     val chosen = animateFloatAsState(
         if (selected) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec(), label = "Chip"
     )
     val bringIntoView = remember { BringIntoViewRequester() }
     var placed by remember { mutableStateOf(false) }
+    var width by remember { mutableIntStateOf(0) }
     LaunchedEffect(selected, open) {
         if (!selected || !open) return@LaunchedEffect
         // Until its first opening the list has no place at all, and a chip without a place cannot be scrolled to.
         snapshotFlow { placed }.first { it }
         // A list that has just been opened gets its place in this frame.
         withFrameNanos { }
-        bringIntoView.bringIntoView()
+        // The chip grows by its button after it is chosen.
+        snapshotFlow { width }.collectLatest { bringIntoView.bringIntoView() }
     }
-    Box(
+    Row(
         Modifier
             .onPlaced { placed = true }
+            .onSizeChanged { width = it.width }
             .bringIntoViewRequester(bringIntoView)
             .pressFeedback(pressedScale = 0.94f)
             .clip(CircleShape)
             .drawBehind { drawRect(lerp(colors[{ surfaceContainer }], colors[{ primary }], chosen.value)) }
-            .selectable(selected, role = Role.Tab, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 22.dp),
-        Alignment.Center
+            .combinedClickable(
+                role = Role.Tab,
+                onLongClickLabel = onEdit?.let { stringResource(R.string.group_edit) },
+                onLongClick = onEdit,
+                onClick = onClick
+            )
+            .semantics { this.selected = selected }
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             name,
             color = remember(colors) { ColorProducer { lerp(colors[{ onSurface }], colors[{ onPrimary }], chosen.value) } },
+            modifier = Modifier.padding(start = 22.dp, end = if (selected && onEdit != null) 0.dp else 22.dp),
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )
+        if (selected && onEdit != null) IconButton(onClick = onEdit, Modifier.size(48.dp)) {
+            Icon(
+                painterResource(R.drawable.ic_edit_24dp),
+                tint = live { onPrimary },
+                contentDescription = stringResource(R.string.group_edit),
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 

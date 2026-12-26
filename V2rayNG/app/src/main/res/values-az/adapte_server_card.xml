@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_details">Server haqqında</string>
+    <string name="group_edit">Qrupu redaktə et</string>
+    <string name="server_kind_group">Siyasət qrupu</string>
+    <string name="server_kind_chain">Proksi zənciri</string>
+    <string name="server_kind_custom">Xüsusi konfiqurasiya</string>
+    <string name="server_card_group">Qrup</string>
+    <string name="server_card_protocol">Protokol</string>
+    <string name="server_card_transport">Nəqliyyat</string>
+    <string name="server_card_security">Təhlükəsizlik</string>
+    <string name="server_card_latency">Gecikmə</string>
+    <string name="server_card_port">Port</string>
+    <string name="server_card_insecure">%1$s, sertifikat yoxlanılmır</string>
+    <string name="server_card_custom">%1$s, xüsusi konfiqurasiya</string>
+</resources>

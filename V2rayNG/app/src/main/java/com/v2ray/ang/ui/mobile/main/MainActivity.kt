@@ -19,6 +19,7 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.PermissionType
 import com.v2ray.ang.extension.toast
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.helper.QRCodeScanContract
@@ -29,6 +30,7 @@ import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
 import com.v2ray.ang.ui.mobile.SettingsActivity
+import com.v2ray.ang.ui.mobile.SubEditActivity
 import com.v2ray.ang.ui.mobile.SubSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
@@ -170,6 +172,9 @@ open class MainActivity : HelperBaseComponentActivity() {
 
             is MainAction.SelectServer -> setSelectServer(action.guid)
             is MainAction.EditServer -> editServer(action.guid, action.profile)
+            is MainAction.EditGroup -> settingsActivityLauncher.launch(
+                Intent(this, SubEditActivity::class.java).putExtra("subId", action.groupId)
+            )
             else -> mainViewModel.onAction(action)
         }
     }
@@ -293,16 +298,18 @@ open class MainActivity : HelperBaseComponentActivity() {
             putExtra("guid", guid)
             putExtra("isRunning", mainViewModel.uiState.value.isRunning)
             putExtra("createConfigType", profile.configType.value)
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
+            // The main screen edits a server of any group. The editor moves a server without a group into this one.
+            putExtra("subscriptionId", profile.subscriptionId.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID })
         }
         profileEditorLauncher.launch(intent)
     }
 
     private fun setSelectServer(guid: String) {
-        val selected = mainViewModel.uiState.value.selectedGuid
-        if (guid != selected) {
+        val state = mainViewModel.uiState.value
+        if (guid != state.selectedGuid) {
+            val restart = state.needsRestartFor(guid, MmkvManager.getSelectServer())
             mainViewModel.updateSelectedGuid(guid)
-            restartRunningService()
+            if (restart) restartRunningService()
         }
     }
 

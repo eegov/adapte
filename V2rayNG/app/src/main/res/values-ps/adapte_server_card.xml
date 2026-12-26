@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_details">د سرور جزییات</string>
+    <string name="group_edit">ډله سمول</string>
+    <string name="server_kind_group">د پالیسۍ ډله</string>
+    <string name="server_kind_chain">د پراکسي ځنځیر</string>
+    <string name="server_kind_custom">ځانګړی کانفیګ</string>
+    <string name="server_card_group">ډله</string>
+    <string name="server_card_protocol">پروتوکول</string>
+    <string name="server_card_transport">ټرانسپورټ</string>
+    <string name="server_card_security">امنیت</string>
+    <string name="server_card_latency">ځنډ</string>
+    <string name="server_card_port">پورټ</string>
+    <string name="server_card_insecure">%1$s، سند نه کتل کېږي</string>
+    <string name="server_card_custom">%1$s، ځانګړی کانفیګ</string>
+</resources>
