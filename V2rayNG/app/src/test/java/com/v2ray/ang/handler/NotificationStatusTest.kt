@@ -157,4 +157,18 @@ class NotificationStatusTest {
 
         assertTrue(cleared.copy(searching = true).isSpeedHidden(70_000L))
     }
+
+    @Test
+    fun `exitCountry supplies flag when name has none and yields to a flag in the name`() {
+        val detected = NotificationStatus(profile = "Без флага", connected = true, exitCountry = "nl")
+        assertEquals("NL", detected.flagCode)
+        assertEquals(NotificationLines("Без флага", "Connected"), detected.lines(1_000L, texts))
+
+        val named = NotificationStatus(profile = "$de Frankfurt", connected = true, exitCountry = "NL")
+        assertEquals("DE", named.flagCode)
+        assertEquals(NotificationLines("Frankfurt", "Connected"), named.lines(1_000L, texts))
+
+        val invalid = NotificationStatus(profile = "Без флага", connected = true, exitCountry = "XX")
+        assertNull(invalid.flagCode)
+    }
 }

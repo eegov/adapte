@@ -109,7 +109,7 @@ internal fun ConnectionCapsule(
                         val line = 3.dp.toPx()
                         drawCircle(colors[{ onPrimary }], (size.minDimension - line) / 2, style = Stroke(line))
                     }
-            ) { RoundFlag(state.name, 48.dp) }
+            ) { RoundFlag(state.name, 48.dp, flagCode = state.flagCode) }
             Column {
                 Text(
                     playerTitle(state),

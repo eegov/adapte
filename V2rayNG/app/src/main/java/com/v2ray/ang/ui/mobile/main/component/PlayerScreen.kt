@@ -171,7 +171,7 @@ private fun PlayerCover(state: PlayerState, sheet: ListSheetState?, modifier: Mo
         // With a huge font on a small screen the text matters more than the picture.
         val place = Modifier.size(if (side >= COVER_MIN) side else 0.dp)
         if (sheet != null) Box(place.track(sheet) { cover = it })
-        else FlagCover(state.name, state.phase, state.mode.isPinned, place)
+        else FlagCover(state.name, state.phase, state.mode.isPinned, place, flagCode = state.flagCode)
     }
 }
 

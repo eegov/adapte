@@ -51,6 +51,7 @@ object NotificationManager {
     private var switchedJob: Job? = null
     private var flagJob: Job? = null
     private var flagArt: FlagArt? = null
+    private var currentGuid: String? = null
     private var nonVpnNotificationScope: CoroutineScope? = null
     private var status = NotificationStatus()
     private var mNotificationManager: NotificationManager? = null
@@ -108,12 +109,18 @@ object NotificationManager {
      * @param replaced The server an automatic switch just left, shown for a minute as "Switched from".
      */
     @Synchronized
-    fun showNotification(currentConfig: ProfileItem?, replaced: ProfileItem? = null) {
+    fun showNotification(
+        currentConfig: ProfileItem?,
+        replaced: ProfileItem? = null,
+        guid: String? = null,
+        exitCountry: String? = null,
+    ) {
         val service = getService() ?: return
 
         // Reset last query time to avoid querying stats too soon after showing the notification
         val now = SystemClock.elapsedRealtime()
         lastQueryTime = now
+        currentGuid = guid
         val replacedName = replaced?.let(::remarksOf)
         val keepExistingSwitch = replaced == null && status.switchedFrom != null && now < status.switchedUntil
         status = status.onProfileChange().copy(
@@ -127,6 +134,7 @@ object NotificationManager {
             } else {
                 0L
             },
+            exitCountry = exitCountry,
         )
 
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -208,11 +216,29 @@ object NotificationManager {
         flagJob?.cancel()
         flagJob = null
         flagArt = null
+        currentGuid = null
         nonVpnNotificationScope?.cancel()
         nonVpnNotificationScope = null
         status = NotificationStatus()
         mNotificationManager = null
         getService()?.stopForeground(Service.STOP_FOREGROUND_REMOVE)
+    }
+
+    /** Updates the notification flag when the exit country finishes resolving for the active server. */
+    @Synchronized
+    fun updateExitCountry(guid: String, countryCode: String) {
+        val service = getService() ?: return
+        val builder = mBuilder ?: return
+        if (currentGuid != guid) return
+        val normalized = ExitCountryStore.normalizeCountryCode(countryCode) ?: return
+        val next = status.copy(exitCountry = normalized)
+        if (next.flagCode == status.flagCode) {
+            status = next
+            return
+        }
+        status = next
+        applyFlag(service, builder)
+        if (flagJob == null) publish(status)
     }
 
     /**

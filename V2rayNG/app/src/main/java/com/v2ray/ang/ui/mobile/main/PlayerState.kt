@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.mobile.main
 import com.v2ray.ang.dto.ProbeOutcome
 import com.v2ray.ang.dto.TierPhase
 import com.v2ray.ang.dto.TierStatus
+import com.v2ray.ang.handler.ExitCountryStore
 
 /** What the main screen says about the connection. Every phase has its own text, so none depends on color. */
 enum class PlayerPhase {
@@ -37,7 +38,7 @@ sealed interface PlayerPing {
 }
 
 /** Stored facts about the selected server that the UI state does not carry. */
-data class PlayerProfile(val name: String?, val hasServers: Boolean)
+data class PlayerProfile(val name: String?, val hasServers: Boolean, val exitCountry: String? = null)
 
 data class PlayerState(
     val phase: PlayerPhase,
@@ -47,7 +48,8 @@ data class PlayerState(
     val missing: Boolean = false,
     val startedAt: Long = 0,
     val ping: PlayerPing? = null,
-    val mode: ModeButton? = null
+    val mode: ModeButton? = null,
+    val flagCode: String? = null
 )
 
 /**
@@ -88,11 +90,22 @@ internal fun resolvePlayerState(
         AutoTierMode.PINNED ->
             if (phase == PlayerPhase.NO_REPLY && canReplacePinned) ModeButton.FIND_REPLACEMENT else ModeButton.PINNED
     }.takeUnless { phase == PlayerPhase.LOADING || phase == PlayerPhase.NO_SERVERS || phase == PlayerPhase.NOT_SELECTED }
+    val sameSelected = active == null || !active.missing && active.guid == state.selectedGuid
+    val resolvedName = active?.name?.ifEmpty { null }
+        ?: profile?.name?.takeIf { sameSelected }.orEmpty()
+    val resolvedExitCountry = active?.exitCountry
+        ?: profile?.exitCountry?.takeIf { sameSelected }
+    val resolvedFlagCode = if (phase == PlayerPhase.LOADING || phase == PlayerPhase.NO_SERVERS ||
+        phase == PlayerPhase.NOT_SELECTED || active?.missing == true
+    ) {
+        null
+    } else {
+        ExitCountryStore.resolveFlagCode(resolvedName, resolvedExitCountry)
+    }
     return PlayerState(
         phase = phase,
         // Never the selected name instead of another running server: traffic does not go through the selected one.
-        name = active?.name?.ifEmpty { null }
-            ?: profile?.name?.takeIf { active == null || !active.missing && active.guid == state.selectedGuid }.orEmpty(),
+        name = resolvedName,
         missing = active?.missing == true,
         startedAt = if (phase == PlayerPhase.CONNECTED) state.startedAt else 0,
         ping = when {
@@ -101,7 +114,8 @@ internal fun resolvePlayerState(
             phase == PlayerPhase.CONNECTED && lastTest != null -> PlayerPing.Measured(lastTest.delayMillis)
             else -> PlayerPing.Unknown
         },
-        mode = button
+        mode = button,
+        flagCode = resolvedFlagCode
     )
 }
 

@@ -20,6 +20,7 @@ internal object MmkvTestStorage {
     val profiles: MMKV = nativeSafeMock()
     val raws: MMKV = nativeSafeMock()
     val affiliations: MMKV = nativeSafeMock()
+    val exitCountries: MMKV = nativeSafeMock()
 
     init {
         mockStatic(MMKV::class.java).use {
@@ -29,11 +30,13 @@ internal object MmkvTestStorage {
             it.`when`<MMKV> { MMKV.mmkvWithID("PROFILE_FULL_CONFIG", MMKV.MULTI_PROCESS_MODE) }.thenReturn(profiles)
             it.`when`<MMKV> { MMKV.mmkvWithID("SERVER_RAW", MMKV.MULTI_PROCESS_MODE) }.thenReturn(raws)
             it.`when`<MMKV> { MMKV.mmkvWithID("SERVER_AFF", MMKV.MULTI_PROCESS_MODE) }.thenReturn(affiliations)
+            it.`when`<MMKV> { MMKV.mmkvWithID("EXIT_COUNTRY", MMKV.MULTI_PROCESS_MODE) }.thenReturn(exitCountries)
             MmkvManager.decodeSubscriptions()
             MmkvManager.decodeSettingsString("test-initialize")
             MmkvManager.decodeServerConfig("test-initialize")
             MmkvManager.decodeServerRaw("test-initialize")
             MmkvManager.decodeServerAffiliationInfo("test-initialize")
+            MmkvManager.decodeExitCountry("test-initialize")
         }
     }
 
@@ -46,6 +49,7 @@ internal object MmkvTestStorage {
         rawValues: MutableMap<String, String> = mutableMapOf(),
         affValues: MutableMap<String, String> = mutableMapOf(),
         settingsValues: MutableMap<String, String> = mutableMapOf(),
+        exitCountryValues: MutableMap<String, String> = mutableMapOf(),
     ) {
         val bindings = listOf(
             main to mainValues,
@@ -54,6 +58,7 @@ internal object MmkvTestStorage {
             raws to rawValues,
             affiliations to affValues,
             settings to settingsValues,
+            exitCountries to exitCountryValues,
         )
         for ((storage, values) in bindings) {
             reset(storage)
@@ -74,6 +79,10 @@ internal object MmkvTestStorage {
                 inv.getArgument<Array<String>?>(0)?.forEach { values.remove(it) }
                 null
             }.`when`(storage).removeValuesForKeys(any())
+            Mockito.doAnswer {
+                values.clear()
+                null
+            }.`when`(storage).clearAll()
         }
     }
 }
