@@ -142,6 +142,13 @@
         <activity
             android:name=".ui.mobile.SettingsActivity"
             android:exported="false" />
+        <activity
+            android:name=".ui.mobile.settings.AdapteSettingsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.mobile.settings.DiagnosticsActivity"
+            android:exported="false" />
 
         <activity
             android:name=".ui.tv.settings.TvSettingsActivity"

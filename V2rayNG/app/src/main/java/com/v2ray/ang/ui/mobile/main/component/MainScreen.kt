@@ -7,19 +7,15 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -58,7 +54,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 
 private const val TIER_POLL_MS = 2_000L
 private const val LIST_DELAY_MS = 300L
@@ -166,8 +161,6 @@ private fun MainScreenContent(
     val hintAllowed = !showList && (player.phase == PlayerPhase.OFF || player.phase == PlayerPhase.CONNECTED)
     val hint = rememberModeHint(player.mode.takeIf { hintAllowed })
 
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
     val sheet = rememberListSheetState(showList)
     LaunchedEffect(showList) { sheet.follow(showList) }
     val setList: (Boolean) -> Unit = { open ->
@@ -202,76 +195,59 @@ private fun MainScreenContent(
     val screens = rememberSaveableStateHolder()
     var cardGuid by rememberSaveable { mutableStateOf<String?>(null) }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        // The list has its own horizontal swipes between groups.
-        gesturesEnabled = !showList || drawerState.isOpen,
-        modifier = Modifier.pointerInput(mainViewModel) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                mainViewModel.cancelPendingLocate()
-            }
-        },
-        drawerContent = {
-            Themed(afterFrames = 2) {
-                MainDrawerContent(
-                    drawerState = drawerState,
-                    onNavigate = { route ->
-                        scope.launch { drawerState.close() }
-                        onNavigate(route)
-                    }
-                )
-            }
-        }
+    val colors = LocalLiveColors.current
+    CompositionLocalProvider(
+        LocalTextStyle provides LocalTextStyle.current.copy(letterSpacing = 0.sp),
+        LocalContentColor provides MaterialTheme.colorScheme.onSurface
     ) {
-        val colors = LocalLiveColors.current
-        CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(letterSpacing = 0.sp),
-            LocalContentColor provides MaterialTheme.colorScheme.onSurface
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .liveBackground(colors) { surface }
-                    .sheetRoot(sheet)
-                    .sheetDrag(sheet, enabled = listWanted && !drawerState.isOpen, onReleased = { latestSetList(it) })
-            ) {
-                PlayerScreen(
-                    state = player,
-                    hint = hint,
-                    isLoading = isLoading,
-                    onAction = onAction,
-                    onMenu = { scope.launch { drawerState.open() } },
-                    onAdd = { showAdd = true },
-                    onOpenList = { setList(true) },
-                    modifier = Modifier.placedWhen { sheet.playerShown },
-                    onServerCard = uiState.playerServer(player.phase)?.let { guid -> { cardGuid = guid } },
-                    sheet = sheet,
-                    flight = flight
-                )
-                if (listWanted || showList) screens.SaveableStateProvider("list") {
-                    ServerListScreen(
-                        mainViewModel = mainViewModel,
-                        uiState = uiState,
-                        player = player,
-                        isLoading = isLoading,
-                        open = showList,
-                        sheet = sheet,
-                        showSearch = showSearch,
-                        onShowSearchChange = onShowSearchChange,
-                        onAdd = { showAdd = true },
-                        onClose = { setList(false) },
-                        onDiagnostics = onDiagnostics,
-                        onAction = onAction,
-                        cardGuid = cardGuid,
-                        onCardChange = { cardGuid = it },
-                        modifier = Modifier.placedWhen { sheet.listShown }
-                    )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(mainViewModel) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        mainViewModel.cancelPendingLocate()
+                    }
                 }
-                // Both move in root coordinates, which start at the left in every language.
-                FlyingCover(player, sheet, flight, Modifier.align(AbsoluteAlignment.TopLeft))
-                ModeBadge(flight, sheet, Modifier.align(AbsoluteAlignment.TopLeft))
+                .liveBackground(colors) { surface }
+                .sheetRoot(sheet)
+                .sheetDrag(sheet, enabled = listWanted, onReleased = { latestSetList(it) })
+        ) {
+            PlayerScreen(
+                state = player,
+                hint = hint,
+                isLoading = isLoading,
+                onAction = onAction,
+                onMenu = { onNavigate(MainDestination.Settings) },
+                onAdd = { showAdd = true },
+                onOpenList = { setList(true) },
+                modifier = Modifier.placedWhen { sheet.playerShown },
+                onServerCard = uiState.playerServer(player.phase)?.let { guid -> { cardGuid = guid } },
+                sheet = sheet,
+                flight = flight
+            )
+            if (listWanted || showList) screens.SaveableStateProvider("list") {
+                ServerListScreen(
+                    mainViewModel = mainViewModel,
+                    uiState = uiState,
+                    player = player,
+                    isLoading = isLoading,
+                    open = showList,
+                    sheet = sheet,
+                    showSearch = showSearch,
+                    onShowSearchChange = onShowSearchChange,
+                    onAdd = { showAdd = true },
+                    onClose = { setList(false) },
+                    onDiagnostics = onDiagnostics,
+                    onAction = onAction,
+                    cardGuid = cardGuid,
+                    onCardChange = { cardGuid = it },
+                    modifier = Modifier.placedWhen { sheet.listShown }
+                )
             }
+            // Both move in root coordinates, which start at the left in every language.
+            FlyingCover(player, sheet, flight, Modifier.align(AbsoluteAlignment.TopLeft))
+            ModeBadge(flight, sheet, Modifier.align(AbsoluteAlignment.TopLeft))
         }
     }
 }

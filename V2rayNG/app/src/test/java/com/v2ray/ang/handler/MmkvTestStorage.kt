@@ -49,6 +49,7 @@ internal object MmkvTestStorage {
         rawValues: MutableMap<String, String> = mutableMapOf(),
         affValues: MutableMap<String, String> = mutableMapOf(),
         settingsValues: MutableMap<String, String> = mutableMapOf(),
+        settingsBoolValues: MutableMap<String, Boolean> = mutableMapOf(),
         exitCountryValues: MutableMap<String, String> = mutableMapOf(),
     ) {
         val bindings = listOf(
@@ -84,6 +85,16 @@ internal object MmkvTestStorage {
                 values.clear()
                 null
             }.`when`(storage).clearAll()
+        }
+        whenever(settings.decodeBool(any())).thenAnswer {
+            settingsBoolValues[it.getArgument<String>(0)] ?: false
+        }
+        whenever(settings.decodeBool(any(), any())).thenAnswer {
+            settingsBoolValues[it.getArgument<String>(0)] ?: it.getArgument<Boolean>(1)
+        }
+        whenever(settings.encode(any<String>(), any<Boolean>())).thenAnswer {
+            settingsBoolValues[it.getArgument(0)] = it.getArgument(1)
+            true
         }
     }
 }

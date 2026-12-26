@@ -119,7 +119,7 @@ internal fun PlayerScreen(
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.SpaceBetween) {
             IconButton(onClick = onMenu, Modifier.size(48.dp)) {
-                Icon(painterResource(R.drawable.ic_tune_24dp), live { onSurface }, stringResource(R.string.acc_open_menu))
+                Icon(painterResource(R.drawable.ic_tune_24dp), live { onSurface }, stringResource(R.string.title_settings))
             }
             // With servers it stands next to the groups in the list.
             if (state.phase == PlayerPhase.NO_SERVERS) IconButton(onClick = onAdd, Modifier.size(48.dp)) {

@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_not_set">غير محدّد</string>
+    <string name="settings_none">لا شيء</string>
+    <string name="settings_unlimited">بلا حد</string>
+    <string name="settings_language_system">حسب النظام</string>
+    <string name="settings_search_label">البحث في الإعدادات</string>
+    <string name="settings_search_placeholder">مثلًا: DNS</string>
+    <string name="settings_search_empty">لا توجد إعدادات مطابقة</string>
+
+    <string name="settings_subs_empty">لا يوجد بعد</string>
+    <string name="settings_auto_join">"، ثم "</string>
+    <string name="settings_auto_on">مفعّل: %1$s</string>
+    <string name="settings_auto_paused">مثبّت: %1$s</string>
+    <string name="settings_auto_off">متوقّف. يبدّل الخادم تلقائيًا إذا تعطّل</string>
+    <string name="settings_apps_all">الكل عبر VPN</string>
+    <string name="settings_apps_selected">المحدّدة فقط</string>
+    <string name="settings_apps_except">الكل عدا المحدّدة</string>
+
+    <string name="settings_root_subs">الاشتراكات</string>
+    <string name="settings_root_apps">التطبيقات</string>
+    <string name="settings_root_routing_sub">ما يمر عبر VPN وما يتصل مباشرة</string>
+    <string name="settings_root_conn_sub">التشغيل التلقائي، IPv6، الوضع</string>
+    <string name="settings_root_look_sub">السمة، الألوان، اللغة</string>
+    <string name="settings_root_check_sub">الترتيب وعناوين الفحص</string>
+    <string name="settings_root_expert_sub">DNS، الوكيل، النواة، root</string>
+    <string name="settings_root_diag_sub">سبب تبديل الخادم والفحوصات</string>
+    <string name="settings_root_logs">سجل التطبيق</string>
+    <string name="settings_root_backup">النسخ الاحتياطي</string>
+    <string name="settings_root_about_sub">Adapté %1$s</string>
+
+    <string name="settings_conn_title">الاتصال</string>
+    <string name="settings_conn_start_section">البدء</string>
+    <string name="settings_boot_title">الاتصال عند تشغيل الهاتف</string>
+    <string name="settings_always_on_vpn_title">VPN دائم التشغيل</string>
+    <string name="settings_always_on_vpn_sub">يفتح إعدادات Android</string>
+    <string name="settings_conn_network_section">الشبكة</string>
+    <string name="settings_bypass_lan_title">تجاوز VPN للشبكة المحلية</string>
+    <string name="settings_bypass_lan_sub">الطابعات، التلفاز، الموجّه</string>
+    <string name="settings_ipv6_title">IPv6</string>
+    <string name="settings_ipv6_sub">لشبكات ومواقع IPv6</string>
+    <string name="settings_prefer_ipv6_title">تفضيل IPv6</string>
+    <string name="settings_conn_mode_section">الوضع</string>
+    <string name="settings_mode_title">طريقة العمل</string>
+    <string name="settings_mode_help_title">مساعدة حول الوضع</string>
+
+    <string-array name="settings_bypass_lan_entries">
+        <item>حسب الملف</item>
+        <item>نعم</item>
+        <item>لا</item>
+    </string-array>
+
+    <string-array name="settings_mode_entries">
+        <item>VPN</item>
+        <item>وكيل فقط</item>
+    </string-array>
+
+    <string name="settings_look_title">المظهر</string>
+    <string name="settings_look_colors_section">الألوان</string>
+    <string name="settings_theme_title">السمة</string>
+    <string name="settings_color_title">لون التطبيق</string>
+    <string name="settings_color_flag_title">حسب علم الدولة</string>
+    <string name="settings_color_flag_sub">تتغيّر الألوان مع الخادم، ويكون التطبيق رماديًا دون VPN</string>
+    <string name="settings_color_wallpaper_title">حسب خلفية الهاتف</string>
+    <string name="settings_color_wallpaper_sub">ألوان Android، لا تعتمد على الخادم</string>
+    <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
+    <string name="settings_look_list_section">قائمة الخوادم</string>
+    <string name="settings_two_columns_title">عمودان</string>
+    <string name="settings_two_columns_sub">يعرض خوادم أكثر على الشاشة</string>
+    <string name="settings_group_all_title">مجموعة «الكل»</string>
+    <string name="settings_group_all_sub">خوادم جميع الاشتراكات في قائمة واحدة</string>
+    <string name="settings_look_other_section">أخرى</string>
+    <string name="settings_speed_title">السرعة في الإشعار</string>
+    <string name="settings_speed_sub">سرعة التنزيل والرفع المباشرة</string>
+    <string name="settings_confirm_remove_title">التأكيد قبل الحذف</string>
+
+    <string name="settings_check_title">فحص الخوادم</string>
+    <string name="settings_check_after_section">بعد الفحص</string>
+    <string name="settings_auto_sort_title">الترتيب حسب الاستجابة</string>
+    <string name="settings_auto_remove_title">حذف غير العاملة</string>
+    <string name="settings_auto_remove_sub">لا يمكن التراجع عن الحذف</string>
+    <string name="settings_check_with_section">أدوات الفحص</string>
+    <string name="settings_delay_url_title">عنوان فحص الاستجابة</string>
+    <string name="settings_concurrency_title">خوادم في وقت واحد</string>
+    <string name="settings_ip_url_title">عنوان فحص الاتصال</string>
+
+    <string name="settings_expert_title">للمتقدمين</string>
+    <string name="settings_expert_note">إذا كان الإنترنت يعمل، فلا حاجة لتغيير شيء هنا.</string>
+    <string name="settings_expert_dns_sub">خوادم DNS وFakeDNS</string>
+    <string name="settings_expert_proxy_sub">المنفذ، كلمة المرور، الوصول من الشبكة</string>
+    <string name="settings_expert_frag_sub">تقسيم بداية الاتصال</string>
+    <string name="settings_expert_core_sub">تحليل الحركة، السجل</string>
+    <string name="settings_expert_tun_sub">MTU، العنوان، HEV</string>
+    <string name="settings_expert_obs_sub">leastPing وleastLoad</string>
+    <string name="settings_expert_assets_sub">geoip وgeosite</string>
+    <string name="settings_expert_root_sub">للهواتف بصلاحية root</string>
+
+    <string name="settings_dns_title">DNS</string>
+    <string name="settings_dns_servers_section">الخوادم</string>
+    <string name="settings_dns_remote_title">عبر VPN</string>
+    <string name="settings_dns_direct_title">مباشر</string>
+    <string name="settings_dns_vpn_title">لـ Android VPN</string>
+    <string name="settings_dns_hosts_title">تعيينات مخصّصة</string>
+    <string name="settings_dns_hosts_sub">domain:address</string>
+    <string name="settings_dns_behavior_section">السلوك</string>
+    <string name="settings_local_dns_title">DNS داخل التطبيق</string>
+    <string name="settings_local_dns_sub">تعالج النواة طلبات DNS</string>
+    <string name="settings_fake_dns_title">FakeDNS</string>
+    <string name="settings_fake_dns_sub">أسرع، لكن بعض التطبيقات قد لا تعمل</string>
+    <string name="settings_dns_parallel_title">استعلام عدة خوادم معًا</string>
+    <string name="settings_dns_stale_title">استخدام الإجابات القديمة</string>
+    <string name="settings_dns_stale_sub">يفتح المواقع المعتادة أسرع</string>
+    <string name="settings_dns_region_title">التحقق من منطقة الإجابة</string>
+    <string name="settings_outbound_resolve_title">عناوين الخوادم نفسها</string>
+
+    <string-array name="settings_outbound_resolve_entries">
+        <item>عدم البحث مسبقًا</item>
+        <item>البحث مسبقًا</item>
+        <item>البحث والاستبدال</item>
+    </string-array>
+
+    <string name="settings_proxy_title">الوكيل المحلي</string>
+    <string name="settings_proxy_note">يمكن للتطبيقات الأخرى استخدام الاتصال عبره.</string>
+    <string name="settings_proxy_enabled_title">مفعّل</string>
+    <string name="settings_proxy_enabled_sub">لازم لتحديث الاشتراكات عبر VPN</string>
+    <string name="settings_proxy_port_title">المنفذ</string>
+    <string name="settings_proxy_dynamic_port_title">منفذ جديد عند كل تشغيل</string>
+    <string name="settings_proxy_user_title">اسم المستخدم</string>
+    <string name="settings_proxy_pass_title">كلمة المرور</string>
+    <string name="settings_proxy_udp_title">UDP</string>
+    <string name="settings_proxy_udp_sub">حماية كلمة المرور لـ UDP أضعف</string>
+    <string name="settings_proxy_access_section">الوصول</string>
+    <string name="settings_proxy_share_title">السماح لأجهزة الشبكة</string>
+    <string name="settings_proxy_share_sub">حاسوب أو تلفاز قريب</string>
+    <string name="settings_proxy_http_title">وكيل HTTP للتطبيقات</string>
+    <string name="settings_proxy_http_sub">تتصل المتصفحات عبره مباشرة</string>
+
+    <string name="settings_frag_title">التجزئة</string>
+    <string name="settings_frag_note">يقسّم بداية الاتصال إلى أجزاء. يساعد أحيانًا ضد الحجب.</string>
+    <string name="settings_frag_enabled_title">مفعّل</string>
+    <string name="settings_frag_packets_title">ما يُجزّأ</string>
+    <string name="settings_frag_length_title">طول الجزء</string>
+    <string name="settings_frag_interval_title">الفاصل بين الأجزاء، مللي ثانية</string>
+    <string name="settings_frag_max_title">الحد الأقصى للأجزاء</string>
+
+    <string name="settings_core_title">نواة Xray</string>
+    <string name="settings_core_version">الإصدار %1$s</string>
+    <string name="settings_core_sniff_title">تحديد الموقع من الحركة</string>
+    <string name="settings_core_sniff_sub">لازم لقواعد النطاقات</string>
+    <string name="settings_core_route_only_title">للقواعد فقط</string>
+    <string name="settings_core_route_only_sub">عدم تغيير عنوان الوجهة</string>
+    <string name="settings_core_log_title">تفاصيل السجل</string>
+    <string name="settings_core_hop_title">تبديل منفذ Hysteria2، ث</string>
+
+    <string name="settings_log_error">أخطاء</string>
+    <string name="settings_log_warning">تحذيرات</string>
+    <string name="settings_log_info">مفصّل</string>
+    <string name="settings_log_debug">تصحيح</string>
+
+    <string name="settings_tun_title">النفق</string>
+    <string name="settings_tun_mtu_title">MTU</string>
+    <string name="settings_tun_addr_title">العنوان داخل VPN</string>
+    <string name="settings_tun_hev_section">HEV</string>
+    <string name="settings_tun_hev_title">استخدام HEV</string>
+    <string name="settings_tun_hev_sub">أسرع من النفق العادي</string>
+    <string name="settings_tun_hev_log_title">سجل HEV</string>
+    <string name="settings_tun_hev_timeout_title">مهلة TCP وUDP، ث</string>
+
+    <string name="settings_obs_title">الاختيار داخل السياسات</string>
+    <string name="settings_obs_note">لسياسات المجموعات leastPing وleastLoad. لا يؤثر على التلقائي.</string>
+    <string name="settings_obs_interval_title">الفحص كل</string>
+    <string name="settings_obs_method_title">طريقة HTTP</string>
+    <string name="settings_obs_sampling_title">عدد القياسات المحسوبة</string>
+    <string name="settings_obs_timeout_title">انتظار الرد</string>
+
+    <string name="settings_root_title">Root</string>
+    <string name="settings_root_proxy_title">وكيل شفاف عبر root</string>
+    <string name="settings_root_proxy_sub">دون أيقونة VPN</string>
+    <string name="settings_root_share_title">مشاركة VPN</string>
+    <string name="settings_root_share_sub">لأجهزة نقطة الاتصال والشبكة</string>
+</resources>
