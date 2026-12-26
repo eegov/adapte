@@ -34,6 +34,7 @@ import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.serializable
+import com.v2ray.ang.fmt.OutboundSummary
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.ExitCountryBatchResolver
@@ -621,6 +622,7 @@ class MainViewModel(
             MainAction.RestartService,
             MainAction.LocateSelectedServer,
             MainAction.ConfigureAutoTiers,
+            is MainAction.EditGroup,
             is MainAction.EditServer -> {
                 // Handled by Activity via its onAction lambda
             }
@@ -671,6 +673,7 @@ class MainViewModel(
                 profile = profile.copy(),
                 testDelayMillis = affiliation?.testDelayMillis ?: 0L,
                 exitCountry = exitCountry,
+                outbound = OutboundSummary.load(guid, profile.configType),
             )
         }
     }

@@ -20,6 +20,8 @@ private class PlayerStates : PreviewParameterProvider<PlayerState> {
         PlayerState(PlayerPhase.CONNECTED, "Finland 1", ping = PlayerPing.Measured(84), mode = ModeButton.AUTO),
         PlayerState(PlayerPhase.CONNECTED, "Finland 1", ping = PlayerPing.Measured(320), mode = ModeButton.PINNED),
         PlayerState(PlayerPhase.SEARCHING, "Finland 1", mode = ModeButton.AUTO),
+        PlayerState(PlayerPhase.SEARCHING, "Finland 1", ping = PlayerPing.Unknown, mode = ModeButton.AUTO),
+        PlayerState(PlayerPhase.SEARCHING, "Finland 1", ping = PlayerPing.Testing, mode = ModeButton.AUTO),
         PlayerState(PlayerPhase.OFFLINE, "Finland 1", mode = ModeButton.AUTO),
         PlayerState(PlayerPhase.NO_REPLY, "Finland 1", mode = ModeButton.FIND_REPLACEMENT),
         PlayerState(

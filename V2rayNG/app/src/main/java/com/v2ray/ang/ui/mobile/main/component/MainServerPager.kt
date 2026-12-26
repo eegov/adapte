@@ -60,6 +60,7 @@ internal data class ServerRowUiModel(
     val testDelayMillis: Long,
     val subscriptionBadge: String,
     val flagCode: String? = null,
+    val tech: ServerTech? = null,
 )
 
 internal data class ServerGroupUiState(
@@ -97,6 +98,7 @@ internal fun buildServerRowUiModel(
         testDelayMillis = server.testDelayMillis,
         subscriptionBadge = subscriptionRemarks.firstOrNull()?.toString().orEmpty(),
         flagCode = ExitCountryStore.resolveFlagCode(profile.remarks, server.exitCountry),
+        tech = ServerTech.of(profile, server.outbound),
     )
 }
 
@@ -145,7 +147,7 @@ internal fun GroupPagerPage(
     searchQuery: String,
     reordering: Boolean,
     onSelectServer: (String) -> Unit,
-    onMoreServer: (String, ProfileItem) -> Unit,
+    onServerCard: (String) -> Unit,
     contentPadding: PaddingValues,
     warmup: RowWarmup?,
     animateLocate: Boolean
@@ -191,7 +193,7 @@ internal fun GroupPagerPage(
             canReorder = canReorder,
             doubleColumnDisplay = doubleColumnDisplay,
             onSelectServer = onSelectServer,
-            onMoreServer = onMoreServer,
+            onServerCard = onServerCard,
             onLocateHandled = {
                 groupLocateTarget?.takeIf { mainViewModel.uiState.value.showsTarget(it) }?.let {
                     flash.value = ProfileFlash(it.serverGuid)
@@ -219,7 +221,7 @@ private fun ServerListPage(
     canReorder: Boolean,
     doubleColumnDisplay: Boolean,
     onSelectServer: (String) -> Unit,
-    onMoreServer: (String, ProfileItem) -> Unit,
+    onServerCard: (String) -> Unit,
     onLocateHandled: () -> Unit,
     onMoveServer: (String, String) -> Unit,
     contentPadding: PaddingValues,
@@ -246,7 +248,7 @@ private fun ServerListPage(
                 )
             },
             onSelect = { onSelectServer(row.guid) },
-            onMore = { onMoreServer(row.guid, row.profile) }
+            onCard = { onServerCard(row.guid) }
         )
     }
     val listPadding = contentPadding.plusListInsets()
@@ -257,7 +259,7 @@ private fun ServerListPage(
             }
         } else null
 
-        key(locateVersion) { LocateTargetEffect(locateTarget, rows, gridState, animateLocate, onLocateHandled) }
+        key(locateVersion) { LocateTargetEffect(locateTarget, rows, gridState, warmup, animateLocate, onLocateHandled) }
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
@@ -284,7 +286,7 @@ private fun ServerListPage(
             }
         } else null
 
-        key(locateVersion) { LocateTargetEffect(locateTarget, rows, listState, animateLocate, onLocateHandled) }
+        key(locateVersion) { LocateTargetEffect(locateTarget, rows, listState, warmup, animateLocate, onLocateHandled) }
 
         LazyColumn(
             state = listState,
@@ -328,12 +330,13 @@ private fun LocateTargetEffect(
     target: LocateTarget?,
     rows: List<ServerRowUiModel>,
     state: LazyListState,
+    warmup: RowWarmup?,
     animate: Boolean,
     onHandled: () -> Unit,
 ) {
     LocateRow(target, rows, animate, onHandled, ready = {
         state.layoutInfo.totalItemsCount == rows.size && state.layoutInfo.viewportSize.height > 0 &&
-            !state.isScrollInProgress
+            !state.isScrollInProgress && (warmup == null || warmup.waiting == 0)
     }, visible = { guid ->
         val layout = state.layoutInfo
         layout.visibleItemsInfo.any {
@@ -349,12 +352,13 @@ private fun LocateTargetEffect(
     target: LocateTarget?,
     rows: List<ServerRowUiModel>,
     state: LazyGridState,
+    warmup: RowWarmup?,
     animate: Boolean,
     onHandled: () -> Unit,
 ) {
     LocateRow(target, rows, animate, onHandled, ready = {
         state.layoutInfo.totalItemsCount == rows.size && state.layoutInfo.viewportSize.height > 0 &&
-            !state.isScrollInProgress
+            !state.isScrollInProgress && (warmup == null || warmup.waiting == 0)
     }, visible = { guid ->
         val layout = state.layoutInfo
         layout.visibleItemsInfo.any {

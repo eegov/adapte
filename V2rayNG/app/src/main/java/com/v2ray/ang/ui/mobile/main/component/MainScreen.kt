@@ -201,6 +201,7 @@ private fun MainScreenContent(
         )
     }
     val screens = rememberSaveableStateHolder()
+    var cardGuid by rememberSaveable { mutableStateOf<String?>(null) }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -245,6 +246,7 @@ private fun MainScreenContent(
                     onAdd = { showAdd = true },
                     onOpenList = { setList(true) },
                     modifier = Modifier.placedWhen { sheet.playerShown },
+                    onServerCard = uiState.playerServer(player.phase)?.let { guid -> { cardGuid = guid } },
                     sheet = sheet,
                     flight = flight
                 )
@@ -262,6 +264,8 @@ private fun MainScreenContent(
                         onClose = { setList(false) },
                         onDiagnostics = onDiagnostics,
                         onAction = onAction,
+                        cardGuid = cardGuid,
+                        onCardChange = { cardGuid = it },
                         modifier = Modifier.placedWhen { sheet.listShown }
                     )
                 }

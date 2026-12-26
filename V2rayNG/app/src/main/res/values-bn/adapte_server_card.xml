@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_details">সার্ভারের বিবরণ</string>
+    <string name="group_edit">গ্রুপ সম্পাদনা করুন</string>
+    <string name="server_kind_group">নীতি গ্রুপ</string>
+    <string name="server_kind_chain">প্রক্সি চেইন</string>
+    <string name="server_kind_custom">কাস্টম কনফিগারেশন</string>
+    <string name="server_card_group">গ্রুপ</string>
+    <string name="server_card_protocol">প্রোটোকল</string>
+    <string name="server_card_transport">ট্রান্সপোর্ট</string>
+    <string name="server_card_security">নিরাপত্তা</string>
+    <string name="server_card_latency">লেটেন্সি</string>
+    <string name="server_card_port">পোর্ট</string>
+    <string name="server_card_insecure">%1$s, সার্টিফিকেট যাচাই করা হয় না</string>
+    <string name="server_card_custom">%1$s, কাস্টম কনফিগারেশন</string>
+</resources>

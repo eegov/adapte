@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_details">Chi tiết máy chủ</string>
+    <string name="group_edit">Sửa nhóm</string>
+    <string name="server_kind_group">Nhóm chính sách</string>
+    <string name="server_kind_chain">Chuỗi proxy</string>
+    <string name="server_kind_custom">Cấu hình tùy chỉnh</string>
+    <string name="server_card_group">Nhóm</string>
+    <string name="server_card_protocol">Giao thức</string>
+    <string name="server_card_transport">Truyền tải</string>
+    <string name="server_card_security">Bảo mật</string>
+    <string name="server_card_latency">Độ trễ</string>
+    <string name="server_card_port">Cổng</string>
+    <string name="server_card_insecure">%1$s, không kiểm tra chứng chỉ</string>
+    <string name="server_card_custom">%1$s, cấu hình tùy chỉnh</string>
+</resources>

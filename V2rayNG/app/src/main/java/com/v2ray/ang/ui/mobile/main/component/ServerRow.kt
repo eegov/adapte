@@ -29,8 +29,10 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
@@ -46,7 +48,7 @@ internal class RowReorder(val handle: Modifier, val dragging: Boolean, val moveU
 internal val ROW_MIN_HEIGHT = 60.dp
 private val ROW_SHAPE = RoundedCornerShape(20.dp)
 
-/** One server: flag, name, latency. A tap selects it, a long press opens its actions. */
+/** One server: flag, name, protocol, latency. A tap selects it, a long press opens its card. */
 @Composable
 internal fun ServerRow(
     row: ServerRowUiModel,
@@ -55,7 +57,7 @@ internal fun ServerRow(
     flash: Any?,
     reorder: RowReorder?,
     onSelect: () -> Unit,
-    onMore: () -> Unit
+    onCard: () -> Unit
 ) {
     val colors = LocalLiveColors.current
     val highlight = remember(row.guid) { Animatable(0f) }
@@ -85,8 +87,8 @@ internal fun ServerRow(
                 .then(
                     // While the order changes, a miss next to the handle must not start the VPN.
                     if (reorder != null) Modifier.semantics(mergeDescendants = true) {} else Modifier.combinedClickable(
-                        onLongClickLabel = stringResource(R.string.server_actions),
-                        onLongClick = onMore,
+                        onLongClickLabel = stringResource(R.string.server_details),
+                        onLongClick = onCard,
                         onClick = onSelect
                     )
                 )
@@ -98,21 +100,28 @@ internal fun ServerRow(
                     )
                 }
                 .heightIn(min = ROW_MIN_HEIGHT)
-                .padding(start = if (narrow) 10.dp else 16.dp, end = if (narrow) 10.dp else 16.dp),
+                .padding(horizontal = if (narrow) 10.dp else 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(if (narrow) 10.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RoundFlag(row.remarks, 32.dp, flagCode = row.flagCode)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    remember(row.remarks) { nameWithoutFlagIfDrawn(row.remarks) },
-                    color = live { onSurface },
-                    fontSize = if (narrow) 15.sp else 17.sp,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (narrow) RowPing(row.testDelayMillis)
+            if (narrow) {
+                // Half of the screen is too narrow for the protocol next to the flag, so it goes under both.
+                Column(Modifier.weight(1f)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RoundFlag(row.remarks, 32.dp, flagCode = row.flagCode)
+                        Column(Modifier.weight(1f)) {
+                            RowName(row.remarks, isSelected, 15.sp, 19.sp)
+                            RowPing(row.testDelayMillis, MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    row.tech?.let { ServerTechLine(it, narrow = true, Modifier.padding(top = 2.dp)) }
+                }
+            } else {
+                RoundFlag(row.remarks, 32.dp, flagCode = row.flagCode)
+                Column(Modifier.weight(1f)) {
+                    RowName(row.remarks, isSelected, 17.sp, 22.sp)
+                    row.tech?.let { ServerTechLine(it, narrow = false) }
+                }
             }
             if (reorder != null) {
                 Icon(
@@ -121,19 +130,30 @@ internal fun ServerRow(
                     contentDescription = null,
                     modifier = reorder.handle.size(48.dp).padding(12.dp)
                 )
-            } else if (!narrow) RowPing(row.testDelayMillis)
+            } else if (!narrow) RowPing(row.testDelayMillis, MaterialTheme.typography.bodyMedium)
         }
     }
 }
 
+@Composable
+private fun RowName(remarks: String, selected: Boolean, size: TextUnit, line: TextUnit) = Text(
+    remember(remarks) { nameWithoutFlagIfDrawn(remarks) },
+    color = live { onSurface },
+    fontSize = size,
+    lineHeight = line,
+    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis
+)
+
 /** Zero means that the server was never checked. */
 @Composable
-private fun RowPing(millis: Long) {
+private fun RowPing(millis: Long, style: TextStyle) {
     if (millis == 0L) return
     Text(
         if (millis < 0) stringResource(R.string.player_ping_none)
         else stringResource(R.string.server_test_delay_value, millis),
-        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+        style = style.copy(fontFeatureSettings = "tnum"),
         fontWeight = FontWeight.Medium,
         color = PingLevel.of(millis).color,
         maxLines = 1

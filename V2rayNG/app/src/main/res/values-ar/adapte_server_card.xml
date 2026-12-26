@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_details">تفاصيل الخادم</string>
+    <string name="group_edit">تعديل المجموعة</string>
+    <string name="server_kind_group">مجموعة سياسات</string>
+    <string name="server_kind_chain">سلسلة وكلاء</string>
+    <string name="server_kind_custom">إعداد مخصص</string>
+    <string name="server_card_group">المجموعة</string>
+    <string name="server_card_protocol">البروتوكول</string>
+    <string name="server_card_transport">النقل</string>
+    <string name="server_card_security">الأمان</string>
+    <string name="server_card_latency">زمن الاستجابة</string>
+    <string name="server_card_port">المنفذ</string>
+    <string name="server_card_insecure">%1$s، لا يتم التحقق من الشهادة</string>
+    <string name="server_card_custom">%1$s، إعداد مخصص</string>
+</resources>

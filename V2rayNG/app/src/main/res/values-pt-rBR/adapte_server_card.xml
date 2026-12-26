@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_details">Detalhes do servidor</string>
+    <string name="group_edit">Editar grupo</string>
+    <string name="server_kind_group">Grupo de políticas</string>
+    <string name="server_kind_chain">Cadeia de proxy</string>
+    <string name="server_kind_custom">Configuração personalizada</string>
+    <string name="server_card_group">Grupo</string>
+    <string name="server_card_protocol">Protocolo</string>
+    <string name="server_card_transport">Transporte</string>
+    <string name="server_card_security">Segurança</string>
+    <string name="server_card_latency">Latência</string>
+    <string name="server_card_port">Porta</string>
+    <string name="server_card_insecure">%1$s, certificado não verificado</string>
+    <string name="server_card_custom">%1$s, configuração personalizada</string>
+</resources>

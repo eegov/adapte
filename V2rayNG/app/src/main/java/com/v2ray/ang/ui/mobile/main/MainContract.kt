@@ -59,6 +59,16 @@ data class MainUiState(
 )
 
 /**
+ * Whether choosing [guid] has to restart a running service. The server that already runs only becomes the chosen one:
+ * after a failover the two may differ. While a restart is under way the running server is about to change.
+ *
+ * @param storedGuid the choice in the storage. The service writes it before a failover reaches this state, so when it is
+ * not [guid], the service may already be leaving the server that is shown as running.
+ */
+internal fun MainUiState.needsRestartFor(guid: String, storedGuid: String?): Boolean =
+    guid != selectedGuid && (isConnecting || !isRunning || activeProfile?.guid != guid || storedGuid != guid)
+
+/**
  * All possible user interaction intents
  */
 sealed interface MainAction {
@@ -86,6 +96,7 @@ sealed interface MainAction {
     data object ConfigureAutoTiers : MainAction
 
     data class SelectGroup(val groupId: String) : MainAction
+    data class EditGroup(val groupId: String) : MainAction
     data class SelectServer(val guid: String) : MainAction
     data class RemoveServer(val guid: String) : MainAction
     data class EditServer(val guid: String, val profile: ProfileItem) : MainAction
