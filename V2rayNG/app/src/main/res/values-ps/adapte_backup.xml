@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_dav_invalid">د کارن نوم او پټنوم پرته سم WebDAV پته ولیکئ.</string>
+    <string name="adapte_dav_https">له کورنۍ شبکې بهر WebDAV د HTTPS اړتیا لري.</string>
+    <string name="adapte_dav_warning">HTTP شاتړ نه کوډوي. په دې شبکه کې هر څوک پټنوم او د سرورونو معلومات لیدلی شي. له کور بهر ښايي دا معلومات د بل چا شبکې ته واستول شي.</string>
+    <string name="adapte_dav_continue">دوام ورکړئ</string>
+    <string name="adapte_dav_save_failed">د WebDAV امستنې خوندي نه شوې. بیا هڅه وکړئ.</string>
+</resources>

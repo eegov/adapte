@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_dav_invalid">İstifadəçi adı və parol olmadan düzgün WebDAV ünvanı daxil edin.</string>
+    <string name="adapte_dav_https">Ev şəbəkəsindən kənarda WebDAV üçün HTTPS lazımdır.</string>
+    <string name="adapte_dav_warning">HTTP ehtiyat nüsxəni şifrələmir. Bu şəbəkədə hər kəs parolu və server məlumatlarını görə bilər. Evdən kənarda onlar başqasının şəbəkəsinə ötürülə bilər.</string>
+    <string name="adapte_dav_continue">Davam et</string>
+    <string name="adapte_dav_save_failed">WebDAV parametrlərini saxlamaq mümkün olmadı. Yenidən cəhd edin.</string>
+</resources>

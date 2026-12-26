@@ -18,6 +18,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -36,6 +37,7 @@ import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
+import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.InputDialog
 import com.v2ray.ang.ui.mobile.compose.InputField
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
@@ -49,6 +51,19 @@ import java.io.File
 enum class BackupLocation(@StringRes val labelRes: Int) {
     Local(R.string.backup_location_local),
     WebDav(R.string.backup_location_webdav)
+}
+
+@Composable
+private fun WebDavHttpWarning(viewModel: BackupViewModel) {
+    val visible by viewModel.confirmHttp.collectAsState()
+    if (visible) {
+        ConfirmDialog(
+            message = stringResource(R.string.adapte_dav_warning),
+            confirmText = stringResource(R.string.adapte_dav_continue),
+            onConfirm = { viewModel.answerHttpWarning(true) },
+            onDismiss = { viewModel.answerHttpWarning(false) }
+        )
+    }
 }
 
 class BackupActivity : HelperBaseComponentActivity() {
@@ -82,6 +97,7 @@ class BackupActivity : HelperBaseComponentActivity() {
 
     @Composable
     override fun ScreenContent() {
+        WebDavHttpWarning(viewModel)
         BackupScreen(
             isLoadingState = viewModel.isLoading,
             webDavConfigState = viewModel.webDavConfig,
@@ -99,7 +115,7 @@ class BackupActivity : HelperBaseComponentActivity() {
                 }
             },
             onCleanupProfiles = viewModel::cleanupProfileStorage,
-            onWebDavSave = { config -> viewModel.saveWebDavConfig(config) },
+            onWebDavSave = viewModel::saveWebDavConfig,
             onBackClick = { finish() }
         )
     }
@@ -150,7 +166,7 @@ fun BackupScreen(
     onShareClick: () -> Unit,
     onRestoreOptionSelected: (BackupLocation) -> Unit,
     onCleanupProfiles: () -> Unit,
-    onWebDavSave: (WebDavConfig) -> Unit,
+    onWebDavSave: (WebDavConfig, (Int?) -> Unit) -> Unit,
     onBackClick: () -> Unit
 ) {
     val isLoading by isLoadingState.collectAsState()
@@ -244,10 +260,7 @@ fun BackupScreen(
     if (showWebDavDialog) {
         WebDavInputDialog(
             initialConfig = currentWebDavConfig,
-            onSave = {
-                showWebDavDialog = false
-                onWebDavSave(it)
-            },
+            onSave = onWebDavSave,
             onDismiss = { showWebDavDialog = false }
         )
     }
@@ -256,10 +269,14 @@ fun BackupScreen(
 @Composable
 private fun WebDavInputDialog(
     initialConfig: WebDavConfig?,
-    onSave: (WebDavConfig) -> Unit,
+    onSave: (WebDavConfig, (Int?) -> Unit) -> Unit,
     onDismiss: () -> Unit
 ) {
     var url by remember { mutableStateOf(initialConfig?.baseUrl ?: "") }
+    var error by remember(url) { mutableStateOf<Int?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     var username by remember { mutableStateOf(initialConfig?.username ?: "") }
     var password by remember { mutableStateOf(initialConfig?.password ?: "") }
     var remotePath by remember { mutableStateOf(initialConfig?.remoteBasePath ?: "/") }
@@ -287,6 +304,8 @@ private fun WebDavInputDialog(
     InputDialog(
         title = stringResource(R.string.title_webdav_config_setting),
         fields = fields,
+        scroll = scroll,
+        errorMessage = error?.let { stringResource(it) },
         onFieldChange = { index, value ->
             when (index) {
                 0 -> url = value
@@ -298,14 +317,24 @@ private fun WebDavInputDialog(
         confirmText = stringResource(R.string.menu_item_save_config),
         dismissText = stringResource(R.string.action_cancel),
         onConfirm = {
-            onSave(
-                WebDavConfig(
-                    baseUrl = url.trim(),
-                    username = username.trim().ifEmpty { null },
-                    password = password,
-                    remoteBasePath = remotePath.trim().ifEmpty { AppConfig.WEBDAV_BACKUP_DIR }
-                )
+            if (saving) return@InputDialog
+            fun draft() = WebDavConfig(
+                baseUrl = url.trim(),
+                username = username.trim().ifEmpty { null },
+                password = password,
+                remoteBasePath = remotePath.trim().ifEmpty { AppConfig.WEBDAV_BACKUP_DIR }
             )
+            val submitted = draft()
+            saving = true
+            onSave(submitted) { failure ->
+                saving = false
+                if (failure == null) {
+                    if (draft() == submitted) onDismiss()
+                } else {
+                    error = failure
+                    scope.launch { scroll.scrollTo(0) }
+                }
+            }
         },
         onDismiss = onDismiss
     )

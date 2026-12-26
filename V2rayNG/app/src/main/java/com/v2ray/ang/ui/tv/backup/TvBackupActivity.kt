@@ -52,6 +52,8 @@ class TvBackupActivity : BaseComponentActivity() {
 
     @Composable
     override fun ScreenContent() {
+        val confirmHttp by viewModel.confirmHttp.collectAsStateWithLifecycle()
+        if (confirmHttp) TvWebDavHttpWarning(viewModel::answerHttpWarning)
         val loading by viewModel.isLoading.collectAsStateWithLifecycle()
         val config by viewModel.webDavConfig.collectAsStateWithLifecycle()
         TvBackupScreen(loading, config, onBack = ::finish, onBackup = ::backup, onRestore = ::restore,

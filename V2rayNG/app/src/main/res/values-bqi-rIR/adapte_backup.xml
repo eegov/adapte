@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_dav_invalid">نشۊوی موئتبر WebDAV ن بی نوم کاروری و رمز وارد کۊنین.</string>
+    <string name="adapte_dav_https">بیرۊ ز شبکه خونه سی WebDAV و HTTPS نیازه.</string>
+    <string name="adapte_dav_warning">HTTP کپی پشتیبون ن رمز نکونه. هر کی من ای شبکه اتونه رمز و اطلاعات سرورا ن بوینه. بیرۊ ز خونه ای اطلاعات ممکِنه بره من شبکه کس دیه.</string>
+    <string name="adapte_dav_continue">ادامه</string>
+    <string name="adapte_dav_save_failed">تنظیمات WebDAV ذخیره نبی. دوواره امتحون کۊنین.</string>
+</resources>
