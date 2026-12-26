@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subs_empty_note">ستظهر اشتراكاتك هنا.</string>
+    <string name="subs_update_all">تحديث الكل</string>
+    <string name="subs_update_selective">تحديث محدد…</string>
+    <string name="sub_manual_subtitle">أضيفت يدوياً</string>
+    <string name="sub_update_disabled_subtitle">التحديث متوقف</string>
+    <string name="sub_updated_today_at">اليوم الساعة %1$s</string>
+    <string name="sub_updated_yesterday_at">أمس الساعة %1$s</string>
+    <string name="sub_updated_all_today_at">تم التحديث اليوم الساعة %1$s</string>
+    <string name="sub_updated_all_yesterday_at">تم التحديث أمس الساعة %1$s</string>
+    <string name="sub_updated_all_on">تم التحديث في %1$s</string>
+
+    <string name="sub_fallback_title">اشتراك</string>
+    <string name="sub_manual_note">الخوادم التي أضفتها بنفسك.</string>
+    <string name="sub_name_section">الاسم</string>
+    <string name="sub_name_from_sub">استخدام اسم الاشتراك</string>
+    <string name="sub_provider_named">سماه المزود «%1$s»</string>
+    <string name="sub_custom_name">اسم مخصص</string>
+    <string name="sub_not_set_neuter">غير محدد</string>
+    <string name="sub_any_value">أي قيمة</string>
+    <string name="sub_default_value">افتراضي</string>
+    <string name="sub_url_hidden">مخفي</string>
+    <string name="sub_headers_set">محددة</string>
+    <string name="sub_from_provider">من المزود</string>
+    <string name="sub_update_now">تحديث الآن</string>
+    <string name="sub_update_section">التحديث</string>
+    <string name="sub_auto_update_title">تحديث تلقائي</string>
+    <string name="sub_update_interval">التكرار بالدقائق</string>
+    <string name="sub_filter_section">الخوادم المطلوبة</string>
+    <string name="sub_filter_include_title">الاسم يحتوي على</string>
+    <string name="sub_filter_exclude_title">الاسم لا يحتوي على</string>
+    <string name="sub_advanced_title">خيارات متقدمة</string>
+    <string name="sub_advanced_sub">الرابط، الترويسات، السلاسل</string>
+    <string name="sub_advanced_section_request">الطلب</string>
+    <string name="sub_advanced_url">الرابط</string>
+    <string name="sub_advanced_headers">الترويسات</string>
+    <string name="sub_allow_http">السماح بـ HTTP</string>
+    <string name="sub_allow_http_sub">بدون تشفير قد يصبح الرابط مرئياً</string>
+    <string name="sub_advanced_section_servers">الخوادم</string>
+    <string name="sub_advanced_regex">تعبير نمطي</string>
+    <string name="sub_proxy_chain_no_auto">التبديل التلقائي لا يعمل مع السلسلة</string>
+    <string name="sub_create_server">إنشاء خادم</string>
+    <string name="sub_delete">حذف الاشتراك</string>
+    <string name="sub_delete_confirm_title">حذف الاشتراك؟</string>
+    <string name="sub_delete_confirm_note">ستختفي خوادمه من القائمة أيضاً.</string>
+    <string name="sub_share_show_qr">إظهار رمز QR</string>
+    <string name="sub_share_copy_link">نسخ الرابط</string>
+
+    <string name="sub_info_traffic_of">%1$s من %2$s</string>
+    <string name="sub_info_traffic_unlimited">%1$s، غير محدود</string>
+    <string name="sub_info_expiry_until">حتى %1$s</string>
+    <string name="sub_info_expired">منتهي الصلاحية</string>
+    <plurals name="sub_info_days_left">
+        <item quantity="zero">تبقى %1$d يوم</item>
+        <item quantity="one">تبقى يوم واحد</item>
+        <item quantity="two">تبقى يومان</item>
+        <item quantity="few">تبقى %1$d أيام</item>
+        <item quantity="many">تبقى %1$d يوماً</item>
+        <item quantity="other">تبقى %1$d يوم</item>
+    </plurals>
+    <string name="sub_info_traffic_label">البيانات</string>
+    <string name="sub_info_expiry_label">الصلاحية</string>
+    <string name="sub_info_support">الدعم</string>
+    <string name="sub_info_web_page">صفحة الاشتراك</string>
+    <string name="sub_info_open_settings">إعدادات الاشتراك</string>
+    <string name="sub_new_announcement">إعلان جديد</string>
+
+    <string name="add_sheet_title">إضافة</string>
+    <string name="add_paste_clipboard">لصق من الحافظة</string>
+    <string name="add_paste_clipboard_sub">رابط اشتراك أو خادم</string>
+    <string name="add_scan_qr">مسح رمز QR</string>
+    <string name="add_choose_file">اختيار ملف</string>
+    <string name="add_create_manually">إنشاء يدوياً</string>
+    <string name="add_create_manually_sub">VLESS وHysteria2 وغيرها</string>
+
+    <string name="manual_section_server">خادم</string>
+    <string name="manual_section_multi">عدة خوادم</string>
+    <string name="manual_policy_group">مجموعة سياسة</string>
+    <string name="manual_policy_group_sub">يختار خادماً من القائمة تلقائياً</string>
+    <string name="manual_proxy_chain">سلسلة</string>
+    <string name="manual_proxy_chain_sub">يمرر خادماً عبر آخر</string>
+    <string name="manual_section_subscription">اشتراك</string>
+    <string name="manual_subscription_or_group">اشتراك أو مجموعة</string>
+    <string name="manual_subscription_or_group_sub">إدخال رابط أو اسم يدوياً</string>
+
+    <string name="auto_intro_title">تفعيل «تلقائي»؟</string>
+    <string name="auto_intro_note">إذا تعطل الخادم، يجد Adapté خادماً يعمل تلقائياً. سيبدأ بالاشتراكات بهذا الترتيب: %1$s.</string>
+    <string name="auto_intro_enable">تفعيل</string>
+    <string name="auto_intro_change_order">تغيير الترتيب</string>
+
+    <string name="auto_screen_note">إذا تعطل الخادم، يجد Adapté خادماً آخر تلقائياً. يتم فحص الاشتراكات من الأعلى إلى الأسفل.</string>
+    <string name="auto_enabled_title">مفعل</string>
+    <string name="auto_no_eligible_groups">لا توجد اشتراكات مناسبة للتبديل التلقائي</string>
+    <string name="auto_order_section">ترتيب الاشتراكات</string>
+    <string name="auto_group_primary">أساسي</string>
+    <string name="auto_group_backup">احتياطي</string>
+    <string name="auto_group_unused">غير مستخدم</string>
+    <string name="auto_chain_not_supported">لا يعمل مع السلسلة</string>
+    <string name="auto_move_up_desc">نقل للأعلى: %1$s</string>
+    <string name="auto_main_button_section">زر الشاشة الرئيسية</string>
+    <string name="auto_button_pinned_sub">يبقى الخادم ثابتاً حتى لو توقف عن الاستجابة</string>
+    <string name="auto_fine_tuning_title">ضبط دقيق</string>
+    <string name="auto_fine_tuning_sub">فترات الفحص والسرعة الدنيا</string>
+    <string name="auto_fine_tuning_note">لا حاجة لتغييرها عادةً.</string>
+    <string name="auto_fine_interval">فحص الاتصال كل (ث)</string>
+    <string name="auto_fine_retry">إعادة البحث بعد (ث)</string>
+    <string name="auto_fine_timeout">انتظار الرد (ث)</string>
+    <string name="auto_fine_recovery">فحص الاشتراك الأساسي كل (ث)</string>
+    <string name="auto_fine_download">مقارنة الخوادم كل (ث)</string>
+    <string name="auto_fine_speed">السرعة الدنيا (ك.بايت/ث)</string>
+    <string name="auto_fine_reset">استعادة الافتراضيات</string>
+    <string name="auto_fine_reset_done">تمت استعادة القيم الافتراضية</string>
+</resources>

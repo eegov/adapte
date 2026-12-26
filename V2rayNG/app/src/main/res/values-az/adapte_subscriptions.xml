@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subs_empty_note">Abunəlikləriniz burada görünəcək.</string>
+    <string name="subs_update_all">Hamısını yenilə</string>
+    <string name="subs_update_selective">Seçilənləri yenilə…</string>
+    <string name="sub_manual_subtitle">Əl ilə əlavə edilib</string>
+    <string name="sub_update_disabled_subtitle">Yeniləmə söndürülüb</string>
+    <string name="sub_updated_today_at">Bu gün %1$s</string>
+    <string name="sub_updated_yesterday_at">Dünən %1$s</string>
+    <string name="sub_updated_all_today_at">Bu gün %1$s yenilənib</string>
+    <string name="sub_updated_all_yesterday_at">Dünən %1$s yenilənib</string>
+    <string name="sub_updated_all_on">Yenilənib: %1$s</string>
+
+    <string name="sub_fallback_title">Abunəlik</string>
+    <string name="sub_manual_note">Özünüz əlavə etdiyiniz serverlər.</string>
+    <string name="sub_name_section">Ad</string>
+    <string name="sub_name_from_sub">Abunəlikdən götür</string>
+    <string name="sub_provider_named">Provayder adı: «%1$s»</string>
+    <string name="sub_custom_name">Öz adınız</string>
+    <string name="sub_not_set_neuter">Təyin edilməyib</string>
+    <string name="sub_any_value">İstənilən</string>
+    <string name="sub_default_value">Standart</string>
+    <string name="sub_url_hidden">Gizlidir</string>
+    <string name="sub_headers_set">Təyin edilib</string>
+    <string name="sub_from_provider">Provayderdən</string>
+    <string name="sub_update_now">İndi yenilə</string>
+    <string name="sub_update_section">Yeniləmə</string>
+    <string name="sub_auto_update_title">Avtomatik yenilə</string>
+    <string name="sub_update_interval">Tezlik, dəqiqə</string>
+    <string name="sub_filter_section">Hansı serverlər götürülsün</string>
+    <string name="sub_filter_include_title">Adında olsun</string>
+    <string name="sub_filter_exclude_title">Adında olmasın</string>
+    <string name="sub_advanced_title">Əlavə</string>
+    <string name="sub_advanced_sub">Link, başlıqlar, zəncirlər</string>
+    <string name="sub_advanced_section_request">Sorğu</string>
+    <string name="sub_advanced_url">Link</string>
+    <string name="sub_advanced_headers">Başlıqlar</string>
+    <string name="sub_allow_http">HTTP-yə icazə ver</string>
+    <string name="sub_allow_http_sub">Şifrələmə olmadan link görünə bilər</string>
+    <string name="sub_advanced_section_servers">Serverlər</string>
+    <string name="sub_advanced_regex">Müntəzəm ifadə</string>
+    <string name="sub_proxy_chain_no_auto">Zəncir ilə «Avto» işləmir</string>
+    <string name="sub_create_server">Server yarat</string>
+    <string name="sub_delete">Abunəliyi sil</string>
+    <string name="sub_delete_confirm_title">Abunəlik silinsin?</string>
+    <string name="sub_delete_confirm_note">Onun serverləri də siyahıdan silinəcək.</string>
+    <string name="sub_share_show_qr">QR kodu göstər</string>
+    <string name="sub_share_copy_link">Linki kopyala</string>
+
+    <string name="sub_info_traffic_of">%1$s / %2$s</string>
+    <string name="sub_info_traffic_unlimited">%1$s, limitsiz</string>
+    <string name="sub_info_expiry_until">%1$s tarixinədək</string>
+    <string name="sub_info_expired">müddəti bitib</string>
+    <plurals name="sub_info_days_left">
+        <item quantity="one">%1$d gün qalıb</item>
+        <item quantity="other">%1$d gün qalıb</item>
+    </plurals>
+    <string name="sub_info_traffic_label">Trafik</string>
+    <string name="sub_info_expiry_label">Müddət</string>
+    <string name="sub_info_support">Dəstək</string>
+    <string name="sub_info_web_page">Abunəlik səhifəsi</string>
+    <string name="sub_info_open_settings">Abunəlik ayarları</string>
+    <string name="sub_new_announcement">Yeni elan</string>
+
+    <string name="add_sheet_title">Əlavə et</string>
+    <string name="add_paste_clipboard">Mübadilə buferindən yapışdır</string>
+    <string name="add_paste_clipboard_sub">Abunəlik və ya server linki</string>
+    <string name="add_scan_qr">QR kodu oxu</string>
+    <string name="add_choose_file">Fayl seç</string>
+    <string name="add_create_manually">Əl ilə yarat</string>
+    <string name="add_create_manually_sub">VLESS, Hysteria2 və digərləri</string>
+
+    <string name="manual_section_server">Server</string>
+    <string name="manual_section_multi">Bir neçə server</string>
+    <string name="manual_policy_group">Siyasət qrupu</string>
+    <string name="manual_policy_group_sub">Siyahıdan serveri özü seçir</string>
+    <string name="manual_proxy_chain">Zəncir</string>
+    <string name="manual_proxy_chain_sub">Bir serveri digəri üzərindən yönləndirir</string>
+    <string name="manual_section_subscription">Abunəlik</string>
+    <string name="manual_subscription_or_group">Abunəlik və ya qrup</string>
+    <string name="manual_subscription_or_group_sub">Linki və ya adı əl ilə daxil et</string>
+
+    <string name="auto_intro_title">«Avto» aktiv edilsin?</string>
+    <string name="auto_intro_note">Server cavab verməsə, Adapté özü işlək server tapacaq. Abunəlikləri bu sıra ilə yoxlayacaq: %1$s.</string>
+    <string name="auto_intro_enable">Aktiv et</string>
+    <string name="auto_intro_change_order">Sıranı dəyiş</string>
+
+    <string name="auto_screen_note">Server cavab verməsə, Adapté özü başqasını tapacaq. Abunəliklər yuxarıdan aşağı yoxlanılır.</string>
+    <string name="auto_enabled_title">Aktivdir</string>
+    <string name="auto_no_eligible_groups">«Avto» üçün uyğun abunəlik yoxdur</string>
+    <string name="auto_order_section">Abunəlik sırası</string>
+    <string name="auto_group_primary">Əsas</string>
+    <string name="auto_group_backup">Ehtiyat</string>
+    <string name="auto_group_unused">İstifadə olunmur</string>
+    <string name="auto_chain_not_supported">Zəncir ilə işləmir</string>
+    <string name="auto_move_up_desc">Yuxarı qaldır: %1$s</string>
+    <string name="auto_main_button_section">Əsas ekrandakı düymə</string>
+    <string name="auto_button_pinned_sub">Server cavab verməsə belə dəyişməyəcək</string>
+    <string name="auto_fine_tuning_title">İncə tənzimləmə</string>
+    <string name="auto_fine_tuning_sub">Yoxlama tezliyi və sürət</string>
+    <string name="auto_fine_tuning_note">Adətən dəyişməyə ehtiyac yoxdur.</string>
+    <string name="auto_fine_interval">Əlaqəni yoxla, san</string>
+    <string name="auto_fine_retry">Axtarışı təkrarla, san</string>
+    <string name="auto_fine_timeout">Cavab gözləmə, san</string>
+    <string name="auto_fine_recovery">Əsas abunəliyi yoxla, san</string>
+    <string name="auto_fine_download">Serverləri müqayisə et, san</string>
+    <string name="auto_fine_speed">Minimum sürət, KiB/s</string>
+    <string name="auto_fine_reset">Standart dəyərləri qaytar</string>
+    <string name="auto_fine_reset_done">Standart dəyərlər qaytarıldı</string>
+</resources>

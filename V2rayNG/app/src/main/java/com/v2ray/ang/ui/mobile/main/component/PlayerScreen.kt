@@ -433,7 +433,8 @@ private fun ModePill(mode: ModeButton, sheet: ListSheetState?, flight: ModeFligh
                     when (mode) {
                         ModeButton.AUTO -> MainAction.SetAutoTiersPaused(true)
                         ModeButton.PINNED, ModeButton.FIND_REPLACEMENT -> MainAction.SetAutoTiersPaused(false)
-                        ModeButton.ENABLE, ModeButton.INACTIVE -> MainAction.ConfigureAutoTiers
+                        ModeButton.ENABLE -> MainAction.RequestEnableAutoTiers
+                        ModeButton.INACTIVE -> MainAction.ConfigureAutoTiers
                     }
                 )
             }
