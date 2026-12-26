@@ -4,16 +4,19 @@
 
 **English** · [Русский](README.ru.md)
 
-A VPN client for Android based on [v2rayNG](https://github.com/2dust/v2rayNG).
+Adapté is an Android VPN client based on [v2rayNG](https://github.com/2dust/v2rayNG). If your server stops transferring data, Adapté looks for a working backup. It returns to your preferred subscription after two successful checks.
 
-Adapté checks whether your server still answers and transfers data. When the connection stops working, it looks for a backup in the current group and in the other subscriptions you picked. Once the main subscription is available again, Adapté confirms that with a second check and returns to it.
+## Connect
 
-## Turn on auto failover
+1. Download the file ending in `arm64-v8a.apk` from [Releases](https://github.com/eegov/adapte/releases/latest) and install it. For a 32-bit ARM phone, choose `armeabi-v7a.apk`.
+2. Copy your subscription link, tap **+** and import from the clipboard. You need your own server or subscription.
+3. Tap a server in the list and allow Android to set up the VPN.
 
-1. Open Subscriptions → ⋮ → Auto failover.
-2. Select the groups and drag the main subscription to the top.
-3. Connect to a server from one of the selected groups in VPN mode.
+## Set a backup
 
-The main screen shows the server in use. Diagnostics shows why the server was switched, the HTTP latency and the time of a 64 KiB test download.
+On phones, Auto turns on for the first eligible subscription. If your mobile network sometimes allows only certain destinations, add a subscription that works under those restrictions. Open **Settings → Auto**, select both groups, drag your own server's group to the top and the backup subscription to second place. Save the order. Pinning a server pauses automatic switching.
 
-[Settings and limits (in Russian)](docs/adapte.md) · [GPLv3 license](LICENSE)
+> [!CAUTION]
+> Switching servers manually briefly disconnects the VPN. Apps may connect directly during that time. To prevent this, enable **Always-on VPN** and **Block connections without VPN** for Adapté in Android. When the VPN is off, all apps will lose internet access, including those you excluded from the VPN.
+
+[Guide](docs/adapte.md) · [Source code](https://github.com/eegov/adapte) · [GPLv3](LICENSE)

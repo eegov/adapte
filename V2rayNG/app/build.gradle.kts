@@ -7,6 +7,9 @@ plugins {
     id("com.jaredsburrows.license")
 }
 
+val adapteRevision = 1
+require(adapteRevision in 1..99)
+
 android {
     namespace = "com.v2ray.ang"
     compileSdk {
@@ -46,6 +49,12 @@ android {
         }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    defaultConfig {
+        val upstreamVersion = requireNotNull(versionName)
+        buildConfigField("String", "V2RAYNG_VERSION", "\"$upstreamVersion\"")
+        versionName = "$upstreamVersion.$adapteRevision"
     }
 
     buildTypes {
@@ -147,7 +156,7 @@ androidComponents {
             val abi = output.filters.firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }
                 ?.identifier ?: "universal"
             output.outputFileName.set(output.versionName.map { versionName ->
-                "v2rayNG_${versionName}${distributionSuffix}_${abi}.apk"
+                "Adapte_${versionName}${distributionSuffix}_${abi}.apk"
             })
 
             val abiVersionCode = abiVersionCodes[abi] ?: return@forEach
@@ -155,7 +164,7 @@ androidComponents {
             // Preserve the published version-code ranges for in-place updates.
             output.versionCode.set(
                 if (isFdroid) 5_000_000 + 100 * baseVersionCode + abiVersionCode
-                else 4_000_000 + baseVersionCode
+                else 4_000_000 + 100 * baseVersionCode + adapteRevision
             )
         }
     }

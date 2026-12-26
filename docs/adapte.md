@@ -1,177 +1,186 @@
 # Adapté
 
-Adapté выбирает сервер по результатам проверок соединения. Можно сравнивать серверы одной подписки или задать несколько групп в порядке приоритета. При смене Wi-Fi на мобильную сеть клиент проверяет доступность серверов заново. Если текущий сервер работает, смена сети сама по себе не требует перехода на резерв.
+**English** · [Русский](adapte.ru.md)
 
-## Автотиры
+Adapté selects a server based on connection checks. You can compare servers in one subscription or rank several groups in order of preference. When you switch from Wi-Fi to mobile data, Adapté checks reachability again. If the current server still works, changing networks alone won't trigger a switch.
 
-На телефоне «Авто» включается само для первой подписки со ссылкой, если у неё нет входной или выходной цепочки и ты ещё не сохранял настройки автотиров и не ставил их на паузу. Остальные группы добавь сам в нужном порядке. Если удалить эту подписку, не меняя настроек, «Авто» включится для следующей добавленной, когда других подписок со ссылкой нет. На телевизоре «Авто» само не включается.
+## Auto failover
 
-1. Открой «Подписки», нажми ⋮ и выбери «Автотиры» (Auto failover).
-2. Отметь группы. Удерживай ручку справа и перетащи основную подписку на первое место. Сохрани выбор.
-3. Включи VPN с обычным профилем одной из этих групп. Для переключения нужны хотя бы два подходящих профиля.
+On phones, Auto turns on for the first subscription with a URL if the group has no inbound or outbound chain and you haven't saved or paused auto failover before. Add other groups in the order you want. If you delete that first subscription without changing the settings and no other subscription has a URL, Auto turns on for the next one you add. On TV you enable it manually.
 
-После сохранения порядок вкладок не влияет на приоритет групп. При первом открытии старых настроек без явного приоритета клиент берёт порядок из списка подписок. Чтобы отключить автотиры, сними все отметки и сохрани изменения. Автообновление подписок настраивается отдельно.
+1. Open **Settings → Auto**.
+2. Select groups and drag the handle on the right to move your preferred subscription to the top. Save your selection.
+3. Start the VPN with a regular profile in one of these groups. Switching requires at least two eligible profiles.
 
-Автотиры работают в обычном режиме VPN. Собственные JSON-конфиги, цепочки, балансировщики, группы с входной или выходной цепочкой и профили с браузерным дозвоном пропускаются. Если вручную выбрать профиль вне отмеченных групп, автоматика не вмешивается. Если обновление подписки изменило идентификатор или конфигурацию активного профиля, переподключи VPN.
+Once saved, priorities are independent of tab order. When you first open older settings with no explicit priorities, Adapté uses subscription order. To disable failover, clear all checkboxes and save. Subscription refresh has its own settings.
 
-### Закрепить сервер
+Auto works in regular VPN mode. It skips custom JSON configurations, chains, balancers, groups with inbound or outbound chains and profiles that use a browser dialer. Selecting a profile outside the chosen groups leaves it under manual control. Reconnect if a subscription refresh changes the active profile's ID or configuration.
 
-Кнопка справа от состояния соединения на главном экране показывает «Авто» или «Закреплён». Одно нажатие меняет состояние. Вместе с ней меняется край обложки: волнистый в «Авто», ровный круг у закреплённого сервера. Пока сервер закреплён, клиент не ищет резерв, не возвращается на основной тир и не выбирает сервер по скорости. Проверки автотиров тоже остановлены. Если закреплённый сервер перестал работать, соединение не восстановится само: выбери другой сервер или нажми «Найти замену». Эта надпись появляется, когда закреплённый сервер не отвечает, а «Авто» может его сменить; нажатие возвращает «Авто».
+### Pin a server
 
-Выбранные группы, порядок и расширенные настройки сохраняются. Закрепление действует после перезапуска VPN и приложения, ручной выбор сервера его не снимает. При возврате в «Авто» проверка начинается сразу. Если группы не выбраны, на кнопке написано «Включить Авто», и нажатие открывает экран автотиров.
+Tap **Auto** or **Pinned** beside the connection status on the home screen. The artwork has a wavy edge in Auto and a circular edge when pinned. Pinning stops failover checks, backup searches, returns to higher priorities and speed-based switches. If the pinned server fails, choose another server yourself. When Auto can replace an unresponsive server, tap **Find a replacement** to resume Auto.
 
-Если на кнопке написано «Авто не действует», автотиры не сменят текущий сервер: он не из выбранных групп, его тип или группа не поддерживаются, других серверов в группах нет или подписка изменила активный профиль и нужно переподключиться. Та же надпись появляется в режимах «только прокси» и root. Нажатие открывает экран автотиров.
+Pinning preserves your groups, their order and advanced settings. It survives VPN and app restarts and manual server selections. Checks resume immediately when you switch back to Auto. With no groups selected, **Enable Auto** opens failover settings.
 
-### Расширенные настройки
+Auto can also be inactive because the server is outside your groups, its type or group is unsupported, there are no alternatives, or a subscription change requires a reconnect. The same status appears in proxy-only and root modes. Tap it to open failover settings.
 
-Раскрой «Расширенные настройки» в автотирах. Кнопка «Вернуть исходные значения» сбрасывает шесть полей и оставляет выбранные группы. Нажми «Сохранить», чтобы применить изменения.
+### Advanced settings
 
-| Параметр | По умолчанию | Диапазон | Что задаёт |
+Expand **Advanced settings**. Restoring defaults resets all six fields and keeps your groups. Tap **Save** to apply changes.
+
+| Setting | Default | Range | Purpose |
 | --- | ---: | ---: | --- |
-| Интервал проверок | 30 с | 5-3600 с | Пауза между обычными проверками |
-| Повтор после сбоя | 5 с | 1-60 с | Пауза до следующей проверки, в том числе после неудачного поиска резерва |
-| Таймаут проверки | 5 с | 1-60 с | Сколько ждать результат одной пробы |
-| Проверка возврата | 90 с | 5-3600 с | Пауза до планового поиска в более приоритетных группах и между неудачными попытками |
-| Интервал замеров скорости | 300 с | 10-86400 с | Как часто при исправном соединении загружать контрольные данные |
-| Мин. скорость | 16 КиБ/с | 1-1024 КиБ/с | Порог скорости для контрольной загрузки с учётом установки соединения |
+| Check interval | 30 s | 5-3600 s | Pause between routine checks |
+| Retry after failure | 5 s | 1-60 s | Delay before retrying, including after an unsuccessful backup search |
+| Probe timeout | 5 s | 1-60 s | Time allowed for a single probe |
+| Return check | 90 s | 5-3600 s | Delay before checking higher priorities and between failed attempts |
+| Speed test interval | 300 s | 10-86400 s | How often to download test data on a healthy connection |
+| Minimum speed | 16 KiB/s | 1-1024 KiB/s | Download threshold including connection setup |
 
-Интервалы задают паузы. На сами запросы тоже уходит время. Плановые замеры выполняются в ближайшем цикле после истечения интервала.
+Requests take additional time. Scheduled tests run on the next cycle after the interval expires.
 
-### Переключение и возврат
+### Switching and returning
 
-**Поиск резерва.** Монитор следит за физической сетью, исключая собственный VPN. При запуске, после сбоя и во время планового замера скорости он проверяет загрузку с Cloudflare через активный сервер. В остальных циклах выполняет короткий HTTP-запрос по адресу проверки задержки.
+**Finding a backup.** The monitor tracks the underlying network, excluding its own VPN. On startup, after failures and during scheduled speed tests it downloads data from Cloudflare through the active server. Other cycles use a short HTTP request to the latency test URL.
 
-После смены сети на основном тире с резервом клиент запускает вторую загрузку с Cloudflare через 3 с, если первая ещё не прошла проверку. Если первая загрузка продолжается, у второй есть 1 с. После ранней ошибки действует полный таймаут. Успех любой загрузки сохраняет сервер.
+After a network change on the primary tier with a backup available, Adapté starts a second Cloudflare download after 3 seconds if the first hasn't passed. The second gets 1 second if the first is still running, or the full timeout after an early error. Either success keeps the current server.
 
-Через локальный прокси клиент может дополнительно проверить Google. При смене сети он делает это после ошибки Cloudflare, 900 мс без первых данных или паузы в передаче дольше 1,5 с. Как только Cloudflare передаёт данные, клиент отменяет загрузку с Google. Если обе проверки Cloudflare не прошли, клиент даёт уже начавшейся передаче с Google ещё до 1 с.
+With a local proxy, Adapté can also check Google. After a network change it does so on a Cloudflare error, after 900 ms without initial data or after a transfer stalls for more than 1.5 seconds. Cloudflare traffic cancels the Google download. If both Cloudflare probes fail, a Google transfer already in progress gets up to 1 more second.
 
-В обычном цикле клиент записывает первый сбой сразу и может проверить Google за время паузы «Повтор после сбоя». Успех Google сохраняет сервер. Если пора подтвердить возврат, клиент сразу проверяет основной сервер. Без локального прокси дополнительные загрузки на активном сервере занимали бы места проверок кандидатов, поэтому клиент их пропускает.
+In a routine cycle, Adapté records the first failure immediately and may check Google during the retry delay. A successful response keeps the server. If return confirmation is due, Adapté checks the primary server immediately. Without a local proxy it skips extra downloads on the active server to keep probe slots available for candidates.
 
-После двух сбоев подряд клиент проверяет до трёх кандидатов параллельно. В первую очередь учитывает приоритет группы, внутри группы выбирает первый сервер, прошедший контрольную загрузку. Если никто не прошёл проверку, текущий профиль остаётся активным. После паузы «Повтор после сбоя» поиск продолжается. Автотиры не переводят трафик на прямое соединение.
+After two consecutive failures, Adapté tests up to three candidates in parallel. Group priority comes first. Within a group the first server to pass the download test wins. If none pass, the current profile stays active and the search resumes after the retry delay. Auto never switches traffic to a direct connection.
 
-Первый круг поиска идёт через Cloudflare. Клиент может повторно проверить сервер, который уже пробовал при смене сети или раньше в этом круге. Например, после истечения срока действия замеров в кэше очередь может вернуться к началу списка.
+The first round uses Cloudflare. A server tested during the network change or earlier in this round may be tested again. For instance, cached results expiring can move the queue back to the start.
 
-Если клиент проверил каждого доступного кандидата через Cloudflare хотя бы раз и никто не подошёл, следующая партия идёт через Google. Дальше адреса чередуются после каждой партии. У каждого адреса своя очередь. При перезапуске ядра клиент помнит пройденную часть круга, пока сеть, группы, активный сервер и настройки проверок прежние.
+Once every available candidate has failed to qualify through Cloudflare at least once, the next batch uses Google. Subsequent batches alternate between the two endpoints, each with its own queue. A core restart preserves progress while the network, groups, active server and probe settings remain unchanged.
 
-Ошибка одного кандидата не прерывает проверки остальных. После исключения клиент выдерживает паузу «Повтор после сбоя» перед новой попыткой для этого кандидата.
+An exception on one candidate leaves the other probes running. Adapté waits for the retry delay before trying that candidate again.
 
-**Возврат на основной тир.** Если во время работы на резерве изменилась физическая сеть, клиент начинает поиск в более приоритетных группах в первом доступном цикле. В той же сети действует интервал «Проверка возврата». После первого успеха (1/2) клиент ждёт до 10 секунд перед повторной проверкой. При меньшем интервале возврата пауза сокращается до него.
+**Returning to the primary tier.** A network change on a backup triggers a search of higher-priority groups on the first available cycle. On the same network the return interval applies. After the first success (1/2), the confirmation delay is 10 seconds or the return interval, whichever is shorter.
 
-Один и тот же сервер с неизменной конфигурацией должен дважды пройти короткую проверку и контрольную загрузку с Cloudflare. Обычно задержка кандидата должна быть меньше 2000 мс. Если короткая проверка самого резерва завершилась ошибкой или заняла от 1500 мс, достаточно успешного ответа кандидата в пределах таймаута. Если после ошибки резерв прошёл проверку через Google, порог для кандидата остаётся 2000 мс.
+The same server with unchanged settings must pass both a short check and a Cloudflare download twice. Candidate latency normally has to be below 2000 ms. If the backup's short check fails or takes at least 1500 ms, any successful candidate response within the timeout is enough. If Google confirms the backup after an error, the 2000 ms threshold still applies.
 
-При смене профиля ядро перезапускается внутри VPN. Открытые соединения могут оборваться. Если новый профиль не запускается, клиент пытается восстановить прежний.
+A profile switch restarts the core inside the VPN. Open connections may drop. If the new profile fails to start, Adapté tries to restore the previous one.
 
-### Выбор более быстрого сервера
+### Choosing a faster server
 
-При исправном соединении клиент сравнивает до трёх кандидатов за проход. Обычно между проходами проходит не менее 90 секунд. При задержке ниже 100 мс клиент пропускает сравнение. Для перехода на более быстрый сервер нужны два замера с выигрышем минимум 100 мс и 30 %, задержкой кандидата меньше 1500 мс и успешная контрольная загрузка. Перед подтверждением клиент ждёт до 10 секунд.
+On a healthy connection, Adapté compares up to three candidates per pass, usually at least 90 seconds apart. Below 100 ms latency it skips comparisons. A switch requires two measurements showing an improvement of at least 100 ms and 30%, candidate latency below 1500 ms and a successful download. The confirmation delay is up to 10 seconds.
 
-Обычно поиск идёт внутри текущей группы. При задержке от 2500 мс или неудачной короткой пробе алгоритм сравнения может включить резервные группы. После переключения поиск по скорости приостанавливается на две минуты. Аварийный поиск остаётся доступным.
+Comparisons normally stay in the current group. At 2500 ms or more, or after a failed short check, they may include backups. After switching, speed comparisons pause for two minutes. Emergency failover remains available.
 
-### Фоновый рейтинг серверов
+### Background ranking
 
-Кэш в памяти службы хранит до 512 записей. Срок действия короткой проверки составляет 10 минут, контрольной загрузки 5 минут. После ошибки сервер сразу теряет прежнюю оценку. Через 3 минуты он снова может попасть в фоновую проверку. При смене сети, конфигурации или условий проверки прежние результаты не используются для нового рейтинга.
+The service caches up to 512 entries in memory. Short checks expire after 10 minutes and downloads after 5 minutes. An error clears the previous score immediately. The server becomes eligible for background checks again after 3 minutes. Network, configuration or test condition changes invalidate earlier results for ranking.
 
-Кэш помогает выбрать, кого проверить первым. Перед переключением клиент запрашивает свежие замеры. Фоновый обход не меняет порядок профилей и не заполняет журнал служебными запросами.
+The cache helps decide who to test first. Switching requires fresh measurements. Background checks preserve profile order and stay out of the event log.
 
-* В паузах между штатными проверками планировщик запускает до двух фоновых HTTP-запросов одновременно. Одно из трёх мест остаётся для срочной проверки. На первом проходе клиент проверяет до 120 профилей с паузой в секунду между порциями. Затем проверяет до двух профилей каждые 90 секунд. Фоновый обход не запускает загрузку 64 КиБ и приостанавливается на время аварийного поиска и подтверждения переключения.
-* В тесте с виртуальным временем 98 доступных для проверки кандидатов из группы в 100 профилей должны пройти первый обход за 85 секунд при модельной задержке большинства ответов 450 мс. Это бюджет теста. Фактическое время и расход трафика зависят от протокола, сети и адреса проверки.
+* Between routine checks the scheduler runs up to two background HTTP requests at once, leaving one of three slots for urgent work. It checks up to 120 profiles on the first pass with a one-second pause between batches, then up to two profiles every 90 seconds. Background checks skip the 64 KiB download and pause during emergency searches and switch confirmations.
+* In the virtual-time test, checking 98 eligible candidates in a group of 100 must take at most 85 seconds with most simulated responses taking 450 ms. Actual time and traffic depend on the protocol, network and test endpoint.
 
-### Ограничения проверок
+### Probe limits
 
-* Для 64 КиБ при пороге 16 КиБ/с на загрузку отводится максимум 4 секунды. Более короткий таймаут ограничивает эту пробу дополнительно. При интервале в 300 секунд плановые замеры расходуют расчётно около 18 МиБ в сутки без учёта служебных данных, повторов и проверки резервов.
-* Через локальный прокси клиент читает первые 64 КиБ без сжатия. На путь запроса влияют правила маршрутизации. Для кандидатов и при отключённом локальном прокси библиотека выдаёт только время HTTP-запроса с чтением всего тела. Клиент применяет тот же порог времени. Размер ответа неизвестен, поэтому для большого файла оценка скорости может оказаться заниженной.
-* Нативный вызов через JNI может продолжаться после таймаута или смены сети. Клиент отбрасывает запоздалый результат и не записывает его в кэш. Одновременно выполняется до трёх нативных проб автотиров суммарно (включая фоновый обход). Пока вызов не завершился, он занимает место. Ожидание свободного места может увеличить общее время поиска.
+* At 16 KiB/s a 64 KiB download gets up to 4 seconds. A shorter configured timeout takes precedence. At 300-second intervals, scheduled tests alone use about 18 MiB per day, excluding overhead, retries and backup checks.
+* Through the local proxy, Adapté reads the first 64 KiB without compression. Routing rules affect the path. For candidates and with the local proxy disabled, the library reports only the HTTP time including the entire body. Adapté uses the same time threshold. The response size is unknown, so a large file can make the estimated speed too low.
+* A JNI call can keep running after a timeout or network change. Adapté discards late results without caching them. At most three native Auto probes can run at once, including background checks. Each holds its slot until it finishes, so waiting for a slot can extend the search.
 
-## Активный сервер и диагностика
+## Active server and diagnostics
 
-**Главный экран** показывает сервер, состояние, время соединения и задержку. Проверка соединения запускается после подключения и примерно каждые 30 секунд, пока открыт главный экран или список. Нажатие на задержку запускает её вручную. Когда ответа нет, для этого появляется кнопка «Проверить соединение». Задержка до 150 мс зелёная, до 400 мс жёлтая, выше красная. «Не отвечает, ищем замену» появляется, когда автотиры действительно ищут резерв, «Сервер не отвечает» только сообщает о неудачной проверке. Нажатие на имя открывает карточку сервера. При включённом VPN это карточка работающего сервера.
+**Home** shows the server, connection status, elapsed time and latency. Adapté checks the connection when it starts and about every 30 seconds while Home or the server list is open. Tap latency to check manually. If there is no response, use the connection check button. Latency up to 150 ms is green, up to 400 ms yellow and higher values red. The replacement search message appears only when Auto is looking for a backup. A server timeout alone indicates a failed check. Tap the name to open the server card. With the VPN on, this shows the running server.
 
-Если из настроек профиля не удаётся подготовить подключение к серверу, Adapté отклоняет профиль при запуске и проверке. При ручном запуске приложение показывает причину. Если такой профиль попал в резерв, автотиры пропускают его и сохраняют текущее подключение.
+Adapté rejects a profile at startup or during checks if its settings cannot produce a server connection. Manual startup shows the reason. Auto skips an invalid backup and keeps the current connection.
 
-Если в выбранной цепочке не хватает сервера, Adapté не включит VPN и напишет причину. Уже установленное соединение продолжит работать до следующего запуска. Входной и выходной серверы подписки не заменяют выбранный. Если сервер из правила маршрутизации удалён или не собирается, трафик по этому правилу идёт через выбранный сервер или балансировщик выбранной группы.
+If a selected chain lacks a server, Adapté explains why it cannot start the VPN. An existing connection continues until the next start. Subscription entry and exit servers cannot replace the selected server. If a routing rule's server was removed or cannot be configured, traffic for that rule uses the selected server or the selected group's balancer.
 
-**Список серверов** открывает полоса «Серверы» внизу или движение пальцем вверх. Соединение при этом сворачивается в капсулу под списком: нажатие на неё, движение пальцем по ней или «Назад» возвращает на главный экран. Нажатие на сервер выбирает его и подключает, если VPN выключен. Нажатие на сервер, который уже работает, только делает его выбранным, без перезапуска VPN. Удержание открывает карточку сервера. Порядок меняется через «Ещё» → «Изменить порядок». Там же лежат проверки, диагностика, сортировка, экспорт, удаление и перезапуск службы. Импорт и подписки добавляет кнопка «+» справа от групп. На главном экране она есть, только пока серверов нет. Настройки открывает кнопка в левом верхнем углу главного экрана.
+**Server list.** Tap the Servers bar at the bottom or swipe up. The connection collapses into a pill below the list. Tap or swipe the pill or press Back to return home. Tap a server to select it and connect if the VPN is off. Tapping the running server selects it without restarting the VPN. Long press to open its card. Use **More → Reorder** to rearrange servers. The menu also includes tests, diagnostics, sorting, export, deletion and service restart. Use **+** beside the groups to import or add subscriptions. Home shows this button only when there are no servers. Settings opens from the top left of Home.
 
-Под именем каждого сервера написаны протокол, транспорт и защита, например `VLESS / XHTTP / REALITY`. Обычный TCP и транспорт, который повторяет протокол, пропущены. Пометка `insecure` означает, что сертификат сервера не проверяется. Для своего JSON показан протокол сервера внутри него. Длинное имя занимает до двух строк.
+Each server shows its protocol, transport and security, for example `VLESS / XHTTP / REALITY`. Plain TCP and transport names that repeat the protocol are omitted. The `insecure` marker means the server certificate isn't verified. Custom JSON profiles show the protocol inside the configuration. Long names wrap to two lines.
 
-**Карточка сервера** показывает полное имя, группу, протокол, транспорт, защиту и задержку, а если они заданы, то порт, SNI, отпечаток, ALPN, flow и режим XHTTP. Адреса, ключей и паролей в ней нет. SNI, который совпадает с адресом, тоже скрыт. Кнопки внизу изменяют сервер, делятся им и удаляют его. Открытие карточки не переключает VPN.
+**Server card.** The card shows the full name, group, protocol, transport, security and latency. Optional fields include port, SNI, fingerprint, ALPN, flow and XHTTP mode. It hides addresses, keys, passwords and SNI matching the address. Use the buttons below to edit, share or delete. Opening a card leaves the VPN unchanged.
 
-Группу изменяет карандаш внутри выбранной группы или удержание её названия. У группы «Все» менять нечего.
+Tap the pencil in the selected group or long press its name to edit it. The All group cannot be edited.
 
-Пока приложение открыто, список сам не меняет вкладку и не прокручивается при запуске VPN и автосмене сервера. При открытии приложения или возврате из фона с работающим VPN клиент один раз выбирает группу активного сервера, прокручивает список к нему и подсвечивает его. Если открыт главный экран, это происходит при первом открытии списка. Поворот экрана и возврат с внутреннего экрана место в списке не меняют; касание или поиск отменяют незавершённый переход. Чтобы перейти к активному серверу вручную, удерживай капсулу под списком или выбери пункт «Найти выбранный профиль» в меню; это также очистит поиск.
+While the app is open, starting the VPN or switching automatically leaves the list and tab in place. Opening or resuming the app with an active VPN selects the active group, scrolls to the server and highlights it once. From Home this happens when you first open the list. Rotation and returning from another screen preserve your position. Touching the list or searching cancels a pending jump. Long press the pill or use the menu to locate the selected profile manually. This also clears the search.
 
-В меню «Ещё» над списком серверов открой «Диагностику» и выбери подписку на вкладке «Серверы». Обычный тест из меню списка учитывает поиск. Отчёт отмечает неполную выборку. Отдельная проверка всей группы из того же меню не меняет сохранённые задержки. Её результаты хранятся в памяти главного экрана до следующего теста. Нажатие на категорию фильтрует строки.
+Open **More → Diagnostics** above the server list and select a subscription on the Servers tab. The regular menu test respects search filters. The report flags partial samples. A separate whole-group test in the same menu preserves saved latencies. Results stay in Home screen memory until the next test. Tap a category to filter rows.
 
-После теста отчёт автоматически показывает быстрые серверы первыми. В списке серверов режим «По задержке» меняет только отображение. Выключи его, чтобы вернуться к ручному порядку. Команда сортировки по результатам в меню списка сохраняет порядок.
+The report shows faster servers first after a test. Sorting the view by latency is temporary. Turn it off to restore manual order. The menu command to sort by test results saves the new order.
 
-В «Диагностике» на вкладке «Автотиры» хранится до 100 событий текущего сеанса VPN. Там видно, когда начался поиск, какой сервер прошёл проверку и удалось ли переключение. Время следующей проверки возврата показывает самую раннюю возможность запустить пробу.
+The Auto failover tab in Diagnostics keeps up to 100 events for the current VPN session. It shows when a search began, which server passed and whether the switch succeeded. The next return check time is the earliest possible start.
 
-| Показатель | Что измеряет |
+| Metric | Measurement |
 | --- | --- |
-| HTTP через профиль | Время короткого запроса. Для сравнения двух серверов показаны только замеры, связанные с этим решением |
-| Проба 64 КиБ | Время запроса контрольных данных |
-| Переключение | Подготовка и запуск нового профиля |
+| HTTP through profile | Short request time. Comparisons show only measurements used for that decision |
+| 64 KiB probe | Test data request time |
+| Switch | Time to prepare and start a new profile |
 
-Если после смены сети журнал остановился на Offline, проверь доступность сети. Если есть пробы с таймаутами, проверь доступность резервного профиля и контрольного адреса. При аварийном переходе у кандидата может быть только результат загрузки 64 КиБ.
+If the log stops at Offline after a network change, check network availability. For timeouts, check the backup and test endpoint. An emergency switch may have only a 64 KiB result for the candidate.
 
-В настройках открой «Внешний вид» и включи «Скорость в уведомлении». Скорость через VPN отображается строкой под именем сервера, прямой трафик не показывается. При отключённом показе скорости на этом месте написано «Подключено». Рядом с названием приложения идёт время с включения VPN, смена сервера его не сбрасывает. В уведомлении доступны кнопки «Отключить» и «Серверы», а перезапуск службы остался в приложении. При выключении экрана опрос счётчиков приостанавливается. Поиск резерва отображается и при отключённом показе скорости.
+In settings, open **Appearance** and enable **Speed in notification**. The line under the server name shows VPN traffic only. With speed hidden it reads Connected. Elapsed VPN time beside the app name continues through server changes. The notification offers Disconnect and Servers. Restart the service from the app. Counter polling pauses when the screen is off. Backup searches remain visible even with speed hidden.
 
-Если IPv6 выключен, Adapté при подключении пропускает IPv6-адреса в поле «Для VPN Android» раздела DNS. Если подходящих адресов нет, используется 1.1.1.1. Список сохраняется. Чтобы снова использовать IPv6-адреса, включи IPv6 и переподключись.
+With IPv6 disabled, Adapté skips IPv6 entries in the **For Android VPN** field of the DNS section when connecting. If none are usable, it uses 1.1.1.1. The saved list stays intact. Enable IPv6 and reconnect to use IPv6 addresses again.
 
-## Настройки
+## Settings
 
-Настройки открывает значок слева вверху на главном экране, бокового меню на телефоне больше нет. В корне собраны подписки, «Авто», приложения, маршрутизация, подключение, внешний вид, проверка серверов, диагностика, журнал, резервная копия и обновления. DNS, локальный прокси, фрагментирование, ядро, туннель и root лежат в разделе «Для опытных». Поиск вверху находит любую настройку по названию. Если изменение требует перезапуска VPN, он происходит при возврате на главный экран.
+The icon at the top left of Home opens settings. Phones no longer have a side drawer. The first screen lists subscriptions, Auto, apps, routing, connection, appearance, server check, diagnostics, the app log, backup and updates. DNS, the local proxy, fragmentation, the core, the tunnel and root are under **For advanced users**. The search at the top finds any setting by name. If a change needs a VPN restart, it happens when you return to Home.
 
-## Оформление
+## Appearance
 
-Главный экран показывает один сервер, список вынесен на отдельный экран. Всплывающие уведомления используют цвета текущей темы.
+Home shows a single server with the list on a separate screen. Pop-up messages follow the theme.
 
-Пока VPN выключен, приложение серое. После подключения цвета берутся из флага активного сервера: за основу идёт самый светлый насыщенный цвет, а яркость каждой роли фиксирована, поэтому текст читается с любым флагом. Для сервера без флага Android подбирает цвета по системной палитре (Material You), до Android 12 работает палитра Adapté. Источник цвета выбирается в настройках: «Внешний вид», «Цвет приложения». Вариант «По обоям телефона» всегда берёт системную палитру, он доступен с Android 12.
+The app is gray when disconnected. Once connected, it uses the lightest saturated color from the active server's flag. Each color role has fixed brightness for legibility. Without a flag, Android supplies the Material You palette, with Adapté colors before Android 12. Choose the color source in **Appearance → App color**. **By phone wallpaper** always uses the system palette and requires Android 12.
 
-Если в названии сервера нет флага, Adapté после подключения узнаёт страну выхода и показывает её флаг на главном экране, в списке и в уведомлении. Запрос идёт через сам сервер к адресу из настройки «Адрес для проверки соединения», принимается только HTTPS. Ответ хранится 7 дней, флаг в названии всегда главнее. Для групп серверов и для конфигов, где имя сайта может определяться мимо VPN, страна не запрашивается.
+If the name lacks a flag, Adapté looks up the exit country after connecting and shows its flag on Home, in the list and in the notification. The request travels through the server to the address in **Connection check URL** over HTTPS only. Results last seven days. A flag in the name takes priority. Adapté skips the lookup for server groups and configurations where name resolution could bypass the VPN.
 
-Флаг на главном экране движется, только пока VPN включён и экран открыт. Если анимации отключены в системе, всё переключается без движения. В режиме энергосбережения флаг тоже стоит. На зарядке Android сам выключает этот режим.
+The flag moves only while Home is visible and the VPN is on. System animation settings and battery saver can disable movement. Android turns battery saver off while charging.
 
-На телевизоре цвета от флага не зависят: там остаются [светлая и тёмная палитры Adapté](../V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/compose/AdaptePalette.kt) или Dynamic Color.
+TV uses the [light and dark Adapté palettes](../V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/compose/AdaptePalette.kt) or Dynamic Color regardless of the flag.
 
-## Название и объявления из подписки
+## Subscription names and announcements
 
-При импорте клиент сохраняет имя из фрагмента ссылки. Если имени нет, сначала использует домен. При обновлении ищет название в заголовке `Profile-Title`, начальной строке `#profile-title:` или `Content-Disposition` в этом порядке. Имя, заданное вручную, сохраняется. Чтобы снова получать имя автоматически, включи «Имя от провайдера».
+On import, Adapté uses the URL fragment as the name and falls back to the domain. On refresh it checks the `Profile-Title` header, an initial `#profile-title:` line and `Content-Disposition`, in that order. Manual names persist. Enable provider naming to resume automatic updates.
 
-Объявления из `Announce`, `#announce:` и `#notice:` отображаются как текст. Нажатие открывает полный текст без перехода по ссылкам. Если провайдер не прислал `Subscription-Userinfo`, клиент не показывает фиктивные данные о трафике. Подробнее в [SubscriptionInfoParser.kt](../V2rayNG/app/src/main/java/com/v2ray/ang/handler/SubscriptionInfoParser.kt).
+Announcements from `Announce`, `#announce:` and `#notice:` appear as text. Tap to read the full message without following links. If the provider omits `Subscription-Userinfo`, Adapté leaves usage data blank. See [SubscriptionInfoParser.kt](../V2rayNG/app/src/main/java/com/v2ray/ang/handler/SubscriptionInfoParser.kt).
 
-## Резервная копия по WebDAV
+## WebDAV backup
 
-Для резервных копий WebDAV используй HTTPS. HTTP можно разрешить только для частных, link-local и loopback IP и для имён с окончаниями `.local`, `.lan` и `.home.arpa`. Перед первой отправкой или восстановлением по HTTP Adapté попросит подтверждение, после смены адреса спросит снова. По HTTP пароль и данные серверов передаются открыто, а вне дома они могут попасть в чужую сеть. Перенаправления с HTTPS на HTTP не выполняются. Пустой адрес отключает WebDAV.
+Use HTTPS for WebDAV backups. HTTP can be allowed only for private, link-local and loopback IP addresses and for names ending in `.local`, `.lan` or `.home.arpa`. Adapté asks for confirmation before the first upload or restore over HTTP and again after the address changes. Over HTTP the password and server data travel unencrypted, and away from home they may end up on someone else's network. Redirects from HTTPS to HTTP are not followed. An empty address turns WebDAV off.
 
-## Идеи
+## Ideas
 
-Эти функции пока не реализованы.
+These features are not implemented yet.
 
-* Скруглённые карточки в списке подписок с сохранением перетаскивания и действий группы.
-* Пауза VPN в знакомой сети, где туннель уже работает на роутере.
-* Привязка приложения к серверу или подписке с блокировкой трафика при отказе. Сейчас при переключении может измениться выходной IP.
+* Rounded subscription cards with drag handles and group actions.
+* Pause the VPN on a known network where the router already runs a tunnel.
+* Bind an app to a server or subscription and block traffic on failure. Switching can currently change the exit IP.
 
-## Сборка и данные
+## Builds and data
 
-Вариант Play Store устанавливается как `io.github.eegov.adapte` рядом с оригинальным клиентом. Вариант F-Droid имеет суффикс `.fdroid` и собственное хранилище. Пересборка на компьютере не затрагивает телефон. Для сохранения подписок при обновлении нужны тот же пакет, профиль пользователя Android и совместимая подпись. Храни отладочный ключ вне Git.
+The Play Store variant installs alongside the original client as `io.github.eegov.adapte`. F-Droid adds `.fdroid` and uses separate storage. Rebuilding locally leaves the phone untouched. To keep subscriptions during updates, use the same package, Android user profile and a compatible signature. Keep the debug key outside Git.
 
-Adapté основан на [v2rayNG](https://github.com/2dust/v2rayNG). [Синхронизация с исходным проектом](../.github/workflows/sync-upstream.yml) запланирована ежедневно на 03:17 UTC. Для ручного слияния в GitHub выбери **Sync fork → Update branch**. Команда **Discard commits** удаляет собственные коммиты форка из ветки.
+Adapté is based on [v2rayNG](https://github.com/2dust/v2rayNG). [Upstream sync](../.github/workflows/sync-upstream.yml) is scheduled daily at 03:17 UTC. For a manual merge on GitHub use **Sync fork → Update branch**. **Discard commits** removes the fork's own commits from the branch.
 
-При распространении сохраняй [лицензию](../LICENSE), авторские уведомления и доступ к соответствующим исходникам.
+When distributing builds, retain the [license](../LICENSE), copyright notices and access to the corresponding source code.
 
-За выбор профилей отвечает [AutoTierPolicy.kt](../V2rayNG/app/src/main/java/com/v2ray/ang/service/AutoTierPolicy.kt), за цикл автотиров [AutoTierEngine.kt](../V2rayNG/app/src/main/java/com/v2ray/ang/service/AutoTierEngine.kt), за кэш и планировщик обхода [TierProbeCache.kt](../V2rayNG/app/src/main/java/com/v2ray/ang/service/TierProbeCache.kt), за сравнение скорости [TierRanking.kt](../V2rayNG/app/src/main/java/com/v2ray/ang/service/TierRanking.kt), за журнал [TierJournal.kt](../V2rayNG/app/src/main/java/com/v2ray/ang/service/TierJournal.kt), за сетевую обвязку Android [AutoTierMonitor.kt](../V2rayNG/app/src/main/java/com/v2ray/ang/service/AutoTierMonitor.kt). Ограничение параллельных вызовов находится в [AutoTierNativeProbes.kt](../V2rayNG/app/src/main/java/com/v2ray/ang/service/AutoTierNativeProbes.kt), значения и диапазоны в [AutoTierSettings.kt](../V2rayNG/app/src/main/java/com/v2ray/ang/handler/AutoTierSettings.kt).
+* [Profile selection](../V2rayNG/app/src/main/java/com/v2ray/ang/service/AutoTierPolicy.kt)
+* [Failover loop](../V2rayNG/app/src/main/java/com/v2ray/ang/service/AutoTierEngine.kt)
+* [Cache and background scheduler](../V2rayNG/app/src/main/java/com/v2ray/ang/service/TierProbeCache.kt)
+* [Speed comparison](../V2rayNG/app/src/main/java/com/v2ray/ang/service/TierRanking.kt)
+* [Event log](../V2rayNG/app/src/main/java/com/v2ray/ang/service/TierJournal.kt)
+* [Android network monitoring](../V2rayNG/app/src/main/java/com/v2ray/ang/service/AutoTierMonitor.kt)
+* [Native concurrency limit](../V2rayNG/app/src/main/java/com/v2ray/ang/service/AutoTierNativeProbes.kt)
+* [Defaults and ranges](../V2rayNG/app/src/main/java/com/v2ray/ang/handler/AutoTierSettings.kt)
 
 <details>
-<summary>Проверка на телефоне</summary>
+<summary>Testing on a phone</summary>
 
-Для переключения Wi-Fi используй ADB по USB и независимую связь компьютера с интернетом. Для диагностики включи уровень Info перед запуском VPN. Ищи в журнале `VPN auto tiers`. Если процесс службы уже запомнил прежний уровень, останови VPN и перезапусти приложение с завершением процесса службы. Не публикуй исходные журналы, ссылки и данные профилей.
+For Wi-Fi changes use ADB over USB and an independent internet connection on the computer. Set logging to Info before starting the VPN. Look for `VPN auto tiers`. If the service process cached the old level, stop the VPN and restart the app, including the service process. Never publish raw logs, subscription links or profile data.
 
-1. Обновить debug-сборку с сохранением данных. Проверить подписки и прежний выбор групп. Снять все отметки и убедиться, что проверок нет. В расширенных настройках проверить границы диапазонов, отказ при пустом поле, сохранение после повторного открытия и сброс без потери отметок.
-2. Вручную проверить основной и резервный профили на каждой сети. Убедиться, что через резерв на мобильной сети загружаются данные. Затем выбрать две тестовые группы с одним обычным профилем в каждой. Запустить VPN с основным профилем и воспроизвести его отказ при доступном резерве. Сравнить уведомление, выбранный профиль и трафик приложения через VPN.
-3. Повторить с несколькими профилями, включая медленный и недоступный. Проверить параллельный поиск, приоритет групп, продвижение по списку и повтор после отказа всех кандидатов. Проверить сервер, который быстро отвечает на маленький запрос, но не заканчивает загрузку. Сопоставить результаты с таймаутом и порогом скорости.
-4. Проверить полную потерю связи, переход с Wi-Fi на мобильную сеть и обратно. Убедиться, что при смене сети проверка начинается сразу, а возврат происходит после двух успешных проб. Сравнить уведомление при выключенном и включённом показе скорости, при простое, передаче данных и после включения экрана.
-5. Во время проверки вручную выбрать другой сервер, обновить подписку и остановить VPN в отдельных прогонах. Убедиться, что запоздалый результат не меняет выбор и не запускает VPN заново.
-6. Проверить остановку во время смены, повторный запуск и отзыв разрешения VPN. Проверить оба варианта TUN. Для общих изменений жизненного цикла отдельно проверить запуск, смену сети и остановку в режимах локального прокси и root на доступных тестовых устройствах.
+1. Update the debug build preserving data. Check subscriptions and saved groups. Deselect every group and confirm checks stop. Test range limits, empty field rejection, persistence after reopening and reset without losing selections.
+2. Test primary and backup profiles manually on each network. Confirm data transfers through the backup on mobile. Select two test groups with one regular profile each. Start on the primary and simulate its failure with the backup available. Compare the notification, selected profile and app traffic through the VPN.
+3. Repeat with multiple profiles, including slow and unreachable servers. Check parallel searches, priority, queue progress and retry after all candidates fail. Include a server that answers small requests quickly but stalls during downloads. Compare the outcome with the timeout and speed threshold.
+4. Test total network loss and switches between Wi-Fi and mobile data in both directions. Check for immediate probes and return after two successes. Compare notifications with speed visible and hidden, idle and transferring, and after waking the screen.
+5. In separate runs, manually select another server, refresh the subscription or stop the VPN during a check. Verify late results cannot change the selection or restart the VPN.
+6. Test stopping mid-switch, restarting and revoking VPN permission. Cover both TUN options. For shared lifecycle changes, also test startup, network changes and shutdown in local proxy and root modes on suitable devices.
 
 </details>
