@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="event_when">%1$s، %2$s</string>
+    <string name="event_two_sentences">%1$s. %2$s</string>
+    <string name="event_why">سرور ولې بدل شو</string>
+    <string name="event_stopped">%1$s ځواب ورکول بند کړل</string>
+    <string name="event_replaced_in">په %1$s کې بدل شو</string>
+    <string name="event_moved_to">«%1$s» ته ولاړو</string>
+    <string name="event_main_back">اصلي ګډون بیا کار کوي</string>
+    <string name="event_group_back">«%1$s» بیا کار کوي</string>
+    <string name="event_page">د سرور بدلون</string>
+    <string name="event_before">له بدلون مخکې</string>
+    <string name="event_checks_now">د خپلکار حالت ازموینې</string>
+    <string name="log_title">راپور</string>
+    <string name="log_empty">هیڅ ثبت نشته</string>
+    <string name="backup_note">په بیک اپ کې ګډونونه او سرورونه دي. نورو ته یې مه لېږئ.</string>
+    <string name="backup_save_file">په فایل کې خوندي کول</string>
+    <string name="backup_restore_file">له فایل څخه بېرته راوستل</string>
+    <string name="backup_share">بیک اپ شریکول</string>
+    <string name="backup_server">سرور</string>
+    <string name="backup_save">خوندي کول</string>
+    <string name="backup_restore">بېرته راوستل</string>
+    <string name="backup_restore_warning">بیک اپ به ټول ګډونونه، سرورونه او تنظیمات بدل کړي. دا بېرته نه شي راګرځېدلی.</string>
+    <string name="about_licenses">جوازونه</string>
+    <string name="about_based">د v2rayNG پر بنسټ</string>
+    <string name="about_app_id">د اپلیکیشن کڅوړه</string>
+</resources>

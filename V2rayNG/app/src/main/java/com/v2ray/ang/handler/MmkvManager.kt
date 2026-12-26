@@ -1,6 +1,8 @@
 package com.v2ray.ang.handler
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +14,7 @@ import com.tencent.mmkv.MMKV
 import com.tencent.mmkv.MMKVHandler
 import com.tencent.mmkv.MMKVLogLevel
 import com.tencent.mmkv.MMKVRecoverStrategic
+import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import com.v2ray.ang.AppConfig.PREF_IS_BOOTED
 import com.v2ray.ang.AppConfig.PREF_ROUTING_RULESET
@@ -25,7 +28,10 @@ import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.dto.entities.WebDavConfig
+import com.v2ray.ang.enums.BalancerStrategyType
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.moveGuid
+import com.v2ray.ang.service.AutoTierPolicy
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.flow.collectLatest
@@ -45,6 +51,7 @@ object MmkvManager {
     private const val ID_SUB = "SUB"
     private const val ID_ASSET = "ASSET"
     private const val ID_SETTING = "SETTING"
+    private const val ID_EXIT_COUNTRY = "EXIT_COUNTRY"
     private const val KEY_SELECTED_SERVER = "SELECTED_SERVER"
     private const val KEY_ANG_CONFIGS = "ANG_CONFIGS"
     private const val KEY_SUB_SERVER_PREFIX = "SUB_SERVERS_"
@@ -76,6 +83,7 @@ object MmkvManager {
     private val subStorage by lazy { MMKV.mmkvWithID(ID_SUB, MMKV.MULTI_PROCESS_MODE) }
     private val assetStorage by lazy { MMKV.mmkvWithID(ID_ASSET, MMKV.MULTI_PROCESS_MODE) }
     private val settingsStorage by lazy { MMKV.mmkvWithID(ID_SETTING, MMKV.MULTI_PROCESS_MODE) }
+    private val exitCountryStorage by lazy { MMKV.mmkvWithID(ID_EXIT_COUNTRY, MMKV.MULTI_PROCESS_MODE) }
 
     private inline fun <T> withProfileIndexLock(block: () -> T): T {
         return synchronized(mainStorage) {
@@ -187,6 +195,11 @@ object MmkvManager {
         }
     }
 
+    internal fun restoreSelectionIfCurrent(failed: String, previous: String): Boolean = withProfileIndexLock {
+        getSelectServer() == failed && decodeServerConfig(previous) != null &&
+            mainStorage.encode(KEY_SELECTED_SERVER, previous)
+    }
+
     internal fun replaceSelectionIfCurrent(
         expected: String,
         active: ProfileItem,
@@ -285,7 +298,11 @@ object MmkvManager {
         if (json.isNullOrBlank()) {
             return null
         }
-        return JsonUtil.fromJsonSafe(json, ProfileItem::class.java)
+        return JsonUtil.fromJsonSafe(json, ProfileItem::class.java)?.apply {
+            if (configType == EConfigType.POLICYGROUP) {
+                policyGroupType = BalancerStrategyType.normalizeStoredValue(policyGroupType)
+            }
+        }
     }
 
 
@@ -544,6 +561,7 @@ object MmkvManager {
         profileFullStorage.clearAll()
         serverAffStorage.clearAll()
         serverRawStorage.clearAll()
+        exitCountryStorage.clearAll()
 
         decodeSubscriptions().forEach { sub ->
             encodeServerList(mutableListOf(), sub.guid)
@@ -597,6 +615,24 @@ object MmkvManager {
      */
     fun decodeServerRaw(guid: String): String? {
         return serverRawStorage.decodeString(guid)
+    }
+
+    internal fun decodeExitCountry(serverKey: String): String? {
+        if (serverKey.isBlank()) return null
+        return exitCountryStorage.decodeString(serverKey)
+    }
+
+    internal fun encodeExitCountry(serverKey: String, json: String) {
+        if (serverKey.isBlank()) return
+        exitCountryStorage.encode(serverKey, json)
+    }
+
+    internal fun allExitCountryKeys(): List<String> =
+        exitCountryStorage.allKeys()?.toList().orEmpty()
+
+    internal fun removeExitCountries(keys: Collection<String>) {
+        if (keys.isEmpty()) return
+        exitCountryStorage.removeValuesForKeys(keys.toTypedArray())
     }
 
     /**
@@ -730,6 +766,44 @@ object MmkvManager {
     fun decodeSubscription(subscriptionId: String): SubscriptionItem? {
         val json = subStorage.decodeString(subscriptionId) ?: return null
         return JsonUtil.fromJsonSafe(json, SubscriptionItem::class.java)
+    }
+
+    internal fun hasSetting(key: String) = settingsStorage.containsKey(key)
+
+    private fun isTelevision(): Boolean {
+        val app = AngApplication.application
+        return (app.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+            Configuration.UI_MODE_TYPE_TELEVISION || app.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    }
+
+    @Synchronized
+    internal fun saveUserSubscription(guid: String, item: SubscriptionItem, television: Boolean = isTelevision()): String {
+        val id = guid.ifBlank { Utils.getUuid() }
+        val candidate = !television && item.url.isNotBlank() &&
+            AutoTierPolicy.isEligibleGroup(item.prevProfile, item.nextProfile) &&
+            decodeSubscriptions().none { it.subscription.url.isNotBlank() }
+        val previous = subStorage.decodeString(id)
+        val ids = decodeSubsList()
+        val adding = id !in ids
+        val json = JsonUtil.toJson(item)
+        requireStorageWrite(subStorage.encode(id, json), "Subscription write failed")
+        try {
+            if (adding) {
+                requireStorageWrite(mainStorage.encode(KEY_SUB_IDS, JsonUtil.toJson(ids + id)), "Subscription index write failed")
+            }
+            if (candidate) AutoTierSettings.selectFirstSubscription(id)
+        } catch (failure: Exception) {
+            if (previous == null) subStorage.remove(id)
+            else requireStorageWrite(subStorage.encode(id, previous), "Subscription rollback failed")
+            if (adding) {
+                val current = decodeSubsList()
+                if (current.remove(id)) {
+                    requireStorageWrite(mainStorage.encode(KEY_SUB_IDS, JsonUtil.toJson(current)), "Index rollback failed")
+                }
+            }
+            throw failure
+        }
+        return id
     }
 
     /**

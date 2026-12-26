@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_details">جۊزیات سرور</string>
+    <string name="group_edit">آلشت بونکۊ</string>
+    <string name="server_kind_group">بونکۊ سیاست</string>
+    <string name="server_kind_chain">زنجیره پروکسی</string>
+    <string name="server_kind_custom">کانفیگ سفارشی</string>
+    <string name="server_card_group">بونکۊ</string>
+    <string name="server_card_protocol">پوروتوکول</string>
+    <string name="server_card_transport">ترابری</string>
+    <string name="server_card_security">ٱمنیت</string>
+    <string name="server_card_latency">تئخیر</string>
+    <string name="server_card_port">پورت</string>
+    <string name="server_card_insecure">%1$s، گواهی واجۊری نیبۊ</string>
+    <string name="server_card_custom">%1$s، کانفیگ سفارشی</string>
+</resources>

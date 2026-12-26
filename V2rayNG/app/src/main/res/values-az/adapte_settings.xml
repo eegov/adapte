@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_not_set">Təyin edilməyib</string>
+    <string name="settings_none">Yoxdur</string>
+    <string name="settings_unlimited">Məhdudiyyətsiz</string>
+    <string name="settings_language_system">Sistemə uyğun</string>
+    <string name="settings_search_label">Ayarlarda axtar</string>
+    <string name="settings_search_placeholder">Məsələn, DNS</string>
+    <string name="settings_search_empty">Uyğun ayar tapılmadı</string>
+
+    <string name="settings_subs_empty">Hələ yoxdur</string>
+    <string name="settings_auto_join">", sonra "</string>
+    <string name="settings_auto_on">Aktiv: %1$s</string>
+    <string name="settings_auto_paused">Sabitlənib: %1$s</string>
+    <string name="settings_auto_off">Sönülüdür. Server işləməsə avtomatik dəyişir</string>
+    <string name="settings_apps_all">Hamısı VPN ilə</string>
+    <string name="settings_apps_selected">Yalnız seçilənlər</string>
+    <string name="settings_apps_except">Seçilənlərdən başqa</string>
+
+    <string name="settings_root_subs">Abunəliklər</string>
+    <string name="settings_root_apps">Tətbiqlər</string>
+    <string name="settings_root_routing_sub">Nə VPN ilə, nə birbaşa getsin</string>
+    <string name="settings_root_conn_sub">Avtobaşlatma, IPv6, rejim</string>
+    <string name="settings_root_look_sub">Mövzu, rənglər, dil</string>
+    <string name="settings_root_check_sub">Sıralama və ünvanlar</string>
+    <string name="settings_root_expert_sub">DNS, proksi, nüvə, root</string>
+    <string name="settings_root_diag_sub">Serverin niyə dəyişdiyi, jurnal</string>
+    <string name="settings_root_logs">Tətbiq jurnalı</string>
+    <string name="settings_root_backup">Ehtiyat nüsxə</string>
+    <string name="settings_root_about_sub">Versiya və yeniləmələr</string>
+
+    <string name="settings_conn_title">Bağlantı</string>
+    <string name="settings_conn_start_section">Başlatma</string>
+    <string name="settings_boot_title">Telefon açıldıqda qoşul</string>
+    <string name="settings_always_on_vpn_title">Daimi VPN</string>
+    <string name="settings_always_on_vpn_sub">Android ayarları açılacaq</string>
+    <string name="settings_conn_network_section">Şəbəkə</string>
+    <string name="settings_bypass_lan_title">Yerli şəbəkə VPN-dən kənar</string>
+    <string name="settings_bypass_lan_sub">Printerlər, televizorlar, ruter</string>
+    <string name="settings_ipv6_title">IPv6</string>
+    <string name="settings_ipv6_sub">IPv6 şəbəkələri və saytları üçün</string>
+    <string name="settings_prefer_ipv6_title">Əvvəlcə IPv6</string>
+    <string name="settings_conn_mode_section">Rejim</string>
+    <string name="settings_mode_title">İşləmə rejimi</string>
+    <string name="settings_mode_help_title">Rejim haqqında arayış</string>
+
+    <string-array name="settings_bypass_lan_entries">
+        <item>Profildəki kimi</item>
+        <item>Bəli</item>
+        <item>Xeyr</item>
+    </string-array>
+
+    <string-array name="settings_mode_entries">
+        <item>VPN</item>
+        <item>Yalnız proksi</item>
+    </string-array>
+
+    <string name="settings_look_title">Görünüş</string>
+    <string name="settings_look_colors_section">Rənglər</string>
+    <string name="settings_theme_title">Mövzu</string>
+    <string name="settings_color_title">Tətbiq rəngi</string>
+    <string name="settings_color_flag_title">Ölkə bayrağına görə</string>
+    <string name="settings_color_flag_sub">Rənglər serverlə birlikdə dəyişir, VPN olmadan boz olur</string>
+    <string name="settings_color_wallpaper_title">Telefon divar kağızına görə</string>
+    <string name="settings_color_wallpaper_sub">Android rəngləri, serverdən asılı deyil</string>
+    <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
+    <string name="settings_look_list_section">Server siyahısı</string>
+    <string name="settings_two_columns_title">İki sütun</string>
+    <string name="settings_two_columns_sub">Ekrana daha çox server yerləşir</string>
+    <string name="settings_group_all_title">«Hamısı» qrupu</string>
+    <string name="settings_group_all_sub">Bütün abunəliklərin serverləri bir siyahıda</string>
+    <string name="settings_look_other_section">Digər</string>
+    <string name="settings_speed_title">Bildirişdə sürət</string>
+    <string name="settings_speed_sub">Canlı yükləmə və göndərmə sürəti</string>
+    <string name="settings_confirm_remove_title">Silməzdən əvvəl soruş</string>
+
+    <string name="settings_check_title">Server yoxlaması</string>
+    <string name="settings_check_after_section">Yoxlamadan sonra</string>
+    <string name="settings_auto_sort_title">Gecikməyə görə sırala</string>
+    <string name="settings_auto_remove_title">İşləməyənləri sil</string>
+    <string name="settings_auto_remove_sub">Geri qaytarmaq olmur</string>
+    <string name="settings_check_with_section">Nə ilə yoxlansın</string>
+    <string name="settings_delay_url_title">Gecikmə yoxlama ünvanı</string>
+    <string name="settings_concurrency_title">Eyni anda server sayı</string>
+    <string name="settings_ip_url_title">Bağlantı yoxlama ünvanı</string>
+
+    <string name="settings_expert_title">Təcrübəli istifadəçilər üçün</string>
+    <string name="settings_expert_note">İnternet işləyirsə, bura girməyə ehtiyac yoxdur.</string>
+    <string name="settings_expert_dns_sub">DNS serverləri və FakeDNS</string>
+    <string name="settings_expert_proxy_sub">Port, şifrə, şəbəkədən giriş</string>
+    <string name="settings_expert_frag_sub">Bağlantının başlanğıcını böl</string>
+    <string name="settings_expert_core_sub">Trafik təhlili, jurnal</string>
+    <string name="settings_expert_tun_sub">MTU, ünvan, HEV</string>
+    <string name="settings_expert_obs_sub">leastPing və leastLoad</string>
+    <string name="settings_expert_assets_sub">geoip və geosite</string>
+    <string name="settings_expert_root_sub">Root olan telefonlar üçün</string>
+
+    <string name="settings_dns_title">DNS</string>
+    <string name="settings_dns_servers_section">Serverlər</string>
+    <string name="settings_dns_remote_title">VPN üzərindən</string>
+    <string name="settings_dns_direct_title">Birbaşa</string>
+    <string name="settings_dns_vpn_title">Android VPN üçün</string>
+    <string name="settings_dns_hosts_title">Xüsusi uyğunluqlar</string>
+    <string name="settings_dns_hosts_sub">domain:address</string>
+    <string name="settings_dns_behavior_section">Davranış</string>
+    <string name="settings_local_dns_title">Tətbiqdaxili DNS</string>
+    <string name="settings_local_dns_sub">Sorğuları nüvə emal edir</string>
+    <string name="settings_fake_dns_title">FakeDNS</string>
+    <string name="settings_fake_dns_sub">Daha sürətli, amma bəzi tətbiqlər işləməyə bilər</string>
+    <string name="settings_dns_parallel_title">Bir neçə serverdən eyni anda soruş</string>
+    <string name="settings_dns_stale_title">Köhnəlmiş cavabları qaytar</string>
+    <string name="settings_dns_stale_sub">Tanış saytları daha tez açır</string>
+    <string name="settings_dns_region_title">Cavabın regionunu yoxla</string>
+    <string name="settings_outbound_resolve_title">Serverlərin öz ünvanları</string>
+
+    <string-array name="settings_outbound_resolve_entries">
+        <item>Əvvəlcədən axtarma</item>
+        <item>Əvvəlcədən axtar</item>
+        <item>Axtar və əvəzlə</item>
+    </string-array>
+
+    <string name="settings_proxy_title">Yerli proksi</string>
+    <string name="settings_proxy_note">Digər proqramlar onun vasitəsilə bağlantıdan istifadə edə bilər.</string>
+    <string name="settings_proxy_enabled_title">Aktivdir</string>
+    <string name="settings_proxy_enabled_sub">Abunəlikləri VPN üzərindən yeniləmək üçün lazımdır</string>
+    <string name="settings_proxy_port_title">Port</string>
+    <string name="settings_proxy_dynamic_port_title">Hər başlatmada yeni port</string>
+    <string name="settings_proxy_user_title">İstifadəçi adı</string>
+    <string name="settings_proxy_pass_title">Şifrə</string>
+    <string name="settings_proxy_udp_title">UDP</string>
+    <string name="settings_proxy_udp_sub">Şifrə UDP-ni daha zəif qoruyur</string>
+    <string name="settings_proxy_access_section">Giriş</string>
+    <string name="settings_proxy_share_title">Şəbəkədəki cihazlara icazə ver</string>
+    <string name="settings_proxy_share_sub">Yaxındakı kompüter və ya televizor</string>
+    <string name="settings_proxy_http_title">Tətbiqlər üçün HTTP proksi</string>
+    <string name="settings_proxy_http_sub">Brauzerlər birbaşa onunla qoşulur</string>
+
+    <string name="settings_frag_title">Fraqmentasiya</string>
+    <string name="settings_frag_note">Bağlantının başlanğıcını hissələrə bölür. Bəzən bloklamalara qarşı kömək edir.</string>
+    <string name="settings_frag_enabled_title">Aktivdir</string>
+    <string name="settings_frag_packets_title">Nəyi bölmək</string>
+    <string name="settings_frag_length_title">Hissə uzunluğu</string>
+    <string name="settings_frag_interval_title">Hissələr arası fasilə, ms</string>
+    <string name="settings_frag_max_title">Ən çox hissə</string>
+
+    <string name="settings_core_title">Xray nüvəsi</string>
+    <string name="settings_core_version">Versiya %1$s</string>
+    <string name="settings_core_sniff_title">Trafikdən saytı müəyyən et</string>
+    <string name="settings_core_sniff_sub">Domen qaydaları üçün lazımdır</string>
+    <string name="settings_core_route_only_title">Yalnız qaydalar üçün</string>
+    <string name="settings_core_route_only_sub">Təyinat ünvanını dəyişmə</string>
+    <string name="settings_core_log_title">Jurnal təfərrüatı</string>
+    <string name="settings_core_hop_title">Hysteria2 port dəyişməsi, s</string>
+
+    <string name="settings_log_error">Xətalar</string>
+    <string name="settings_log_warning">Xəbərdarlıqlar</string>
+    <string name="settings_log_info">Ətraflı</string>
+    <string name="settings_log_debug">Sazlama</string>
+
+    <string name="settings_tun_title">Tunel</string>
+    <string name="settings_tun_mtu_title">MTU</string>
+    <string name="settings_tun_addr_title">VPN daxilində ünvan</string>
+    <string name="settings_tun_hev_section">HEV</string>
+    <string name="settings_tun_hev_title">HEV istifadə et</string>
+    <string name="settings_tun_hev_sub">Adi tuneldən daha sürətlidir</string>
+    <string name="settings_tun_hev_log_title">HEV jurnalı</string>
+    <string name="settings_tun_hev_timeout_title">TCP və UDP gözləmə, s</string>
+
+    <string name="settings_obs_title">Siyasətlər daxilində seçim</string>
+    <string name="settings_obs_note">leastPing və leastLoad qrup siyasətləri üçün. Avto rejiminə təsir etmir.</string>
+    <string name="settings_obs_interval_title">Yoxlama aralığı</string>
+    <string name="settings_obs_method_title">HTTP metodu</string>
+    <string name="settings_obs_sampling_title">Nəzərə alınan ölçülər</string>
+    <string name="settings_obs_timeout_title">Cavab gözləmə</string>
+
+    <string name="settings_root_title">Root</string>
+    <string name="settings_root_proxy_title">Root ilə şəffaf proksi</string>
+    <string name="settings_root_proxy_sub">VPN nişanı olmadan</string>
+    <string name="settings_root_share_title">VPN paylaş</string>
+    <string name="settings_root_share_sub">Giriş nöqtəsi və şəbəkə cihazları üçün</string>
+</resources>

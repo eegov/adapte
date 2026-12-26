@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subs_empty_note">ستاسو ګډونونه به دلته ښکاره شي.</string>
+    <string name="subs_update_all">ټول تازه کړئ</string>
+    <string name="subs_update_selective">ټاکل شوي تازه کړئ…</string>
+    <string name="sub_manual_subtitle">په لاسي ډول اضافه شوي</string>
+    <string name="sub_update_disabled_subtitle">تازه کول بند دي</string>
+    <string name="sub_updated_today_at">نن په %1$s</string>
+    <string name="sub_updated_yesterday_at">پرون په %1$s</string>
+    <string name="sub_updated_all_today_at">نن په %1$s تازه شوي</string>
+    <string name="sub_updated_all_yesterday_at">پرون په %1$s تازه شوي</string>
+    <string name="sub_updated_all_on">تازه شوي: %1$s</string>
+
+    <string name="sub_fallback_title">ګډون</string>
+    <string name="sub_manual_note">هغه سرورونه چې تاسو پخپله اضافه کړي دي.</string>
+    <string name="sub_name_section">نوم</string>
+    <string name="sub_name_from_sub">د ګډون نوم وکاروئ</string>
+    <string name="sub_provider_named">د چمتوکوونکي نوم: «%1$s»</string>
+    <string name="sub_custom_name">خپل نوم</string>
+    <string name="sub_not_set_neuter">ټاکل شوی نه دی</string>
+    <string name="sub_any_value">هر یو</string>
+    <string name="sub_default_value">اصلي</string>
+    <string name="sub_url_hidden">پټ</string>
+    <string name="sub_headers_set">ټاکل شوي</string>
+    <string name="sub_from_provider">د چمتوکوونکي له خوا</string>
+    <string name="sub_update_now">اوس تازه کړئ</string>
+    <string name="sub_update_section">تازه کول</string>
+    <string name="sub_auto_update_title">په اتوماتيک ډول تازه کول</string>
+    <string name="sub_update_interval">فاصله، دقیقې</string>
+    <string name="sub_filter_section">کوم سرورونه واخلئ</string>
+    <string name="sub_filter_include_title">نوم پکې وي</string>
+    <string name="sub_filter_exclude_title">نوم پکې نه وي</string>
+    <string name="sub_advanced_title">پرمختللی</string>
+    <string name="sub_advanced_sub">لینک، سرلیکونه، زنځیرونه</string>
+    <string name="sub_advanced_section_request">غوښتنه</string>
+    <string name="sub_advanced_url">لینک</string>
+    <string name="sub_advanced_headers">سرلیکونه</string>
+    <string name="sub_allow_http">HTTP ته اجازه ورکړئ</string>
+    <string name="sub_allow_http_sub">پرته له کوډ کولو لینک لیدل کیدی شي</string>
+    <string name="sub_advanced_section_servers">سرورونه</string>
+    <string name="sub_advanced_regex">منظم عبارت</string>
+    <string name="sub_proxy_chain_no_auto">له زنځیر سره «اتومات» کار نه کوي</string>
+    <string name="sub_create_server">سرور جوړ کړئ</string>
+    <string name="sub_delete">ګډون ړنګ کړئ</string>
+    <string name="sub_delete_confirm_title">ګډون ړنګ کړئ؟</string>
+    <string name="sub_delete_confirm_note">د دې سرورونه به هم له لیست څخه لیرې شي.</string>
+    <string name="sub_share_show_qr">QR کوډ وښایئ</string>
+    <string name="sub_share_copy_link">لینک کاپي کړئ</string>
+
+    <string name="sub_info_traffic_of">%1$s له %2$s</string>
+    <string name="sub_info_traffic_unlimited">%1$s، نامحدود</string>
+    <string name="sub_info_expiry_until">تر %1$s پورې</string>
+    <string name="sub_info_expired">پای ته رسیدلی</string>
+    <plurals name="sub_info_days_left">
+        <item quantity="one">%1$d ورځ پاتې</item>
+        <item quantity="other">%1$d ورځې پاتې</item>
+    </plurals>
+    <string name="sub_info_traffic_label">ترافیک</string>
+    <string name="sub_info_expiry_label">موده</string>
+    <string name="sub_info_support">ملاتړ</string>
+    <string name="sub_info_web_page">د ګډون پاڼه</string>
+    <string name="sub_info_open_settings">د ګډون ترتیبات</string>
+    <string name="sub_new_announcement">نوی اعلان</string>
+
+    <string name="add_sheet_title">اضافه کړئ</string>
+    <string name="add_paste_clipboard">له کلیپ بورډ څخه پیسټ کړئ</string>
+    <string name="add_paste_clipboard_sub">د ګډون یا سرور لینک</string>
+    <string name="add_scan_qr">QR کوډ سکین کړئ</string>
+    <string name="add_choose_file">فایل وټاکئ</string>
+    <string name="add_create_manually">په لاسي ډول جوړ کړئ</string>
+    <string name="add_create_manually_sub">VLESS، Hysteria2 او نور</string>
+
+    <string name="manual_section_server">سرور</string>
+    <string name="manual_section_multi">څو سرورونه</string>
+    <string name="manual_policy_group">د پالیسۍ ګروپ</string>
+    <string name="manual_policy_group_sub">له لیست څخه په اتومات ډول سرور ټاکي</string>
+    <string name="manual_proxy_chain">زنځیر</string>
+    <string name="manual_proxy_chain_sub">یو سرور د بل له لارې نښلوي</string>
+    <string name="manual_section_subscription">ګډون</string>
+    <string name="manual_subscription_or_group">ګډون یا ګروپ</string>
+    <string name="manual_subscription_or_group_sub">لینک یا نوم په لاسي ډول ولیکئ</string>
+
+    <string name="auto_intro_title">«اتومات» فعال کړئ؟</string>
+    <string name="auto_intro_note">که سرور کار پرېږدي، Adapté پخپله بل روغ سرور مومي. ګډونونه به په دې ترتیب وګوري: %1$s.</string>
+    <string name="auto_intro_enable">فعال کړئ</string>
+    <string name="auto_intro_change_order">ترتیب بدل کړئ</string>
+
+    <string name="auto_screen_note">که سرور ناکام شي، Adapté پخپله بل سرور مومي. ګډونونه له پورته څخه ښکته کتل کېږي.</string>
+    <string name="auto_enabled_title">فعال</string>
+    <string name="auto_no_eligible_groups">د «اتومات» لپاره مناسب ګډون نشته</string>
+    <string name="auto_order_section">د ګډونونو ترتیب</string>
+    <string name="auto_group_primary">اصلي</string>
+    <string name="auto_group_backup">بیک اپ</string>
+    <string name="auto_group_unused">نه کارول کېږي</string>
+    <string name="auto_chain_not_supported">له زنځیر سره کار نه کوي</string>
+    <string name="auto_move_up_desc">پورته یوسئ: %1$s</string>
+    <string name="auto_main_button_section">د اصلي سکرین تڼۍ</string>
+    <string name="auto_button_pinned_sub">سرور به پاتې وي که څه هم ځواب ورنه کړي</string>
+    <string name="auto_fine_tuning_title">دقیق تنظیم</string>
+    <string name="auto_fine_tuning_sub">د کتنې فواصل او سرعت</string>
+    <string name="auto_fine_tuning_note">معمولاً بدلولو ته اړتیا نشته.</string>
+    <string name="auto_fine_interval">اړیکه هر، ثانیه وګورئ</string>
+    <string name="auto_fine_retry">لټون وروسته تکرار، ثانیه</string>
+    <string name="auto_fine_timeout">د ځواب انتظار، ثانیه</string>
+    <string name="auto_fine_recovery">اصلي ګډون هر، ثانیه وګورئ</string>
+    <string name="auto_fine_download">سرورونه هر، ثانیه پرتله کړئ</string>
+    <string name="auto_fine_speed">لږترلږه سرعت، KiB/s</string>
+    <string name="auto_fine_reset">اصلي حالت ته راګرځول</string>
+    <string name="auto_fine_reset_done">اصلي ارزښتونه بېرته راوګرځول شول</string>
+</resources>

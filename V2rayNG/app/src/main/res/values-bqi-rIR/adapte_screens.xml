@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="event_when">%1$s، %2$s</string>
+    <string name="event_two_sentences">%1$s. %2$s</string>
+    <string name="event_why">سی چه سرور عوض وابید</string>
+    <string name="event_stopped">%1$s دیه جواو نیده</string>
+    <string name="event_replaced_in">جایگزینی من %1$s</string>
+    <string name="event_moved_to">رهدیم به «%1$s»</string>
+    <string name="event_main_back">اشتراک اصلی دوارته کار ایکنه</string>
+    <string name="event_group_back">«%1$s» دوارته کار ایکنه</string>
+    <string name="event_page">عوض بیدن سرور</string>
+    <string name="event_before">پیش ز عوض بیدن</string>
+    <string name="event_checks_now">بررسی یل خوتکار</string>
+    <string name="log_title">گزارش</string>
+    <string name="log_empty">هیچ موردی نید</string>
+    <string name="backup_note">من پشتیبان، اشتراک یل و سرورا هڌن. سی دیگرون نفرستس.</string>
+    <string name="backup_save_file">ذخیره من فایل</string>
+    <string name="backup_restore_file">وورگندن ز فایل</string>
+    <string name="backup_share">هم رسانی پشتیبان</string>
+    <string name="backup_server">سرور</string>
+    <string name="backup_save">ذخیره</string>
+    <string name="backup_restore">وورگندن</string>
+    <string name="backup_restore_warning">پشتیبان جا پوی اشتراکا، سرورا وو سامووا ن اگره. یو نه وورنیگرده.</string>
+    <string name="about_licenses">مجوزا</string>
+    <string name="about_based">بر پایه v2rayNG</string>
+    <string name="about_app_id">بسته برنامه</string>
+</resources>

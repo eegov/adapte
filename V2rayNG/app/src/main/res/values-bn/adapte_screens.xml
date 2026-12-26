@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="event_when">%1$s, %2$s</string>
+    <string name="event_two_sentences">%1$s। %2$s</string>
+    <string name="event_why">সার্ভার কেন বদলাল</string>
+    <string name="event_stopped">%1$s সাড়া দেওয়া বন্ধ করেছে</string>
+    <string name="event_replaced_in">%1$s সময়ে বদলানো হয়েছে</string>
+    <string name="event_moved_to">“%1$s”-এ যাওয়া হয়েছে</string>
+    <string name="event_main_back">মূল সাবস্ক্রিপশন আবার কাজ করছে</string>
+    <string name="event_group_back">“%1$s” আবার কাজ করছে</string>
+    <string name="event_page">সার্ভার পরিবর্তন</string>
+    <string name="event_before">পরিবর্তনের আগে যা হয়েছিল</string>
+    <string name="event_checks_now">স্বয়ংক্রিয় মোডের পরীক্ষা</string>
+    <string name="log_title">লগ</string>
+    <string name="log_empty">কোনো এন্ট্রি নেই</string>
+    <string name="backup_note">ব্যাকআপে সাবস্ক্রিপশন ও সার্ভার আছে। এটি অন্যদের পাঠাবেন না।</string>
+    <string name="backup_save_file">ফাইলে সংরক্ষণ করুন</string>
+    <string name="backup_restore_file">ফাইল থেকে পুনরুদ্ধার করুন</string>
+    <string name="backup_share">ব্যাকআপ শেয়ার করুন</string>
+    <string name="backup_server">সার্ভার</string>
+    <string name="backup_save">সংরক্ষণ করুন</string>
+    <string name="backup_restore">পুনরুদ্ধার করুন</string>
+    <string name="backup_restore_warning">ব্যাকআপটি সব সাবস্ক্রিপশন, সার্ভার ও সেটিংস প্রতিস্থাপন করবে। এটি আর ফেরানো যাবে না।</string>
+    <string name="about_licenses">লাইসেন্স</string>
+    <string name="about_based">v2rayNG-এর উপর ভিত্তি করে</string>
+    <string name="about_app_id">অ্যাপ প্যাকেজ</string>
+</resources>

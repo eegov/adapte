@@ -191,11 +191,13 @@
     <string name="title_pref_auto_sort_after_test">له ازموینې وروسته اتوماتيک ترتیبول</string>
     <string name="summary_pref_auto_sort_after_test">د ازموینې پایلې ښايي دقیقې نه وي؛</string>
     <string name="title_mux_settings">د Mux تنظیمات</string>
-    <string name="title_pref_mux_enabled">Mux فعالول</string>
-    <string name="summary_pref_mux_enabled">ګړندی دی، خو ښايي اتصال بې ثباته کړي\nلاندې وټاکئ چې TCP، UDP او QUIC څنګه اداره شي</string>
-    <string name="title_pref_mux_concurrency">TCP اتصالونه (له -1 تر 1024 پورې)</string>
-    <string name="title_pref_mux_xudp_concurrency">XUDP اتصالونه (له -1 تر 1024 پورې)</string>
-    <string name="title_pref_mux_xudp_quic">په mux تونل کې د QUIC اداره کول</string>
+    <string name="server_lab_mux_enabled">Mux فعالول</string>
+    <string name="server_lab_summary_mux_enabled">ګړندی دی، خو ښايي اتصال بې ثباته کړي\nلاندې وټاکئ چې TCP، UDP او QUIC څنګه اداره شي</string>
+    <string name="server_lab_mux_max_inner_conns">TCP اتصالونه (له -1 تر 1024 پورې)</string>
+    <string name="server_lab_mux_max_reuse_times">د TCP د بیا کارولو اعظمي ځلې</string>
+    <string name="server_lab_mux_xudp_max_inner_conns">XUDP اتصالونه (له -1 تر 1024 پورې)</string>
+    <string name="server_lab_mux_xudp_max_reuse_times">د XUDP د بیا کارولو اعظمي ځلې</string>
+    <string name="server_lab_mux_xudp_proxy_udp443">په mux تونل کې د QUIC اداره کول</string>
     <string-array name="mux_xudp_quic_entries">
         <item>ردول</item>
         <item>اجازه ورکول</item>
@@ -307,6 +309,10 @@
     <string name="sub_setting_url">اختیاري URL</string>
     <string name="sub_setting_request_headers">د غوښتنې سرلیکونه (د JSON بڼه)</string>
     <string name="sub_setting_filter">د یادښت فلټر (منظم اظهار / regex)</string>
+    <string name="sub_setting_filter_include">لري</string>
+    <string name="sub_setting_filter_exclude">نه لري</string>
+    <string name="sub_setting_filter_include_hint">په هره کرښه کې یوه جمله، پرته له regex لکه څنګه چې لیکل شوې لټول کېږي. هغه نوم چې په کې هره یوه وي، منل کېږي. د تورو لوی او کوچنی والی مهم نه دی.</string>
+    <string name="sub_setting_filter_exclude_hint">په هره کرښه کې یوه جمله، پرته له regex لکه څنګه چې لیکل شوې لټول کېږي. هغه نوم چې په کې هره یوه وي، پرېښودل کېږي. د تورو لوی او کوچنی والی مهم نه دی.</string>
     <string name="sub_setting_enable">تازه کول فعالول</string>
     <string name="sub_auto_update">اتوماتيک تازه کول فعالول</string>
     <string name="sub_allow_insecure_url">ناخوندي HTTP پتې ته اجازه ورکول</string>
@@ -338,6 +344,8 @@
         <item quantity="other">د منابعو %1$d فایلونه تازه شول</item>
     </plurals>
     <string name="title_update_subscription_result">%1$d کانفیګونه تازه شول (%2$d بریالي، %3$d ناکام، %4$d پرېښودل شول)</string>
+    <string name="title_update_subscription_filtered_empty">د فلټرونو سره هېڅ ترتیب سمون ونه خوړ. اوسني ترتیبونه وساتل شول</string>
+    <string name="title_update_subscription_filtered_empty_group">%1$s: د فلټرونو سره هېڅ ترتیب سمون ونه خوړ. اوسني ترتیبونه وساتل شول</string>
     <string name="title_update_subscription_no_subscription">هېڅ ګډون نشته</string>
     <string name="toast_server_not_found_in_group">ټاکل شوی سرور په اوسنۍ ډله کې ونه موندل شو</string>
     <string name="title_locate_selected_config">ټاکل شوی کانفیګ موندل</string>
@@ -357,6 +365,7 @@
     <string name="routing_settings_import_rulesets_from_qrcode">د قاعدو ټولګه له QR کوډ څخه واردول</string>
     <string name="routing_settings_export_rulesets_to_clipboard">د قاعدو ټولګه کلیپ بورډ ته صادرول</string>
     <string name="routing_settings_locked">تړل شوې؛ د مخکې ټاکل شوو قاعدو د واردولو پر مهال دا قاعده وساتئ</string>
+    <string name="routing_settings_enable_rule">قاعده فعالول</string>
     <string name="routing_settings_process">پروسه (د پکیج نوم — یوازې هغه وخت ملاتړ کېږي چې Xray TUN کارول کېږي، routeOnly فعال وي، او Android 10+ وي)</string>
     <string name="routing_settings_process_select">د پکیج نوم ټاکل</string>
     <string name="routing_settings_outbound_tag_hint">proxy / direct / block / &lt;%1$s&gt;</string>
@@ -394,6 +403,9 @@
     <string name="update_now">اوس تازه کول</string>
     <string name="update_check_pre_release">د مخکې له خپرېدو نسخې چک کول</string>
     <string name="update_checking_for_update">د تازه نسخې چک کېږي…</string>
+    <string name="update_no_releases_yet">Adapté تر اوسه کومه خپره شوې نسخه نه لري</string>
+    <string name="update_no_stable_releases">Adapté تر اوسه باثباته نسخه نه لري. د مخکېنیو خپرونو د لیدلو لپاره د مخکېنۍ خپرونې کتنه فعاله کړئ</string>
+    <string name="update_no_compatible_apk">په دې نسخه کې مناسب Adapté APK ونه موندل شو</string>
     <string name="title_policy_group_type">د پالیسۍ ډلې ډول</string>
     <string name="title_policy_group_subscription_id">د ګډون له ډلې څخه</string>
     <string name="title_policy_group_subscription_filter">د یادښت regex فلټر</string>

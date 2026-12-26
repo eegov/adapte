@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="event_when">%1$s，%2$s</string>
+    <string name="event_two_sentences">%1$s。%2$s</string>
+    <string name="event_why">服务器为何切换</string>
+    <string name="event_stopped">%1$s 停止响应</string>
+    <string name="event_replaced_in">%1$s内完成替换</string>
+    <string name="event_moved_to">已切换到“%1$s”</string>
+    <string name="event_main_back">主订阅已恢复</string>
+    <string name="event_group_back">“%1$s”已恢复</string>
+    <string name="event_page">服务器切换</string>
+    <string name="event_before">切换前的记录</string>
+    <string name="event_checks_now">自动模式检测</string>
+    <string name="log_title">日志</string>
+    <string name="log_empty">没有记录</string>
+    <string name="backup_note">备份包含订阅和服务器，请勿发送给他人。</string>
+    <string name="backup_save_file">保存到文件</string>
+    <string name="backup_restore_file">从文件恢复</string>
+    <string name="backup_share">分享备份</string>
+    <string name="backup_server">服务器</string>
+    <string name="backup_save">保存</string>
+    <string name="backup_restore">恢复</string>
+    <string name="backup_restore_warning">备份将替换所有订阅、服务器和设置。此操作无法撤销。</string>
+    <string name="about_licenses">许可证</string>
+    <string name="about_based">基于 v2rayNG</string>
+    <string name="about_app_id">应用包名</string>
+</resources>

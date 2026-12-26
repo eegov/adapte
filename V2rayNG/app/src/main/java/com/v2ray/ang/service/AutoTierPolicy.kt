@@ -23,6 +23,9 @@ internal data class PolicyOutcome(
     val recovery: Boolean
 )
 
+/** Only the current physical handover can supply a result from two overlapping active probes. */
+internal data class HandoverResult(val healthy: Boolean, val target: String? = null)
+
 internal class AutoTierPolicy(
     private val settings: AutoTierSettings = AutoTierSettings(),
     private val onSearching: (Boolean) -> Unit = {}
@@ -31,15 +34,17 @@ internal class AutoTierPolicy(
         const val SAMPLE_BYTES = 64 * 1024
         const val MAX_CANDIDATES = 3
         const val RECOVERY_CONFIRM_DELAY_MS = 10_000L
+        const val HANDOVER_CONFIRM_MS = 3_000L
         const val RECOVERY_MAX_CHECK_MS = 2_000L
         const val RECOVERY_CONFIRM_MAX_AGE_MS = 60_000L
 
-        fun fullSample(input: java.io.InputStream): Boolean {
+        fun fullSample(input: java.io.InputStream, onData: () -> Unit = {}): Boolean {
             val buffer = ByteArray(8192)
             var remaining = SAMPLE_BYTES
             while (remaining > 0) {
                 val count = input.read(buffer, 0, minOf(buffer.size, remaining))
                 if (count <= 0) return false
+                onData()
                 remaining -= count
             }
             return true
@@ -66,16 +71,22 @@ internal class AutoTierPolicy(
     private var nextRecoveryAt = Long.MIN_VALUE
     val nextRecovery: Long get() = if (nextRecoveryAt == Long.MIN_VALUE) 0L else nextRecoveryAt.coerceAtLeast(0L)
     val inFailure: Boolean get() = failures > 0
+    val searchingReserve: Boolean get() = failures >= 2
     val confirming: Boolean get() = recovering != null
     val recoveringGuid: String? get() = recovering
     private var recovering: String? = null
     private var recoveringAt: Long = Long.MIN_VALUE
     var immediateRecoveryArmed: Boolean = false
         private set
-    private val lastTried = mutableMapOf<String, String>()
-    private var lastGroup: String? = null
+    internal class Cursor {
+        val lastTried = mutableMapOf<String, String>()
+        var lastGroup: String? = null
+    }
+
+    var cursor = Cursor()
 
     val interval: Long get() = (if (failures > 0) settings.retrySeconds else settings.intervalSeconds) * 1000L
+    val errorDelay: Long get() = settings.retrySeconds * 1000L
 
     fun sleepInterval(now: Long): Long {
         val base = interval
@@ -104,8 +115,8 @@ internal class AutoTierPolicy(
     fun preserveRecoveryFrom(other: AutoTierPolicy) {
         nextRecoveryAt = other.nextRecoveryAt
         immediateRecoveryArmed = other.immediateRecoveryArmed
-        lastTried.clear()
-        lastTried.putAll(other.lastTried)
+        cursor.lastTried.clear()
+        cursor.lastTried.putAll(other.cursor.lastTried)
     }
 
     suspend fun evaluate(
@@ -123,6 +134,11 @@ internal class AutoTierPolicy(
         now: Long,
         clock: () -> Long = { now },
         preferredFirst: (groupId: String, candidates: List<String>, purpose: ProbePurpose) -> List<String> = { _, _, _ -> emptyList() },
+        handover: HandoverResult? = null,
+        fastRecoveryAt: Long? = null,
+        attempted: Set<String> = emptySet(),
+        failoverCursor: Cursor = cursor,
+        rescue: suspend () -> Boolean = { false },
         probe: suspend (guid: String, download: Boolean, purpose: ProbePurpose) -> Boolean
     ): PolicyOutcome? {
         val rank = groups.indexOfFirst { active in it.profiles }
@@ -134,8 +150,56 @@ internal class AutoTierPolicy(
             return null
         }
         val download = failures > 0 || nextDownload == Long.MIN_VALUE || now >= nextDownload
-        if (!probe(active, download, ProbePurpose.ACTIVE)) {
-            failures = (failures + 1).coerceAtMost(2)
+        val confirm = recovering?.takeIf {
+            now >= nextRecoveryAt && now - recoveringAt <= RECOVERY_CONFIRM_MAX_AGE_MS &&
+                groups.take(rank).any { group -> it in group.profiles }
+        }
+        var healthy = if (rank > 0 && fastRecoveryAt != null && (immediateRecoveryArmed || confirm != null)) {
+            // Reserve one slot for the live tunnel. A successful preferred round need
+            // not wait for a stalled backup, but a miss still needs its health verdict.
+            val (currentOk, found) = coroutineScope {
+                val current = async { probe(active, download, ProbePurpose.ACTIVE) }
+                val candidate = if (confirm != null) {
+                    confirm.takeIf { probe(it, true, ProbePurpose.RECOVERY_CONFIRM) }
+                } else {
+                    findWorking(
+                        groups.take(rank), active, ProbePurpose.RECOVERY_SEARCH, null, preferredFirst, probe,
+                        limit = MAX_CANDIDATES - 1
+                    )
+                }
+                val status = if (candidate != null && !current.isCompleted) {
+                    current.cancel()
+                    null
+                } else current.await()
+                status to candidate
+            }
+            immediateRecoveryArmed = false
+            val finished = clock()
+            if (found != null && confirm == null) {
+                failures = if (currentOk == false) 1 else 0
+                if (currentOk == true) nextDownload = now + settings.downloadSeconds * 1000L
+                recovering = found
+                recoveringAt = finished
+                nextRecoveryAt = maxOf(fastRecoveryAt + HANDOVER_CONFIRM_MS, finished + 1_000L)
+                return null
+            }
+            invalidateRecovering()
+            nextRecoveryAt = finished + settings.recoverySeconds * 1000L
+            if (found != null) {
+                failures = 0
+                return PolicyOutcome(found, recovery = true)
+            }
+            checkNotNull(currentOk)
+        } else {
+            handover?.healthy ?: probe(active, download, ProbePurpose.ACTIVE)
+        }
+        if (!healthy && handover == null && failures == 0 && confirm == null) {
+            failures = 1
+            if (!rescue()) return null
+            healthy = true
+        }
+        if (!healthy) {
+            failures = if (handover != null) 2 else (failures + 1).coerceAtMost(2)
             if (failures < 2) {
                 val confirmation = recovering
                 val preferred = if (rank > 0) groups.take(rank) else emptyList()
@@ -164,8 +228,10 @@ internal class AutoTierPolicy(
             immediateRecoveryArmed = false
             return try {
                 onSearching(true)
-                findWorking(groups, active, ProbePurpose.FAILOVER, priorityCandidate, preferredFirst, probe)
-                    ?.let { PolicyOutcome(it, recovery = false) }
+                val target = handover?.target
+                    ?: findWorking(groups, active, ProbePurpose.FAILOVER, priorityCandidate, preferredFirst, probe,
+                        attempted = attempted, position = failoverCursor)
+                target?.let { PolicyOutcome(it, recovery = false) }
             } finally {
                 onSearching(false)
             }
@@ -232,13 +298,17 @@ internal class AutoTierPolicy(
         purpose: ProbePurpose,
         priorityCandidate: String?,
         preferredFirst: (groupId: String, candidates: List<String>, purpose: ProbePurpose) -> List<String>,
-        probe: suspend (String, Boolean, ProbePurpose) -> Boolean
+        probe: suspend (String, Boolean, ProbePurpose) -> Boolean,
+        limit: Int = MAX_CANDIDATES,
+        attempted: Set<String> = emptySet(),
+        position: Cursor = cursor
     ): String? {
-        val start = (groups.indexOfFirst { it.id == lastGroup } + 1) % groups.size
+        val lastTried = position.lastTried
+        val start = (groups.indexOfFirst { it.id == position.lastGroup } + 1) % groups.size
         val batch = mutableMapOf<Int, MutableList<String>>()
         val cachedQueues = mutableMapOf<Int, ArrayDeque<String>>()
-        var remaining = MAX_CANDIDATES
-        lastGroup = null
+        var remaining = limit
+        position.lastGroup = null
 
         fun addSpecific(rank: Int, guid: String): Boolean {
             val selected = batch.getOrPut(rank) { mutableListOf() }
@@ -258,8 +328,11 @@ internal class AutoTierPolicy(
         fun addCandidate(rank: Int): Boolean {
             if (remaining <= 0) return false
             val group = groups[rank]
-            val profiles = group.profiles.filterNot { it == active }.distinct()
-            if (profiles.isEmpty()) return false
+            val candidates = group.profiles.filterNot { it == active }.distinct()
+            if (candidates.isEmpty()) return false
+            // Apply the same rotation to cached scores and ordinary picks. A small group can
+            // retry its peers while a larger group still has untested candidates.
+            val profiles = candidates.filterNot { it in attempted }.ifEmpty { candidates }
             val selected = batch.getOrPut(rank) { mutableListOf() }
             val cached = cachedQueues.getOrPut(rank) {
                 ArrayDeque(preferredFirst(group.id, profiles, purpose).filter { it in profiles && it !in selected })
@@ -291,7 +364,7 @@ internal class AutoTierPolicy(
             val rank = (start + offset) % groups.size
             if (batch[rank]?.isNotEmpty() == true) continue
             if (addCandidate(rank) && remaining == 0) {
-                lastGroup = groups[rank].id
+                position.lastGroup = groups[rank].id
                 break
             }
         }
@@ -309,7 +382,7 @@ internal class AutoTierPolicy(
                 checks.forEach { it.cancel() }
             }
         }
-        if (winner != null) lastGroup = null
+        if (winner != null) position.lastGroup = null
         return winner
     }
 

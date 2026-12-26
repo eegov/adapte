@@ -24,6 +24,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +41,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.WebDavConfig
+import com.v2ray.ang.ui.mobile.compose.FormError
 import com.v2ray.ang.ui.tv.compose.TvActionDialog
 import com.v2ray.ang.ui.tv.compose.TvDeleteConfirmDialog
 import com.v2ray.ang.ui.tv.compose.TvDialogButton
@@ -53,6 +55,7 @@ import com.v2ray.ang.ui.tv.compose.dpadVerticalFocusNavigation
 import com.v2ray.ang.ui.tv.compose.rememberTvTextFieldState
 import com.v2ray.ang.ui.tv.compose.requestFocusWhenReady
 import com.v2ray.ang.ui.tv.compose.tvFormImeClearance
+import kotlinx.coroutines.launch
 
 internal enum class TvBackupLocation(val title: Int) {
     Local(R.string.backup_location_local), WebDav(R.string.backup_location_webdav)
@@ -70,7 +73,7 @@ private enum class BackupAction(val title: Int, val icon: Int) {
 internal fun TvBackupScreen(
     loading: Boolean, config: WebDavConfig?,
     onBack: () -> Unit, onBackup: (TvBackupLocation) -> Unit, onRestore: (TvBackupLocation) -> Unit,
-    onShare: () -> Unit, onRepair: () -> Unit, onSaveWebDav: (WebDavConfig) -> Unit
+    onShare: () -> Unit, onRepair: () -> Unit, onSaveWebDav: (WebDavConfig, (Int?) -> Unit) -> Unit
 ) {
     val back = remember { FocusRequester() }
     val rows = remember { BackupAction.entries.associateWith { FocusRequester() } }
@@ -151,7 +154,7 @@ internal fun TvBackupScreen(
             message = stringResource(R.string.message_profile_storage_cleanup),
             onConfirm = { dismiss(); onRepair() }, onDismiss = ::dismiss
         )
-        BackupAction.WebDav -> TvWebDavDialog(config, onSave = { dismiss(); onSaveWebDav(it) }, onDismiss = ::dismiss)
+        BackupAction.WebDav -> TvWebDavDialog(config, onSave = onSaveWebDav, onDismiss = ::dismiss)
         else -> Unit
     }
 }
@@ -163,7 +166,27 @@ private enum class WebDavControl(val title: Int) {
 }
 
 @Composable
-private fun TvWebDavDialog(config: WebDavConfig?, onSave: (WebDavConfig) -> Unit, onDismiss: () -> Unit) {
+internal fun TvWebDavHttpWarning(onAnswer: (Boolean) -> Unit) {
+    val cancel = remember { FocusRequester() }
+    val proceed = remember { FocusRequester() }
+    val order = listOf(cancel, proceed)
+    AlertDialog(
+        onDismissRequest = { onAnswer(false) },
+        text = { Text(stringResource(R.string.adapte_dav_warning), Modifier.verticalScroll(rememberScrollState())) },
+        dismissButton = {
+            LaunchedEffect(Unit) { requestFocusWhenReady(cancel) }
+            TvDialogButton(stringResource(R.string.action_cancel), { onAnswer(false) },
+                Modifier.dpadOrderedFocusNavigation(cancel, order), focusRequester = cancel)
+        },
+        confirmButton = {
+            TvDialogButton(stringResource(R.string.adapte_dav_continue), { onAnswer(true) },
+                Modifier.dpadOrderedFocusNavigation(proceed, order), focusRequester = proceed)
+        }
+    )
+}
+
+@Composable
+private fun TvWebDavDialog(config: WebDavConfig?, onSave: (WebDavConfig, (Int?) -> Unit) -> Unit, onDismiss: () -> Unit) {
     val initial = config ?: WebDavConfig("")
     val fields = mapOf(
         WebDavControl.Url to rememberTextFieldState(initial.baseUrl),
@@ -172,6 +195,10 @@ private fun TvWebDavDialog(config: WebDavConfig?, onSave: (WebDavConfig) -> Unit
         WebDavControl.Path to rememberTextFieldState(initial.remoteBasePath)
     )
     val targets = remember { WebDavControl.entries.associateWith { FocusRequester() } }
+    var error by remember(fields.getValue(WebDavControl.Url).text.toString()) { mutableStateOf<Int?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     val cancel = targets.getValue(WebDavControl.Cancel)
     val save = targets.getValue(WebDavControl.Save)
     var focused by rememberSaveable { mutableStateOf(WebDavControl.Url) }
@@ -179,7 +206,12 @@ private fun TvWebDavDialog(config: WebDavConfig?, onSave: (WebDavConfig) -> Unit
     val initialFocus = remember { targets.getValue(focused) }
     var overlayPadding by remember { mutableStateOf(0.dp) }
 
-    fun track(control: WebDavControl) = Modifier.onFocusChanged { if (it.isFocused) focused = control }
+    fun track(control: WebDavControl) = Modifier.onFocusChanged {
+        if (it.isFocused) {
+            focused = control
+            if (control == WebDavControl.Url && error != null) scope.launch { scroll.scrollTo(0) }
+        }
+    }
     @Composable
     fun buttonNavigation(control: WebDavControl) = track(control)
         .dpadOrderedFocusNavigation(targets.getValue(control), listOf(cancel, save))
@@ -199,8 +231,9 @@ private fun TvWebDavDialog(config: WebDavConfig?, onSave: (WebDavConfig) -> Unit
                 if (editors.none { it.value.isEditing }) requestFocusWhenReady(initialFocus)
             }
             val order = fields.keys.map(targets::getValue)
-            Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+            Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                error?.let { FormError(stringResource(it)) }
                 fields.keys.forEachIndexed { index, field ->
                     val options = when (field) {
                         WebDavControl.Url -> KeyboardOptions(keyboardType = KeyboardType.Uri)
@@ -224,12 +257,27 @@ private fun TvWebDavDialog(config: WebDavConfig?, onSave: (WebDavConfig) -> Unit
         },
         confirmButton = {
             TvDialogButton(stringResource(WebDavControl.Save.title), {
-                onSave(initial.copy(
+                if (saving) return@TvDialogButton
+                fun draft() = initial.copy(
                     baseUrl = fields.getValue(WebDavControl.Url).text.toString().trim(),
                     username = fields.getValue(WebDavControl.User).text.toString().trim().ifEmpty { null },
                     password = fields.getValue(WebDavControl.Password).text.toString(),
                     remoteBasePath = fields.getValue(WebDavControl.Path).text.toString().trim().ifEmpty { AppConfig.WEBDAV_BACKUP_DIR }
-                ))
+                )
+                val submitted = draft()
+                saving = true
+                onSave(submitted) { failure ->
+                    saving = false
+                    if (failure == null) {
+                        if (draft() == submitted) onDismiss()
+                    } else {
+                        error = failure
+                        scope.launch {
+                            requestFocusWhenReady(targets.getValue(WebDavControl.Url))
+                            scroll.scrollTo(0)
+                        }
+                    }
+                }
             }, buttonNavigation(WebDavControl.Save), focusRequester = save)
         }
     )

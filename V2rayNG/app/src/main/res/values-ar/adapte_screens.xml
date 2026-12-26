@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="event_when">%1$s، %2$s</string>
+    <string name="event_two_sentences">%1$s. %2$s</string>
+    <string name="event_why">سبب تبديل الخادم</string>
+    <string name="event_stopped">توقف %1$s عن الاستجابة</string>
+    <string name="event_replaced_in">تم الاستبدال خلال %1$s</string>
+    <string name="event_moved_to">تم الانتقال إلى «%1$s»</string>
+    <string name="event_main_back">الاشتراك الأساسي يعمل من جديد</string>
+    <string name="event_group_back">«%1$s» يعمل من جديد</string>
+    <string name="event_page">تبديل الخادم</string>
+    <string name="event_before">ما حدث قبل التبديل</string>
+    <string name="event_checks_now">فحوصات الوضع التلقائي</string>
+    <string name="log_title">السجل</string>
+    <string name="log_empty">لا توجد سجلات</string>
+    <string name="backup_note">تحتوي النسخة على الاشتراكات والخوادم. لا ترسلها إلى الآخرين.</string>
+    <string name="backup_save_file">حفظ في ملف</string>
+    <string name="backup_restore_file">استعادة من ملف</string>
+    <string name="backup_share">مشاركة النسخة</string>
+    <string name="backup_server">الخادم</string>
+    <string name="backup_save">حفظ</string>
+    <string name="backup_restore">استعادة</string>
+    <string name="backup_restore_warning">ستحل النسخة محل جميع الاشتراكات والخوادم والإعدادات. لا يمكن التراجع عن ذلك.</string>
+    <string name="about_licenses">التراخيص</string>
+    <string name="about_based">مبني على v2rayNG</string>
+    <string name="about_app_id">حزمة التطبيق</string>
+</resources>

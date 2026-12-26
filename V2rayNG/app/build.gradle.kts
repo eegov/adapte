@@ -7,6 +7,13 @@ plugins {
     id("com.jaredsburrows.license")
 }
 
+// The Adapté release, independent of the v2rayNG version in defaultConfig. The release tag is "v" plus this.
+val adapteVersion = "1.0.0"
+val adapteVersionNumber = adapteVersion.split('.').map(String::toInt).let { parts ->
+    require(parts.size == 3 && parts.all { it in 0..99 }) { "Expected MAJOR.MINOR.PATCH, each up to 99" }
+    parts[0] * 10_000 + parts[1] * 100 + parts[2]
+}
+
 android {
     namespace = "com.v2ray.ang"
     compileSdk {
@@ -23,8 +30,8 @@ android {
         applicationId = "io.github.eegov.adapte"
         minSdk = 24
         targetSdk = 37
-        versionCode = 767
-        versionName = "2.4.7"
+        versionCode = 769
+        versionName = "2.4.9"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {
@@ -46,6 +53,12 @@ android {
         }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    defaultConfig {
+        val upstreamVersion = requireNotNull(versionName)
+        buildConfigField("String", "V2RAYNG_VERSION", "\"$upstreamVersion\"")
+        versionName = adapteVersion
     }
 
     buildTypes {
@@ -147,15 +160,16 @@ androidComponents {
             val abi = output.filters.firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }
                 ?.identifier ?: "universal"
             output.outputFileName.set(output.versionName.map { versionName ->
-                "v2rayNG_${versionName}${distributionSuffix}_${abi}.apk"
+                "Adapte_${versionName}${distributionSuffix}_${abi}.apk"
             })
 
             val abiVersionCode = abiVersionCodes[abi] ?: return@forEach
             val baseVersionCode = output.versionCode.get()
-            // Preserve the published version-code ranges for in-place updates.
+            // Play Store codes follow the Adapté version: 1.0.0 is 4110000, above every earlier build.
+            // F-Droid keeps the upstream scheme for now, so its code ignores the Adapté version.
             output.versionCode.set(
                 if (isFdroid) 5_000_000 + 100 * baseVersionCode + abiVersionCode
-                else 4_000_000 + baseVersionCode
+                else 4_100_000 + adapteVersionNumber
             )
         }
     }

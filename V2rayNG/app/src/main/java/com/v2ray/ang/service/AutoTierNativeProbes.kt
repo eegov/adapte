@@ -53,7 +53,16 @@ internal class NativeProbeLimiter(capacity: Int, private val sleep: suspend (Lon
         slots.acquire()
         running.incrementAndGet()
         val task = try {
-            workers.async { probe() }
+            // Report the error to the waiter without cancelling sibling probes in the worker scope.
+            workers.async {
+                try {
+                    Result.success(probe())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+            }
         } catch (e: Throwable) {
             running.decrementAndGet()
             slots.release()
@@ -64,7 +73,7 @@ internal class NativeProbeLimiter(capacity: Int, private val sleep: suspend (Lon
             slots.release()
         }
         return try {
-            withinOrNull(timeoutMs, sleep) { task.await() } ?: run { onTimeout(); -1L }
+            withinOrNull(timeoutMs, sleep) { task.await().getOrThrow() } ?: run { onTimeout(); -1L }
         } finally {
             task.cancel()
         }

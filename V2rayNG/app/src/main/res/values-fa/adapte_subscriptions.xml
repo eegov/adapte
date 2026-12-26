@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subs_empty_note">اشتراک‌های شما اینجا نمایش داده می‌شوند.</string>
+    <string name="subs_update_all">به‌روزرسانی همه</string>
+    <string name="subs_update_selective">به‌روزرسانی انتخابی…</string>
+    <string name="sub_manual_subtitle">افزوده‌شده به‌صورت دستی</string>
+    <string name="sub_update_disabled_subtitle">به‌روزرسانی غیرفعال</string>
+    <string name="sub_updated_today_at">امروز ساعت %1$s</string>
+    <string name="sub_updated_yesterday_at">دیروز ساعت %1$s</string>
+    <string name="sub_updated_all_today_at">امروز ساعت %1$s به‌روز شد</string>
+    <string name="sub_updated_all_yesterday_at">دیروز ساعت %1$s به‌روز شد</string>
+    <string name="sub_updated_all_on">به‌روزرسانی در %1$s</string>
+
+    <string name="sub_fallback_title">اشتراک</string>
+    <string name="sub_manual_note">سرورهایی که خودتان اضافه کرده‌اید.</string>
+    <string name="sub_name_section">نام</string>
+    <string name="sub_name_from_sub">دریافت از اشتراک</string>
+    <string name="sub_provider_named">نام ارائه‌دهنده: «%1$s»</string>
+    <string name="sub_custom_name">نام دلخواه</string>
+    <string name="sub_not_set_neuter">تنظیم نشده</string>
+    <string name="sub_any_value">هر نامی</string>
+    <string name="sub_default_value">پیش‌فرض</string>
+    <string name="sub_url_hidden">پنهان</string>
+    <string name="sub_headers_set">تنظیم شده</string>
+    <string name="sub_from_provider">از ارائه‌دهنده</string>
+    <string name="sub_update_now">به‌روزرسانی اکنون</string>
+    <string name="sub_update_section">به‌روزرسانی</string>
+    <string name="sub_auto_update_title">به‌روزرسانی خودکار</string>
+    <string name="sub_update_interval">بازه زمانی، دقیقه</string>
+    <string name="sub_filter_section">فیلتر سرورها</string>
+    <string name="sub_filter_include_title">نام شامل</string>
+    <string name="sub_filter_exclude_title">نام بدون</string>
+    <string name="sub_advanced_title">پیشرفته</string>
+    <string name="sub_advanced_sub">لینک، هدرها، زنجیره‌ها</string>
+    <string name="sub_advanced_section_request">درخواست</string>
+    <string name="sub_advanced_url">لینک</string>
+    <string name="sub_advanced_headers">هدرها</string>
+    <string name="sub_allow_http">اجازه HTTP</string>
+    <string name="sub_allow_http_sub">بدون رمزنگاری ممکن است لینک دیده شود</string>
+    <string name="sub_advanced_section_servers">سرورها</string>
+    <string name="sub_advanced_regex">عبارت منظم</string>
+    <string name="sub_proxy_chain_no_auto">با زنجیره «خودکار» کار نمی‌کند</string>
+    <string name="sub_create_server">ایجاد سرور</string>
+    <string name="sub_delete">حذف اشتراک</string>
+    <string name="sub_delete_confirm_title">اشتراک حذف شود؟</string>
+    <string name="sub_delete_confirm_note">سرورهای آن نیز از فهرست حذف می‌شوند.</string>
+    <string name="sub_share_show_qr">نمایش کد QR</string>
+    <string name="sub_share_copy_link">کپی لینک</string>
+
+    <string name="sub_info_traffic_of">%1$s از %2$s</string>
+    <string name="sub_info_traffic_unlimited">%1$s، نامحدود</string>
+    <string name="sub_info_expiry_until">تا %1$s</string>
+    <string name="sub_info_expired">منقضی شده</string>
+    <plurals name="sub_info_days_left">
+        <item quantity="one">%1$d روز مانده</item>
+        <item quantity="other">%1$d روز مانده</item>
+    </plurals>
+    <string name="sub_info_traffic_label">ترافیک</string>
+    <string name="sub_info_expiry_label">انقضا</string>
+    <string name="sub_info_support">پشتیبانی</string>
+    <string name="sub_info_web_page">صفحه اشتراک</string>
+    <string name="sub_info_open_settings">تنظیمات اشتراک</string>
+    <string name="sub_new_announcement">اطلاعیه جدید</string>
+
+    <string name="add_sheet_title">افزودن</string>
+    <string name="add_paste_clipboard">جای‌گذاری از کلیپ‌بورد</string>
+    <string name="add_paste_clipboard_sub">لینک اشتراک یا سرور</string>
+    <string name="add_scan_qr">اسکن کد QR</string>
+    <string name="add_choose_file">انتخاب فایل</string>
+    <string name="add_create_manually">ایجاد دستی</string>
+    <string name="add_create_manually_sub">VLESS، Hysteria2 و موارد دیگر</string>
+
+    <string name="manual_section_server">سرور</string>
+    <string name="manual_section_multi">چند سرور</string>
+    <string name="manual_policy_group">گروه سیاست</string>
+    <string name="manual_policy_group_sub">به‌طور خودکار سروری از فهرست انتخاب می‌کند</string>
+    <string name="manual_proxy_chain">زنجیره</string>
+    <string name="manual_proxy_chain_sub">عبور یک سرور از طریق سرور دیگر</string>
+    <string name="manual_section_subscription">اشتراک</string>
+    <string name="manual_subscription_or_group">اشتراک یا گروه</string>
+    <string name="manual_subscription_or_group_sub">وارد کردن دستی لینک یا نام گروه</string>
+
+    <string name="auto_intro_title">«خودکار» فعال شود؟</string>
+    <string name="auto_intro_note">اگر سرور قطع شود، Adapté به‌طور خودکار سرور سالم پیدا می‌کند. اشتراک‌ها به این ترتیب بررسی می‌شوند: %1$s.</string>
+    <string name="auto_intro_enable">فعال کردن</string>
+    <string name="auto_intro_change_order">تغییر ترتیب</string>
+
+    <string name="auto_screen_note">اگر سرور قطع شود، Adapté به‌طور خودکار سرور دیگری پیدا می‌کند. اشتراک‌ها از بالا به پایین بررسی می‌شوند.</string>
+    <string name="auto_enabled_title">فعال</string>
+    <string name="auto_no_eligible_groups">اشتراک مناسبی برای «خودکار» وجود ندارد</string>
+    <string name="auto_order_section">ترتیب اشتراک‌ها</string>
+    <string name="auto_group_primary">اصلی</string>
+    <string name="auto_group_backup">پشتیبان</string>
+    <string name="auto_group_unused">استفاده نمی‌شود</string>
+    <string name="auto_chain_not_supported">با زنجیره کار نمی‌کند</string>
+    <string name="auto_move_up_desc">انتقال به بالا: %1$s</string>
+    <string name="auto_main_button_section">دکمه صفحه اصلی</string>
+    <string name="auto_button_pinned_sub">سرور حتی در صورت قطع شدن ثابت می‌ماند</string>
+    <string name="auto_fine_tuning_title">تنظیم دقیق</string>
+    <string name="auto_fine_tuning_sub">فواصل بررسی و حداقل سرعت</string>
+    <string name="auto_fine_tuning_note">معمولاً نیازی به تغییر نیست.</string>
+    <string name="auto_fine_interval">بررسی اتصال هر، ثانیه</string>
+    <string name="auto_fine_retry">تکرار جستجو پس از، ثانیه</string>
+    <string name="auto_fine_timeout">انتظار برای پاسخ، ثانیه</string>
+    <string name="auto_fine_recovery">بررسی اشتراک اصلی هر، ثانیه</string>
+    <string name="auto_fine_download">مقایسه سرورها هر، ثانیه</string>
+    <string name="auto_fine_speed">حداقل سرعت، KiB/s</string>
+    <string name="auto_fine_reset">بازگردانی پیش‌فرض‌ها</string>
+    <string name="auto_fine_reset_done">مقادیر پیش‌فرض بازگردانی شد</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_tier_mode_auto">স্বয়ংক্রিয়</string>
+    <string name="auto_tier_mode_pinned">পিন করা</string>
+</resources>

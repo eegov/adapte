@@ -1,383 +1,411 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import android.os.SystemClock
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.rememberDrawerState
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.res.stringResource
-import com.v2ray.ang.R
-import com.v2ray.ang.ui.mobile.main.MainStatus
-import com.v2ray.ang.dto.entities.ProfileItem
-import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
-import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
+import androidx.lifecycle.repeatOnLifecycle
+import com.v2ray.ang.AngApplication
+import com.v2ray.ang.dto.TierStatus
+import com.v2ray.ang.handler.ExitCountryStore
+import com.v2ray.ang.ui.mobile.compose.AppColors
+import com.v2ray.ang.ui.mobile.compose.LocalLiveColors
+import com.v2ray.ang.ui.mobile.compose.Themed
+import com.v2ray.ang.ui.mobile.compose.liveBackground
+import com.v2ray.ang.ui.mobile.main.AutoTierMode
 import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.ui.mobile.main.MainUiState
+import com.v2ray.ang.ui.mobile.main.PlayerPhase
+import com.v2ray.ang.ui.mobile.main.PlayerState
+import com.v2ray.ang.ui.mobile.main.resolvePlayerState
+import com.v2ray.ang.ui.mobile.subscriptions.AdapteAddSheet
+import com.v2ray.ang.ui.mobile.subscriptions.AutoIntroSheet
+import com.v2ray.ang.ui.mobile.subscriptions.ManualCreateScreen
 import com.v2ray.ang.vm.MainViewModel
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+private const val TIER_POLL_MS = 2_000L
+private const val LIST_DELAY_MS = 300L
+private const val SERVICE_ANSWER_MS = 700L
 
 @Composable
 fun MainScreen(
     mainViewModel: MainViewModel,
     onAction: (MainAction) -> Unit,
     onNavigate: (MainDestination) -> Unit,
+    showServersRequested: Boolean = false,
+    onServersShown: () -> Unit = {},
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     var diagnostics by rememberSaveable { mutableStateOf(false) }
-    if (diagnostics) {
-        DiagnosticsScreen(mainViewModel, uiState) { diagnostics = false }
-        return
+    var showSearch by rememberSaveable { mutableStateOf(false) }
+    var showList by rememberSaveable { mutableStateOf(false) }
+    // The active server is shown once per app opening. The player has no list, so the first opened list does it.
+    var revealOnList by rememberSaveable { mutableStateOf(false) }
+    val screens = rememberSaveableStateHolder()
+    val activity = LocalActivity.current
+    var started by remember { mutableStateOf(false) }
+    val currentDiagnostics by rememberUpdatedState(diagnostics)
+    val currentShowSearch by rememberUpdatedState(showSearch)
+    val currentShowList by rememberUpdatedState(showList)
+
+    LifecycleStartEffect(mainViewModel) {
+        started = true
+        val visible = !currentDiagnostics
+        val fromBackground = (activity?.application as? AngApplication)?.consumeMainReveal() == true
+        if (visible && fromBackground && !(currentShowList && currentShowSearch)) {
+            mainViewModel.onAppOpened()
+            revealOnList = !currentShowList
+        }
+        mainViewModel.setMainVisible(visible)
+        onStopOrDispose {
+            started = false
+            if (activity?.isChangingConfigurations != true) mainViewModel.setMainVisible(false)
+        }
     }
-    val groups = uiState.groups
+    LaunchedEffect(showServersRequested) {
+        if (!showServersRequested) return@LaunchedEffect
+        diagnostics = false
+        if (!showList) {
+            showList = true
+            if (revealOnList) mainViewModel.onAppOpened()
+            revealOnList = false
+        }
+        onServersShown()
+    }
+    LaunchedEffect(diagnostics) {
+        if (started) mainViewModel.setMainVisible(!diagnostics)
+    }
+
+    ServerColors(mainViewModel)
+    if (diagnostics) {
+        Themed { DiagnosticsScreen(mainViewModel, uiState) { diagnostics = false } }
+    } else {
+        screens.SaveableStateProvider("main") {
+            MainScreenContent(
+                mainViewModel = mainViewModel,
+                uiState = uiState,
+                showList = showList,
+                onShowListChange = { show ->
+                    showList = show
+                    if (show && revealOnList) mainViewModel.onAppOpened()
+                    revealOnList = false
+                },
+                showSearch = showSearch,
+                onShowSearchChange = { showSearch = it },
+                onDiagnostics = { diagnostics = true },
+                onAction = onAction,
+                onNavigate = onNavigate,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MainScreenContent(
+    mainViewModel: MainViewModel,
+    uiState: MainUiState,
+    showList: Boolean,
+    onShowListChange: (Boolean) -> Unit,
+    showSearch: Boolean,
+    onShowSearchChange: (Boolean) -> Unit,
+    onDiagnostics: () -> Unit,
+    onAction: (MainAction) -> Unit,
+    onNavigate: (MainDestination) -> Unit,
+) {
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
-    val isRunning = uiState.isRunning
     val active = uiState.activeProfile
     val lifecycle = LocalLifecycleOwner.current
     LaunchedEffect(lifecycle, active?.guid) {
         if (active == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            kotlinx.coroutines.delay(400)
+            delay(400)
             while (true) {
                 mainViewModel.testCurrentServerRealPing(automatic = true)
-                kotlinx.coroutines.delay(30_000)
+                delay(30_000)
             }
         }
     }
-    val displayText = when (val status = uiState.status) {
-        MainStatus.Connected -> stringResource(R.string.connection_test_pending)
-        is MainStatus.ConnectionTest -> if (status.result.delayMillis >= 0) {
-            stringResource(R.string.server_test_delay_value, status.result.delayMillis)
-        } else stringResource(R.string.diag_error)
-        else -> mainViewModel.formatStatus(status)
-    }
-    val selectedGuid = active?.guid ?: uiState.selectedGuid
-    val doubleColumnDisplay = uiState.doubleColumnDisplay
-    val confirmRemove = uiState.confirmRemove
-    val shareQRCodeBitmap = uiState.shareQRCodeBitmap
+    val player = rememberPlayerState(mainViewModel, uiState)
+    val hintAllowed = !showList && (player.phase == PlayerPhase.OFF || player.phase == PlayerPhase.CONNECTED)
+    val hint = rememberModeHint(player.mode.takeIf { hintAllowed })
 
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val sheet = rememberListSheetState(showList)
+    LaunchedEffect(showList) { sheet.follow(showList) }
+    val setList: (Boolean) -> Unit = { open ->
+        if (!open && showSearch) {
+            onAction(MainAction.Search(""))
+            onShowSearchChange(false)
+        }
+        if (open != showList) onShowListChange(open)
+    }
+    // The gesture outlives many recompositions, so it must not keep the first version of this.
+    val latestSetList by rememberUpdatedState(setList)
+    val flight = rememberModeFlight(player.mode, player.name, enabled = !showList && !sheet.cover.isEmpty)
+    // Composing the list takes long, so it is ready before the first tap but after the first frames.
+    var listWanted by remember { mutableStateOf(showList) }
+    LaunchedEffect(uiState.serversVersion > 0) {
+        if (uiState.serversVersion == 0L || listWanted) return@LaunchedEffect
+        delay(LIST_DELAY_MS)
+        listWanted = true
+    }
     val scope = rememberCoroutineScope()
-    var showSearch by rememberSaveable { mutableStateOf(false) }
-    val searchQuery = uiState.searchQuery
-    var showDelAllConfirm by remember { mutableStateOf(false) }
-    var showDelDuplicateConfirm by remember { mutableStateOf(false) }
-    var showDelInvalidConfirm by remember { mutableStateOf(false) }
-    var showSubscriptionUpdateDialog by remember { mutableStateOf(false) }
-    var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
-        mutableStateOf<ServerDeleteTarget?>(null)
-    }
+    val screens = rememberSaveableStateHolder()
+    var cardGuid by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
+    var showManualCreate by rememberSaveable { mutableStateOf(false) }
+    val stringListSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
+    var autoIntroIds by rememberSaveable(stateSaver = stringListSaver) { mutableStateOf<List<String>>(emptyList()) }
+    var autoIntroNames by rememberSaveable(stateSaver = stringListSaver) { mutableStateOf<List<String>>(emptyList()) }
 
-    var shareTarget by remember { mutableStateOf<Triple<String, ProfileItem, Boolean>?>(null) }
-    val removeServer: (String, String) -> Unit = { guid, profileName ->
-        if (confirmRemove) {
-            showRemoveConfirm = ServerDeleteTarget(guid, profileName)
+    val handleAction: (MainAction) -> Unit = { action ->
+        if (action == MainAction.RequestEnableAutoTiers) {
+            scope.launch {
+                val proposed = mainViewModel.loadProposedAutoTierGroups()
+                if (proposed.isNotEmpty()) {
+                    autoIntroIds = proposed.map { it.first }
+                    autoIntroNames = proposed.map { it.second }
+                } else {
+                    onAction(MainAction.ConfigureAutoTiers)
+                }
+            }
         } else {
-            onAction(MainAction.RemoveServer(guid))
+            onAction(action)
         }
     }
 
-    val pagerState = rememberPagerState(
-        initialPage = 0,
-        pageCount = { groups.size.coerceAtLeast(1) }
-    )
-
-    val activity = LocalActivity.current
-    LifecycleStartEffect(mainViewModel) {
-        mainViewModel.setMainVisible(true)
-        onStopOrDispose {
-            if (activity?.isChangingConfigurations != true) mainViewModel.setMainVisible(false)
-        }
-    }
-
-    var touchingRows by remember { mutableStateOf(false) }
-    val target = uiState.locateTarget
-    val blocked = touchingRows || showSearch || drawerState.targetValue == DrawerValue.Open ||
-        showDelAllConfirm || showDelDuplicateConfirm || showDelInvalidConfirm || showSubscriptionUpdateDialog ||
-        showRemoveConfirm != null || shareTarget != null || shareQRCodeBitmap != null
-    val groupIds = groups.map { it.id }
-    LaunchedEffect(target, uiState.locateVersion, groupIds, blocked, uiState.selectedGroupId, uiState.following) {
-        if (groups.isEmpty()) return@LaunchedEffect
-        if (target != null) {
-            if (blocked) return@LaunchedEffect
-            val index = groupIds.indexOf(target.groupId)
-            if (index < 0) return@LaunchedEffect
-            // A previous programmatic scroll may still be unwinding. Only user input opts out.
-            pagerState.animateScrollToPage(index)
-            if (mainViewModel.uiState.value.locateTarget === target && pagerState.settledPage == index &&
-                mainViewModel.uiState.value.selectedGroupId != target.groupId) {
-                onAction(MainAction.SelectGroup(target.groupId))
-            }
-        } else if (!touchingRows && !uiState.following && !pagerState.isScrollInProgress) {
-            val index = groupIds.indexOf(uiState.selectedGroupId)
-            if (index >= 0 && pagerState.settledPage != index) pagerState.scrollToPage(index)
-        }
-    }
-
-    val latestGroups by rememberUpdatedState(groups)
-    // Height of the floating connection bar, so the server lists can scroll clear of it.
-    var bottomBarHeightPx by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.settledPage }
-            .drop(1)
-            .collect { page ->
-                val currentGroups = latestGroups
-                val state = mainViewModel.uiState.value
-                if (page in currentGroups.indices && state.locateTarget == null && !state.following &&
-                    currentGroups[page].id != state.selectedGroupId) {
-                    mainViewModel.browseServers()
-                    onAction(MainAction.SelectGroup(currentGroups[page].id))
-                }
-            }
-    }
-
-    MainDialogs(
-        showDelAllConfirm = showDelAllConfirm,
-        onDismissDelAll = { showDelAllConfirm = false },
-        onConfirmDelAll = { showDelAllConfirm = false; onAction(MainAction.RemoveAllServers) },
-        showDelDuplicateConfirm = showDelDuplicateConfirm,
-        onDismissDelDuplicate = { showDelDuplicateConfirm = false },
-        onConfirmDelDuplicate = { showDelDuplicateConfirm = false; onAction(MainAction.RemoveDuplicateServers) },
-        showDelInvalidConfirm = showDelInvalidConfirm,
-        onDismissDelInvalid = { showDelInvalidConfirm = false },
-        onConfirmDelInvalid = { showDelInvalidConfirm = false; onAction(MainAction.RemoveInvalidServers) },
-        showRemoveConfirm = showRemoveConfirm,
-        onDismissRemove = { showRemoveConfirm = null },
-        onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) }
-    )
-
-    if (shareTarget != null) {
-        val (guid, profile, more) = shareTarget!!
-        ShareMethodDialog(
-            guid = guid,
-            profile = profile,
-            more = more,
-            onDismiss = { shareTarget = null },
-            onAction = onAction,
-            onRemove = removeServer,
-        )
-    }
-    if (shareQRCodeBitmap != null) {
-        QRCodeDialog(bitmap = shareQRCodeBitmap, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
-    }
-    if (showSubscriptionUpdateDialog) {
-        SubscriptionUpdateDialog(
-            onLoadingStateChanged = { loading -> mainViewModel.setLoading(loading) },
-            onUpdated = {
-                onAction(MainAction.RefreshGroups)
-                mainViewModel.refreshSelectedGuid()
-            },
-            onDismiss = { showSubscriptionUpdateDialog = false }
-        )
-    }
-
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            MainDrawerContent(
-                drawerState = drawerState,
-                onNavigate = { route ->
-                    scope.launch { drawerState.close() }
-                    onNavigate(route)
-                }
+    if (showManualCreate) {
+        Themed {
+            ManualCreateScreen(
+                onSelectConfigType = { configType ->
+                    showManualCreate = false
+                    onAction(MainAction.ImportManually(configType))
+                },
+                onCreateSubscription = {
+                    showManualCreate = false
+                    onAction(MainAction.CreateSubscription)
+                },
+                onBackClick = { showManualCreate = false },
             )
         }
+        return
+    }
+
+    if (showAdd) Themed {
+        AdapteAddSheet(
+            onPasteClipboard = { onAction(MainAction.ImportClipboard) },
+            onScanQr = { onAction(MainAction.ImportQRcode) },
+            onChooseFile = { onAction(MainAction.ImportConfigLocal) },
+            onCreateManually = { showManualCreate = true },
+            onDismiss = { showAdd = false },
+        )
+    }
+    if (autoIntroIds.isNotEmpty() && autoIntroNames.isNotEmpty()) {
+        Themed {
+            AutoIntroSheet(
+                proposedGroupIds = autoIntroIds,
+                proposedGroupNames = autoIntroNames,
+                onEnable = { ids -> onAction(MainAction.EnableAutoTiers(ids)) },
+                onChangeOrder = { onAction(MainAction.ConfigureAutoTiers) },
+                onDismiss = {
+                    autoIntroIds = emptyList()
+                    autoIntroNames = emptyList()
+                },
+            )
+        }
+    }
+
+    val colors = LocalLiveColors.current
+    CompositionLocalProvider(
+        LocalTextStyle provides LocalTextStyle.current.copy(letterSpacing = 0.sp),
+        LocalContentColor provides MaterialTheme.colorScheme.onSurface
     ) {
-        Scaffold(
-            contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
-            topBar = {
-                MainTopBar(
-                    onDiagnostics = { diagnostics = true },
-                    byLatency = uiState.byLatency,
-                    onToggleLatency = mainViewModel::toggleLatencyOrder,
-                    canTestGroup = !uiState.isTesting && uiState.selectedGroupId.isNotEmpty(),
-                    onTestGroup = { tcp -> mainViewModel.testReport(uiState.selectedGroupId, tcp) },
-                    isLoading = isLoading,
-                    showSearch = showSearch,
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = { onAction(MainAction.Search(it)) },
-                    onSearchClose = {
-                        onAction(MainAction.Search(""))
-                        showSearch = false
-                    },
-                    onSearchToggle = { show: Boolean ->
-                        if (show) mainViewModel.browseServers()
-                        showSearch = show
-                    },
-                    onMenuClick = { scope.launch { drawerState.open() } },
-                    onAction = onAction,
-                    onMoreMenuAction = { action ->
-                        when (action) {
-                            MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
-                            MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
-                            MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
-                            MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
-                            MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                            MainMoreMenuAction.LocateSelected -> {
-                                showSearch = false
-                                onAction(MainAction.LocateSelectedServer)
-                            }
-                            MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
-                            MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
-                            MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
-                            MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
-                            MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
-                        }
-                    }
-                )
-            },
-            floatingActionButton = {},
-        ) { innerPadding ->
-            val layoutDirection = LocalLayoutDirection.current
-            val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
-
-            Box(Modifier.fillMaxSize()) {
-                if (groups.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            // No bottom padding: the lists run behind the floating connection bar.
-                            .padding(
-                                start = innerPadding.calculateStartPadding(layoutDirection),
-                                top = innerPadding.calculateTopPadding(),
-                                end = innerPadding.calculateEndPadding(layoutDirection)
-                            )
-                    ) {
-                        if (groups.size > 1) {
-                            GroupTabBar(
-                                groups = groups,
-                                selectedTabIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex),
-                                mainViewModel = mainViewModel,
-                                onTabClick = { targetIndex ->
-                                    mainViewModel.browseServers()
-                                    scope.launch {
-                                        pagerState.navigateToPageOptimized(
-                                            targetPage = targetIndex,
-                                            animateAdjacentPage = true
-                                        )
-                                    }
-                                }
-                            )
-                        }
-
-                        HorizontalPager(
-                            state = pagerState,
-                            modifier = Modifier.fillMaxSize().pointerInput(mainViewModel) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                    touchingRows = true
-                                    try {
-                                        val state = mainViewModel.uiState.value
-                                        if (state.following || state.locateTarget != null) mainViewModel.browseServers()
-                                        var dragged = false
-                                        do {
-                                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                            if (!dragged && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                                dragged = true
-                                                mainViewModel.browseServers()
-                                            }
-                                        } while (change.pressed)
-                                    } finally {
-                                        touchingRows = false
-                                    }
-                                }
-                            },
-                            userScrollEnabled = true,
-                            beyondViewportPageCount = 1,
-                            key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
-                        ) { page ->
-                            val group = groups.getOrNull(page) ?: return@HorizontalPager
-
-                            GroupPagerPage(
-                                groupId = group.id,
-                                mainViewModel = mainViewModel,
-                                selectedGuid = selectedGuid,
-                                byLatency = uiState.byLatency,
-                                latencyRevision = uiState.latencyRevision,
-                                freezeOrder = touchingRows || pagerState.isScrollInProgress || uiState.isTesting ||
-                                    uiState.following || target != null,
-                                locateVersion = uiState.locateVersion,
-                                locateTarget = uiState.locateTarget?.takeIf {
-                                    !blocked && bottomBarHeightPx > 0 && group.id == uiState.selectedGroupId && page == pagerState.settledPage &&
-                                        !pagerState.isScrollInProgress
-                                },
-                                doubleColumnDisplay = doubleColumnDisplay,
-                                searchQuery = searchQuery,
-                                onSelectServer = { guid ->
-                                    mainViewModel.browseServers()
-                                    onAction(MainAction.SelectServer(guid))
-                                },
-                                onEditServer = { guid, profile -> onAction(MainAction.EditServer(guid, profile)) },
-                                onShareServer = { guid, profile ->
-                                    shareTarget = Triple(guid, profile, false)
-                                },
-                                onMoreServer = { guid, profile ->
-                                    shareTarget = Triple(guid, profile, true)
-                                },
-                                onRemoveServer = removeServer,
-                                contentPadding = PaddingValues(
-                                    start = 0.dp,
-                                    top = 0.dp,
-                                    end = 0.dp,
-                                    bottom = bottomBarHeight + 8.dp
-                                )
-                            )
-                        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(mainViewModel) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        mainViewModel.cancelPendingLocate()
                     }
                 }
-                MainBottomBar(
-                    displayText = displayText,
-                    profileName = if (active?.missing == true) {
-                        stringResource(R.string.toast_server_not_found_in_group)
-                    } else active?.name.orEmpty(),
-                    groupName = groups.firstOrNull { it.id.isNotEmpty() && it.id == active?.groupId }?.remarks.orEmpty(),
-                    isRunning = isRunning,
-                    onAction = { action ->
-                        if (action == MainAction.LocateSelectedServer) showSearch = false
-                        onAction(action)
-                    },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .onSizeChanged { bottomBarHeightPx = it.height }
+                .liveBackground(colors) { surface }
+                .sheetRoot(sheet)
+                .sheetDrag(sheet, enabled = listWanted, onReleased = { latestSetList(it) })
+        ) {
+            PlayerScreen(
+                state = player,
+                hint = hint,
+                isLoading = isLoading,
+                onAction = handleAction,
+                onMenu = { onNavigate(MainDestination.Settings) },
+                onAdd = { showAdd = true },
+                onOpenList = { setList(true) },
+                modifier = Modifier.placedWhen { sheet.playerShown },
+                onServerCard = uiState.playerServer(player.phase)?.let { guid -> { cardGuid = guid } },
+                sheet = sheet,
+                flight = flight
+            )
+            if (listWanted || showList) screens.SaveableStateProvider("list") {
+                ServerListScreen(
+                    mainViewModel = mainViewModel,
+                    uiState = uiState,
+                    player = player,
+                    isLoading = isLoading,
+                    open = showList,
+                    sheet = sheet,
+                    showSearch = showSearch,
+                    onShowSearchChange = onShowSearchChange,
+                    onAdd = { showAdd = true },
+                    onClose = { setList(false) },
+                    onDiagnostics = onDiagnostics,
+                    onAction = handleAction,
+                    cardGuid = cardGuid,
+                    onCardChange = { cardGuid = it },
+                    modifier = Modifier.placedWhen { sheet.listShown }
                 )
+            }
+            // Both move in root coordinates, which start at the left in every language.
+            FlyingCover(player, sheet, flight, Modifier.align(AbsoluteAlignment.TopLeft))
+            ModeBadge(flight, sheet, Modifier.align(AbsoluteAlignment.TopLeft))
+        }
+    }
+}
+
+/** The flag of the main screen on its way to the flag of the capsule. Lies above both and never takes touches. */
+@Composable
+private fun FlyingCover(player: PlayerState, sheet: ListSheetState, flight: ModeFlight, modifier: Modifier) {
+    if (sheet.cover.isEmpty) return
+    val side = with(LocalDensity.current) { sheet.cover.width.toDp() }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    FlagCover(
+        name = player.name,
+        phase = player.phase,
+        pinned = player.mode.isPinned,
+        visible = sheet.coverShown,
+        atRest = sheet.atPlayer,
+        round = { sheet.fold },
+        flagCode = player.flagCode,
+        modifier = modifier
+            .placedWhen { sheet.coverShown }
+            .size(side)
+            .graphicsLayer {
+                val place = sheet.flagPlace(CAPSULE_FLAG_INSET.toPx(), CAPSULE_FLAG_FACE.toPx(), rtl)
+                translationX = place.center.x - size.width / 2
+                translationY = place.center.y - size.height / 2
+                val zoom = place.width / sheet.cover.width * flight.coverScale
+                scaleX = zoom
+                scaleY = zoom
+                rotationZ = flight.coverTurn
+                // Hands over to the exact flag of the capsule.
+                alpha = sheet.coverAlpha
+            }
+    )
+}
+
+/**
+ * Gray while the VPN is off, then the flag of the running server. A connection attempt keeps the colors.
+ * Also follows the service while another screen of the app covers this one, because that screen has the same colors.
+ */
+@Composable
+private fun ServerColors(mainViewModel: MainViewModel) {
+    LaunchedEffect(mainViewModel) {
+        var settled = false
+        mainViewModel.uiState
+            .map { state ->
+                val active = state.activeProfile
+                Triple(
+                    state.isRunning,
+                    state.isConnecting,
+                    active?.let { it.name to ExitCountryStore.resolveFlagCode(it.name, it.exitCountry) }
+                )
+            }
+            .distinctUntilChanged()
+            .collectLatest { (running, connecting, active) ->
+                if (connecting) return@collectLatest
+                if (running) {
+                    if (active != null && active.first.isNotEmpty()) AppColors.showServer(active.first, active.second)
+                } else {
+                    // A new screen knows nothing until the service answers. Do not flash gray in between.
+                    if (!settled) delay(SERVICE_ANSWER_MS)
+                    AppColors.showOff()
+                }
+                settled = true
+            }
+    }
+}
+
+@Composable
+private fun rememberPlayerState(mainViewModel: MainViewModel, uiState: MainUiState): PlayerState {
+    val mode by mainViewModel.autoTierMode.collectAsStateWithLifecycle()
+    val canReplacePinned by mainViewModel.canReplacePinned.collectAsStateWithLifecycle()
+    val profile by mainViewModel.playerProfile.collectAsStateWithLifecycle()
+    LaunchedEffect(mainViewModel, uiState.selectedGuid, uiState.serversVersion) {
+        // Version zero means that the groups were not read yet.
+        if (uiState.serversVersion > 0) mainViewModel.loadPlayerProfile(uiState.selectedGuid)
+    }
+    val tier = rememberTierStatus(mainViewModel, uiState.isRunning, mode)
+    return remember(uiState, profile, mode, tier, canReplacePinned) {
+        resolvePlayerState(uiState, profile, mode, tier, canReplacePinned)
+    }
+}
+
+/** Asks the daemon what failover is doing. A reply kept from an earlier visit says nothing about now. */
+@Composable
+private fun rememberTierStatus(mainViewModel: MainViewModel, running: Boolean, mode: AutoTierMode?): TierStatus? {
+    val state by mainViewModel.tierState.collectAsStateWithLifecycle()
+    var visitStartedAt by remember { mutableStateOf<Long?>(null) }
+    val lifecycle = LocalLifecycleOwner.current
+    val poll = running && (mode == AutoTierMode.AUTO || mode == AutoTierMode.PINNED)
+    LaunchedEffect(lifecycle, poll) {
+        if (!poll) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            visitStartedAt = SystemClock.elapsedRealtime()
+            try {
+                while (true) {
+                    mainViewModel.requestHistory()
+                    delay(TIER_POLL_MS)
+                }
+            } finally {
+                visitStartedAt = null
             }
         }
     }
+    val since = visitStartedAt ?: return null
+    return state.status?.takeIf { it.respondedAtElapsedMs >= since }
 }

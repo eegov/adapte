@@ -1,0 +1,64 @@
+name: Build unsigned Adapté APKs
+
+on:
+  push:
+    branches: ['release/**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: '30.0.16248370'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v4
+        with:
+          log-accepted-android-sdk-licenses: false
+          cmdline-tools-version: '14742923'
+          packages: 'platforms;android-37.1 build-tools;37.0.0 platform-tools'
+
+      - name: Build HEV from the pinned submodule
+        run: |
+          echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=0 --install "ndk;$NDK_VERSION"
+          export NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          bash compile-hevtun.sh
+          cp -r libs V2rayNG/app/
+
+      - name: Download the AAR for the exact core revision
+        run: |
+          tag=$(git -C AndroidLibXrayLite describe --tags --exact-match HEAD)
+          curl --fail --location --retry 3 "https://github.com/2dust/AndroidLibXrayLite/releases/download/$tag/libv2ray.aar" \
+            --output V2rayNG/app/libs/libv2ray.aar
+
+      - name: Assemble unsigned Play Store APKs
+        working-directory: V2rayNG
+        run: |
+          # Refreshes the license list packed into the APK, a separate run as in build.yml.
+          bash gradlew :app:licensePlaystoreReleaseReport -PNDK_VERSION="$NDK_VERSION"
+          bash gradlew :app:assemblePlaystoreRelease -PNDK_VERSION="$NDK_VERSION" '-PABI_FILTERS=arm64-v8a;armeabi-v7a'
+          cd app/build/outputs/apk/playstore/release
+          for abi in arm64-v8a armeabi-v7a; do
+            for lib in libhev-socks5-tunnel.so libhevsockstun.so libgojni.so; do
+              unzip -tq Adapte_*_"$abi".apk "lib/$abi/$lib"
+            done
+            unzip -p Adapte_*_"$abi".apk assets/open_source_licenses.html | grep -i compose > /dev/null
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Adapte-unsigned
+          path: V2rayNG/app/build/outputs/apk/playstore/release/Adapte_*.apk
+          if-no-files-found: error

@@ -1,10 +1,15 @@
 package com.v2ray.ang.handler
 
+import android.util.Log
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.util.JsonUtil
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mockStatic
 
 class AutoTierSettingsTest {
     private fun decode(json: String?, legacy: () -> Collection<String>) =
@@ -21,6 +26,56 @@ class AutoTierSettingsTest {
     }
 
     private val groups = listOf("home", "mobile")
+
+    private fun bindStorage(settings: AutoTierSettings?) = mutableMapOf<String, String>().also { values ->
+        if (settings != null) values[AppConfig.PREF_AUTO_TIER_SETTINGS] = JsonUtil.toJson(settings)
+        MmkvTestStorage.resetAndBind(settingsValues = values)
+    }
+
+    @Test
+    fun missingOrNullPauseInOlderJsonMeansAuto() {
+        for (json in listOf(
+            """{"groupIds":["home","mobile"],"ordered":true}""",
+            """{"groupIds":["home","mobile"],"ordered":true,"paused":null}"""
+        )) {
+            val settings = decode(json) { emptySet() }
+            assertFalse(settings.paused)
+            assertTrue(settings.enabled)
+        }
+        val pinned = AutoTierSettings(groupIds = groups, paused = true)
+        assertEquals(pinned, decode(JsonUtil.toJson(pinned)) { emptySet() })
+        assertFalse(pinned.enabled)
+    }
+
+    @Test
+    fun savingTheAutoTierScreenKeepsThePause() {
+        bindStorage(AutoTierSettings(groupIds = groups, paused = true))
+        val draft = AutoTierSettings(intervalSeconds = 45).draft()
+        val edited = requireNotNull(AutoTierSettings.fromDraft(groups.reversed(), draft))
+        val saved = AutoTierSettings.saveDraft(edited)
+        assertEquals(edited.copy(paused = true), saved)
+        assertEquals(saved, AutoTierSettings.load())
+    }
+
+    @Test
+    fun pauseChangesNothingElseAndReturnsToAuto() {
+        val original = AutoTierSettings(14, 2, 8, 45, 600, 32, groups.reversed())
+        bindStorage(original)
+        assertEquals(original.copy(paused = true), AutoTierSettings.setPaused(true))
+        assertEquals(original.copy(paused = true), AutoTierSettings.load())
+        AutoTierSettings.setPaused(false)
+        assertEquals(original, AutoTierSettings.load())
+    }
+
+    @Test
+    fun pauseDoesNotOverwriteEmptyOrUnreadableSettings() {
+        for (stored in listOf(null, """{"timeoutSeconds":5}""")) {
+            val values = bindStorage(null)
+            if (stored != null) values[AppConfig.PREF_AUTO_TIER_SETTINGS] = stored
+            mockStatic(Log::class.java).use { assertFalse(AutoTierSettings.setPaused(true).paused) }
+            assertEquals(stored, values[AppConfig.PREF_AUTO_TIER_SETTINGS])
+        }
+    }
 
     @Test
     fun previousGroupSelectionKeepsOriginalDefaults() {

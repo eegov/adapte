@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_dav_invalid">Enter a valid WebDAV URL without a username or password.</string>
+    <string name="adapte_dav_https">Use HTTPS for WebDAV outside your home network.</string>
+    <string name="adapte_dav_warning">HTTP does not encrypt backups. Anyone on this network can see your password and server details. Away from home, they may be sent to someone else’s network.</string>
+    <string name="adapte_dav_continue">Continue</string>
+    <string name="adapte_dav_save_failed">Could not save WebDAV settings. Try again.</string>
+</resources>

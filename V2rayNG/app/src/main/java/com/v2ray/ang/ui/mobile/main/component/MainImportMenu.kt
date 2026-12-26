@@ -62,13 +62,6 @@ internal fun serverMenuActions(
 }
 
 @Composable
-fun ImportMenuContent(onAction: (MainAction) -> Unit) = AppDropdownMenuItems(
-    items = ImportMenuAction.entries,
-    labelRes = { it.labelRes },
-    onSelected = { onAction(it.action) }
-)
-
-@Composable
 fun MoreMenuContent(byLatency: Boolean = false, onSelected: (MainMoreMenuAction) -> Unit) = AppDropdownMenuItems(
     items = MainMoreMenuAction.entries.filterNot { byLatency && it == MainMoreMenuAction.SortByTestResults },
     labelRes = { it.labelRes },

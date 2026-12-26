@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subs_empty_note">Các gói đăng ký của bạn sẽ xuất hiện ở đây.</string>
+    <string name="subs_update_all">Cập nhật tất cả</string>
+    <string name="subs_update_selective">Cập nhật theo lựa chọn…</string>
+    <string name="sub_manual_subtitle">Thêm thủ công</string>
+    <string name="sub_update_disabled_subtitle">Đã tắt cập nhật</string>
+    <string name="sub_updated_today_at">Hôm nay lúc %1$s</string>
+    <string name="sub_updated_yesterday_at">Hôm qua lúc %1$s</string>
+    <string name="sub_updated_all_today_at">Đã cập nhật hôm nay lúc %1$s</string>
+    <string name="sub_updated_all_yesterday_at">Đã cập nhật hôm qua lúc %1$s</string>
+    <string name="sub_updated_all_on">Đã cập nhật lúc %1$s</string>
+
+    <string name="sub_fallback_title">Đăng ký</string>
+    <string name="sub_manual_note">Các máy chủ do bạn tự thêm.</string>
+    <string name="sub_name_section">Tên</string>
+    <string name="sub_name_from_sub">Lấy từ gói đăng ký</string>
+    <string name="sub_provider_named">Nhà cung cấp đặt là “%1$s”</string>
+    <string name="sub_custom_name">Tên tự đặt</string>
+    <string name="sub_not_set_neuter">Chưa đặt</string>
+    <string name="sub_any_value">Bất kỳ</string>
+    <string name="sub_default_value">Mặc định</string>
+    <string name="sub_url_hidden">Đã ẩn</string>
+    <string name="sub_headers_set">Đã đặt</string>
+    <string name="sub_from_provider">Từ nhà cung cấp</string>
+    <string name="sub_update_now">Cập nhật ngay</string>
+    <string name="sub_update_section">Cập nhật</string>
+    <string name="sub_auto_update_title">Tự động cập nhật</string>
+    <string name="sub_update_interval">Chu kỳ, phút</string>
+    <string name="sub_filter_section">Máy chủ cần lấy</string>
+    <string name="sub_filter_include_title">Tên chứa</string>
+    <string name="sub_filter_exclude_title">Tên không chứa</string>
+    <string name="sub_advanced_title">Nâng cao</string>
+    <string name="sub_advanced_sub">Liên kết, tiêu đề, chuỗi</string>
+    <string name="sub_advanced_section_request">Yêu cầu</string>
+    <string name="sub_advanced_url">Liên kết</string>
+    <string name="sub_advanced_headers">Tiêu đề</string>
+    <string name="sub_allow_http">Cho phép HTTP</string>
+    <string name="sub_allow_http_sub">Không mã hóa nên liên kết có thể bị thấy</string>
+    <string name="sub_advanced_section_servers">Máy chủ</string>
+    <string name="sub_advanced_regex">Biểu thức chính quy</string>
+    <string name="sub_proxy_chain_no_auto">Tự động không hoạt động với chuỗi</string>
+    <string name="sub_create_server">Tạo máy chủ</string>
+    <string name="sub_delete">Xóa đăng ký</string>
+    <string name="sub_delete_confirm_title">Xóa đăng ký?</string>
+    <string name="sub_delete_confirm_note">Các máy chủ của gói này cũng sẽ bị xóa khỏi danh sách.</string>
+    <string name="sub_share_show_qr">Hiển thị mã QR</string>
+    <string name="sub_share_copy_link">Sao chép liên kết</string>
+
+    <string name="sub_info_traffic_of">%1$s / %2$s</string>
+    <string name="sub_info_traffic_unlimited">%1$s, không giới hạn</string>
+    <string name="sub_info_expiry_until">đến %1$s</string>
+    <string name="sub_info_expired">đã hết hạn</string>
+    <plurals name="sub_info_days_left">
+        <item quantity="other">còn %1$d ngày</item>
+    </plurals>
+    <string name="sub_info_traffic_label">Lưu lượng</string>
+    <string name="sub_info_expiry_label">Thời hạn</string>
+    <string name="sub_info_support">Hỗ trợ</string>
+    <string name="sub_info_web_page">Trang đăng ký</string>
+    <string name="sub_info_open_settings">Cài đặt đăng ký</string>
+    <string name="sub_new_announcement">Thông báo mới</string>
+
+    <string name="add_sheet_title">Thêm</string>
+    <string name="add_paste_clipboard">Dán từ khay nhớ tạm</string>
+    <string name="add_paste_clipboard_sub">Liên kết đăng ký hoặc máy chủ</string>
+    <string name="add_scan_qr">Quét mã QR</string>
+    <string name="add_choose_file">Chọn tệp</string>
+    <string name="add_create_manually">Tạo thủ công</string>
+    <string name="add_create_manually_sub">VLESS, Hysteria2 và loại khác</string>
+
+    <string name="manual_section_server">Máy chủ</string>
+    <string name="manual_section_multi">Nhiều máy chủ</string>
+    <string name="manual_policy_group">Nhóm chính sách</string>
+    <string name="manual_policy_group_sub">Tự chọn máy chủ trong danh sách</string>
+    <string name="manual_proxy_chain">Chuỗi</string>
+    <string name="manual_proxy_chain_sub">Chuyển tiếp qua một máy chủ khác</string>
+    <string name="manual_section_subscription">Đăng ký</string>
+    <string name="manual_subscription_or_group">Đăng ký hoặc nhóm</string>
+    <string name="manual_subscription_or_group_sub">Nhập liên kết hoặc tên nhóm thủ công</string>
+
+    <string name="auto_intro_title">Bật Tự động?</string>
+    <string name="auto_intro_note">Nếu máy chủ gặp lỗi, Adapté tự tìm máy chủ khác hoạt động. Thứ tự kiểm tra: %1$s.</string>
+    <string name="auto_intro_enable">Bật</string>
+    <string name="auto_intro_change_order">Đổi thứ tự</string>
+
+    <string name="auto_screen_note">Nếu máy chủ gặp lỗi, Adapté tự tìm máy chủ khác. Các gói đăng ký được kiểm tra từ trên xuống dưới.</string>
+    <string name="auto_enabled_title">Đã bật</string>
+    <string name="auto_no_eligible_groups">Không có gói đăng ký phù hợp cho Tự động</string>
+    <string name="auto_order_section">Thứ tự đăng ký</string>
+    <string name="auto_group_primary">Chính</string>
+    <string name="auto_group_backup">Dự phòng</string>
+    <string name="auto_group_unused">Không dùng</string>
+    <string name="auto_chain_not_supported">Không hoạt động với chuỗi</string>
+    <string name="auto_move_up_desc">Đưa lên trên: %1$s</string>
+    <string name="auto_main_button_section">Nút trên màn hình chính</string>
+    <string name="auto_button_pinned_sub">Giữ nguyên máy chủ ngay cả khi không phản hồi</string>
+    <string name="auto_fine_tuning_title">Tinh chỉnh</string>
+    <string name="auto_fine_tuning_sub">Tần suất kiểm tra và tốc độ</string>
+    <string name="auto_fine_tuning_note">Thường không cần thay đổi.</string>
+    <string name="auto_fine_interval">Kiểm tra kết nối mỗi, giây</string>
+    <string name="auto_fine_retry">Thử tìm lại sau, giây</string>
+    <string name="auto_fine_timeout">Chờ phản hồi, giây</string>
+    <string name="auto_fine_recovery">Kiểm tra gói chính mỗi, giây</string>
+    <string name="auto_fine_download">So sánh máy chủ mỗi, giây</string>
+    <string name="auto_fine_speed">Tốc độ tối thiểu, KiB/s</string>
+    <string name="auto_fine_reset">Khôi phục mặc định</string>
+    <string name="auto_fine_reset_done">Đã khôi phục giá trị mặc định</string>
+</resources>

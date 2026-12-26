@@ -2,9 +2,13 @@ package com.v2ray.ang.core
 
 import android.content.Context
 import android.text.TextUtils
+import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.google.gson.JsonParseException
+import com.google.gson.Strictness
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.R
 import com.v2ray.ang.dto.ConfigResult
 import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.dto.V2rayConfig
@@ -25,6 +29,7 @@ import com.v2ray.ang.util.PackageUidResolver
 import com.v2ray.ang.util.Utils
 
 object CoreConfigManager {
+    private val outboundJson by lazy { GsonBuilder().setStrictness(Strictness.STRICT).create() }
     private var initConfigCache: String? = null
     private var initConfigCacheWithTun: String? = null
 
@@ -44,7 +49,7 @@ object CoreConfigManager {
             if (configContext.isCustom) {
                 return buildV2rayCustomConfig(configContext)
             }
-            return toConfigResult(configContext, buildUnifiedConfig(configContext))
+            return buildUnifiedConfig(configContext, forSpeedtest = false)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
             return ConfigResult(
@@ -71,10 +76,7 @@ object CoreConfigManager {
             if (configContext.isCustom) {
                 return buildV2rayCustomConfig(configContext)
             }
-            val v2rayConfig = buildUnifiedConfig(configContext)
-            postProcessForSpeedtest(v2rayConfig)
-
-            return toConfigResult(configContext, v2rayConfig)
+            return buildUnifiedConfig(configContext, forSpeedtest = true)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config for speedtest", e)
             return ConfigResult(
@@ -173,7 +175,7 @@ object CoreConfigManager {
      * The analyzed outbound plan is consumed in order and converted to concrete
      * outbounds before routing, DNS, and runtime extras are assembled.
      */
-    private fun buildUnifiedConfig(configContext: CoreConfigContext): V2rayConfig {
+    private fun buildUnifiedConfig(configContext: CoreConfigContext, forSpeedtest: Boolean): ConfigResult {
         require(configContext.resolvedOutbounds.isNotEmpty()) { "resolvedOutbounds must not be empty for a non-CUSTOM context" }
         val primaryResolvedOutbound = configContext.resolvedOutbounds.first()
 
@@ -189,18 +191,47 @@ object CoreConfigManager {
         val existingTags = v2rayConfig.outbounds.mapTo(mutableSetOf()) { it.tag }
         val policyGroupBalancerTags = mutableMapOf<String, String>()
         val balancerStrategies = mutableListOf<BalancerStrategy>()
+        val groupPrefixes = policyGroupPrefixes(configContext.resolvedOutbounds, existingTags)
 
         // resolvedOutbounds is a single ordered plan: index 0 is primary and must be prepended,
         // the rest are routing outbounds and can be appended.
         configContext.resolvedOutbounds.forEachIndexed { index, spec ->
-            buildOutbounds(
-                resolvedOutbound = spec,
-                prepend = index == 0,
-                existingTags = existingTags,
-                v2rayConfig = v2rayConfig,
-                policyGroupBalancerTags = policyGroupBalancerTags,
-                balancerStrategies = balancerStrategies,
-            )
+            val previousCount = v2rayConfig.outbounds.size
+            val addedCount = try {
+                buildOutbounds(
+                    resolvedOutbound = spec,
+                    groupPrefixes = groupPrefixes,
+                    prepend = index == 0,
+                    existingTags = existingTags,
+                    v2rayConfig = v2rayConfig,
+                    policyGroupBalancerTags = policyGroupBalancerTags,
+                    balancerStrategies = balancerStrategies,
+                )
+                v2rayConfig.outbounds.size - previousCount
+            } catch (_: IllegalArgumentException) {
+                LogUtil.w(AppConfig.TAG, "Invalid outbound settings for profile=${spec.entry.guid}")
+                0
+            }
+            if (index == 0) {
+                val profile = spec.entry.profile
+                val message = when {
+                    profile.configType != EConfigType.PROXYCHAIN && addedCount == 0 -> R.string.adapte_server_invalid
+                    addedCount == 0 -> R.string.adapte_chain_no_servers
+                    profile.configType == EConfigType.PROXYCHAIN &&
+                        addedCount < profile.proxyChainProfileList.orEmpty().size -> R.string.adapte_chain_missing_server
+                    else -> return@forEachIndexed
+                }
+                return ConfigResult(false, configContext.guid, errorMessage = configContext.context.getString(message))
+            }
+        }
+
+        v2rayConfig.routing.balancers = v2rayConfig.routing.balancers?.map { balancer ->
+            val fallback = balancer.fallbackTag
+            if (fallback == null || fallback in existingTags || fallback in AppConfig.BUILTIN_OUTBOUND_TAGS) {
+                return@map balancer
+            }
+            val strategy = balancerStrategies.firstOrNull { it.balancer === balancer } ?: return@map balancer
+            balancer.copy(fallbackTag = strategy.firstMemberTag)
         }
 
         // User routing rules (policyGroupBalancerTags rewrites TAG_PROXY→balancer when main is POLICYGROUP).
@@ -234,7 +265,40 @@ object CoreConfigManager {
         applySpeedDisabled(v2rayConfig)
         resolveOutboundDomainsToHosts(v2rayConfig)
 
-        return v2rayConfig
+        if (forSpeedtest) postProcessForSpeedtest(v2rayConfig)
+        return toConfigResult(configContext, v2rayConfig)
+    }
+
+    private fun chainHopTag(tag: String, index: Int) = "${AppConfig.TAG_PROXY}-$tag-$index"
+
+    private fun policyGroupPrefixes(
+        plan: List<CoreConfigContext.ResolvedOutbound>,
+        existingTags: Set<String>,
+    ): Map<String, String> {
+        val groups = plan.filter { it.resolvedType == CoreResolvedType.POLICYGROUP }
+        if (groups.isEmpty()) return emptyMap()
+
+        val reserved = existingTags.toMutableSet()
+        groups.mapNotNullTo(reserved) { it.entry.profile.policyGroupFallbackTag }
+        MmkvManager.decodeRoutingRulesets()?.filter { it.enabled }?.mapTo(reserved) { it.outboundTag }
+        for (spec in plan) {
+            reserved.add(spec.tag)
+            if (spec.resolvedType == CoreResolvedType.PROXYCHAIN) {
+                for (index in 1 until spec.resolvedEntries.size) reserved.add(chainHopTag(spec.tag, index))
+            }
+        }
+        val prefixes = mutableMapOf<String, String>()
+        var next = 1
+        for (group in groups) {
+            var prefix = "${AppConfig.TAG_PROXY}-${group.tag}-"
+            while (reserved.any { it.startsWith(prefix) } ||
+                prefixes.values.any { it.startsWith(prefix) || prefix.startsWith(it) }
+            ) {
+                prefix = "adapte-group-${next++}-"
+            }
+            prefixes[group.tag] = prefix
+        }
+        return prefixes
     }
 
     /**
@@ -242,6 +306,7 @@ object CoreConfigManager {
      * them to the runtime configuration.
      */
     private fun buildOutbounds(
+        groupPrefixes: Map<String, String>,
         resolvedOutbound: CoreConfigContext.ResolvedOutbound,
         prepend: Boolean,
         existingTags: MutableSet<String>,
@@ -270,6 +335,7 @@ object CoreConfigManager {
             )
 
             CoreResolvedType.POLICYGROUP -> handlePolicyGroupResolvedOutbound(
+                memberTagPrefix = groupPrefixes.getValue(resolvedOutbound.tag),
                 resolvedOutbound = resolvedOutbound,
                 prepend = prepend,
                 existingTags = existingTags,
@@ -316,8 +382,19 @@ object CoreConfigManager {
         v2rayConfig: V2rayConfig,
     ) {
         val chainOutbounds = resolvedOutbound.resolvedEntries
-            .mapNotNull { convertProfile2Outbound(it) }
-            .toMutableList()
+            .mapNotNull { hop ->
+                if (prepend && resolvedOutbound.entry.profile.configType == EConfigType.PROXYCHAIN) {
+                    try {
+                        convertProfile2Outbound(hop)
+                    } catch (_: IllegalArgumentException) {
+                        null
+                    }
+                } else {
+                    val outbound = convertProfile2Outbound(hop)
+                    if (hop.guid == resolvedOutbound.entry.guid && outbound == null) return
+                    outbound
+                }
+            }
         if (chainOutbounds.isEmpty()) {
             LogUtil.w(AppConfig.TAG, "PROXYCHAIN resolved outbound '${resolvedOutbound.tag}' has no valid profiles, skipping")
             return
@@ -338,7 +415,7 @@ object CoreConfigManager {
             if (index == 0) {
                 resolvedOutbound.tag
             } else {
-                "${AppConfig.TAG_PROXY}-${resolvedOutbound.tag}-$index"
+                chainHopTag(resolvedOutbound.tag, index)
             }
         }
         if (chainTags.any { it in existingTags }) {
@@ -368,6 +445,7 @@ object CoreConfigManager {
      * Build and insert a policy-group entry and its balancer metadata.
      */
     private fun handlePolicyGroupResolvedOutbound(
+        memberTagPrefix: String,
         resolvedOutbound: CoreConfigContext.ResolvedOutbound,
         prepend: Boolean,
         existingTags: MutableSet<String>,
@@ -383,7 +461,6 @@ object CoreConfigManager {
             return
         }
 
-        val memberTagPrefix = "${AppConfig.TAG_PROXY}-${resolvedOutbound.tag}-"
         val membersToAdd = mutableListOf<V2rayConfig.OutboundBean>()
         memberPairs.forEachIndexed { index, (outbound, profile) ->
             val memberTag = "$memberTagPrefix${index + 1}-${profile.remarks.trim()}"
@@ -412,13 +489,16 @@ object CoreConfigManager {
         val balancerTag = if (resolvedOutbound.tag == AppConfig.TAG_PROXY) {
             AppConfig.TAG_BALANCER
         } else {
-            "${AppConfig.TAG_BALANCER_PRE}-${resolvedOutbound.tag}"
+            // A group named "main" must not share the balancer of the selected group.
+            "${AppConfig.TAG_BALANCER_PRE}-${resolvedOutbound.tag}".takeIf { it != AppConfig.TAG_BALANCER }
+                ?: "${AppConfig.TAG_BALANCER_PRE}/${resolvedOutbound.tag}"
         }
         val strategyType = BalancerStrategyType.from(resolvedOutbound.entry.profile.policyGroupType)
         val fallbackTag = resolvePolicyGroupFallbackTag(strategyType, resolvedOutbound.entry.profile, membersToAdd.first().tag)
         val strategy = buildBalancerStrategy(
             strategyType = strategyType,
             selector = listOf(memberTagPrefix),
+            firstMemberTag = membersToAdd.first().tag,
             balancerTag = balancerTag,
             fallbackTag = fallbackTag,
         )
@@ -463,10 +543,10 @@ object CoreConfigManager {
         v2rayConfig.fakedns = null
         v2rayConfig.stats = null
         v2rayConfig.policy = null
-        // xdrive outbounds keep their mux: Xray-core refuses to load them without Mux.Cool.
+        // xdrive outbounds keep their mux: Xray-core refuses to load them without Mux.
         v2rayConfig.outbounds
             .filter { it.streamSettings?.network != NetworkType.XDRIVE.type }
-            .forEach { key -> key.mux = null }
+            .forEach { key -> key.settings?.multiplex = null }
     }
 
     /**
@@ -517,13 +597,7 @@ object CoreConfigManager {
      * Configure inbound listeners and related runtime options.
      */
     private fun configureInbounds(v2rayConfig: V2rayConfig) {
-        val vpn = SettingsManager.isVpnMode()
-        val useHev = SettingsManager.isUsingHevTun()
-        val forcedByHev = vpn && useHev
-        val forcedBySocksRoot = SettingsManager.isRootMode()
-                || MmkvManager.decodeSettingsBool(AppConfig.PREF_ROOT_LAN_SHARING)
-
-        val enableLocalProxy = forcedByHev || forcedBySocksRoot || MmkvManager.decodeSettingsBool(AppConfig.PREF_ENABLE_LOCAL_PROXY, true)
+        val enableLocalProxy = SettingsManager.needsLocalProxy()
 
         val socksPort = SettingsManager.getSocksPort()
         val socksUsername = SettingsManager.getSocksUsername()
@@ -688,7 +762,6 @@ object CoreConfigManager {
                     tag = "dns-out",
                     settings = null,
                     streamSettings = null,
-                    mux = null
                 )
             )
         }
@@ -726,7 +799,6 @@ object CoreConfigManager {
                     tag = "dns-out",
                     settings = null,
                     streamSettings = null,
-                    mux = null
                 )
             )
         }
@@ -1162,14 +1234,19 @@ object CoreConfigManager {
     private fun convertProfile2Outbound(
         entry: ProfileEntry,
     ): V2rayConfig.OutboundBean? {
-        if (entry.profile.configType == EConfigType.CUSTOM_OUTBOUND) {
-            MmkvManager.decodeServerRaw(entry.guid)?.let {
-                return JsonUtil.fromJsonSafe(it, V2rayConfig.OutboundBean::class.java)
-            }
-            return null
-
+        if (entry.profile.configType != EConfigType.CUSTOM_OUTBOUND) {
+            return CoreOutboundBuilder.convert(entry.profile)
         }
-        return CoreOutboundBuilder.convert(entry.profile)
+        val raw = MmkvManager.decodeServerRaw(entry.guid) ?: return null
+        return try {
+            val json = outboundJson.fromJson(raw, JsonObject::class.java) ?: return null
+            val protocol = json.get("protocol") ?: return null
+            if (!protocol.isJsonPrimitive || !protocol.asJsonPrimitive.isString || protocol.asString.isBlank()) return null
+            outboundJson.fromJson(raw, V2rayConfig.OutboundBean::class.java)
+        } catch (_: JsonParseException) {
+            LogUtil.w(AppConfig.TAG, "Invalid custom outbound JSON")
+            null
+        }
     }
 
     //endregion
@@ -1267,22 +1344,15 @@ object CoreConfigManager {
             rule.ip = updatedIpList
         }
 
-        val outboundTag = rule.outboundTag
-
-        // Route rules targeting a custom policy-group tag should hit its balancer.
-        policyGroupBalancerTags[outboundTag]?.let { balancerTag ->
+        val tag = rule.outboundTag
+        if (!tag.isNullOrBlank() && tag !in policyGroupBalancerTags &&
+            tag !in AppConfig.BUILTIN_OUTBOUND_TAGS && v2rayConfig.outbounds.none { it.tag == tag }
+        ) {
+            rule.outboundTag = AppConfig.TAG_PROXY
+        }
+        policyGroupBalancerTags[rule.outboundTag]?.let { balancerTag ->
             rule.outboundTag = null
             rule.balancerTag = balancerTag
-        }
-
-        // If the outbound tag is a custom one that failed to inject, fall back to proxy
-        if (!outboundTag.isNullOrBlank()
-            && outboundTag !in policyGroupBalancerTags
-            && outboundTag !in AppConfig.BUILTIN_OUTBOUND_TAGS
-            && v2rayConfig.outbounds.none { it.tag == outboundTag }
-        ) {
-            LogUtil.w(AppConfig.TAG, "Outbound tag '$outboundTag' not found, falling back to '${AppConfig.TAG_PROXY}'")
-            rule.outboundTag = AppConfig.TAG_PROXY
         }
 
         v2rayConfig.routing.rules.add(rule)
@@ -1295,6 +1365,7 @@ object CoreConfigManager {
     private fun buildBalancerStrategy(
         strategyType: BalancerStrategyType,
         selector: List<String>,
+        firstMemberTag: String,
         balancerTag: String = AppConfig.TAG_BALANCER,
         fallbackTag: String? = null,
     ): BalancerStrategy {
@@ -1330,7 +1401,7 @@ object CoreConfigManager {
                 )
             )
         } else null
-        return BalancerStrategy(balancer, observatory, burstObservatory)
+        return BalancerStrategy(balancer, firstMemberTag, observatory, burstObservatory)
     }
 
     private fun decodeObservatoryDuration(key: String, default: String): String {
@@ -1355,6 +1426,7 @@ object CoreConfigManager {
      */
     private data class BalancerStrategy(
         val balancer: V2rayConfig.RoutingBean.BalancerBean,
+        val firstMemberTag: String,
         val observatory: V2rayConfig.ObservatoryObject? = null,
         val burstObservatory: V2rayConfig.BurstObservatoryObject? = null,
     )

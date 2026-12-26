@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="event_when">%1$s, %2$s</string>
+    <string name="event_two_sentences">%1$s. %2$s</string>
+    <string name="event_why">Почему сменился сервер</string>
+    <string name="event_stopped">%1$s перестал отвечать</string>
+    <string name="event_replaced_in">Замена за %1$s</string>
+    <string name="event_moved_to">Перешли на «%1$s»</string>
+    <string name="event_main_back">Основная подписка снова работает</string>
+    <string name="event_group_back">«%1$s» снова работает</string>
+    <string name="event_page">Смена сервера</string>
+    <string name="event_before">Что было перед сменой</string>
+    <string name="event_checks_now">Проверки «Авто»</string>
+    <string name="log_title">Журнал</string>
+    <string name="log_empty">Записей нет</string>
+    <string name="backup_note">В копии есть подписки и серверы. Не пересылай её другим.</string>
+    <string name="backup_save_file">Сохранить в файл</string>
+    <string name="backup_restore_file">Восстановить из файла</string>
+    <string name="backup_share">Поделиться копией</string>
+    <string name="backup_server">Сервер</string>
+    <string name="backup_save">Сохранить</string>
+    <string name="backup_restore">Восстановить</string>
+    <string name="backup_restore_warning">Копия заменит все подписки, серверы и настройки. Отменить это нельзя.</string>
+    <string name="about_licenses">Лицензии</string>
+    <string name="about_based">Основано на v2rayNG</string>
+    <string name="about_app_id">Пакет приложения</string>
+</resources>

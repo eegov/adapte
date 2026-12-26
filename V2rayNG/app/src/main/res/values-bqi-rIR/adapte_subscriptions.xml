@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subs_empty_note">اشتراک‌ئلت ایچو نشون داده ابوهن.</string>
+    <string name="subs_update_all">همه نه به‌روز کن</string>
+    <string name="subs_update_selective">به‌روزرسانی انتخابی…</string>
+    <string name="sub_manual_subtitle">دستی اضافه وابیده</string>
+    <string name="sub_update_disabled_subtitle">به‌روزرسانی خاموشه</string>
+    <string name="sub_updated_today_at">امرو ساعت %1$s</string>
+    <string name="sub_updated_yesterday_at">دیگ ساعت %1$s</string>
+    <string name="sub_updated_all_today_at">امرو ساعت %1$s به‌روز وابید</string>
+    <string name="sub_updated_all_yesterday_at">دیگ ساعت %1$s به‌روز وابید</string>
+    <string name="sub_updated_all_on">به‌روز وابید: %1$s</string>
+
+    <string name="sub_fallback_title">اشتراک</string>
+    <string name="sub_manual_note">سرورئلی که خوت اضافه کردی.</string>
+    <string name="sub_name_section">نوم</string>
+    <string name="sub_name_from_sub">نوم از اشتراک</string>
+    <string name="sub_provider_named">نوم ارائه‌دهنده: «%1$s»</string>
+    <string name="sub_custom_name">نوم دلخواه</string>
+    <string name="sub_not_set_neuter">تنظیم نووابیده</string>
+    <string name="sub_any_value">هرچی</string>
+    <string name="sub_default_value">پیش‌فرض</string>
+    <string name="sub_url_hidden">پنهون</string>
+    <string name="sub_headers_set">تنظیم وابیده</string>
+    <string name="sub_from_provider">از ارائه‌دهنده</string>
+    <string name="sub_update_now">الا به‌روز کن</string>
+    <string name="sub_update_section">به‌روزرسانی</string>
+    <string name="sub_auto_update_title">به‌روزرسانی خوکار</string>
+    <string name="sub_update_interval">هر چند دقیقه</string>
+    <string name="sub_filter_section">کدوم سرورئل</string>
+    <string name="sub_filter_include_title">نوم شامل</string>
+    <string name="sub_filter_exclude_title">نوم بدون</string>
+    <string name="sub_advanced_title">پیشرفته</string>
+    <string name="sub_advanced_sub">لینک، هدرئل، زنجیره</string>
+    <string name="sub_advanced_section_request">درخواست</string>
+    <string name="sub_advanced_url">لینک</string>
+    <string name="sub_advanced_headers">هدرئل</string>
+    <string name="sub_allow_http">اجازه HTTP</string>
+    <string name="sub_allow_http_sub">بی رمزنگاری لینک دیار ابوهه</string>
+    <string name="sub_advanced_section_servers">سرورئل</string>
+    <string name="sub_advanced_regex">عبارت منظم</string>
+    <string name="sub_proxy_chain_no_auto">با زنجیره «خوکار» کار نیکنه</string>
+    <string name="sub_create_server">ساخت سرور</string>
+    <string name="sub_delete">حذف اشتراک</string>
+    <string name="sub_delete_confirm_title">اشتراک حذف بوهه؟</string>
+    <string name="sub_delete_confirm_note">سرورئلس هم از لیست پاک ابوهن.</string>
+    <string name="sub_share_show_qr">نشون دادن کد QR</string>
+    <string name="sub_share_copy_link">کپی لینک</string>
+
+    <string name="sub_info_traffic_of">%1$s از %2$s</string>
+    <string name="sub_info_traffic_unlimited">%1$s، نامحدود</string>
+    <string name="sub_info_expiry_until">تا %1$s</string>
+    <string name="sub_info_expired">منقضی وابیده</string>
+    <plurals name="sub_info_days_left">
+        <item quantity="one">%1$d روز مونده</item>
+        <item quantity="other">%1$d روز مونده</item>
+    </plurals>
+    <string name="sub_info_traffic_label">ترافیک</string>
+    <string name="sub_info_expiry_label">اعتبار</string>
+    <string name="sub_info_support">پشتیبانی</string>
+    <string name="sub_info_web_page">صفحه اشتراک</string>
+    <string name="sub_info_open_settings">تنظیمات اشتراک</string>
+    <string name="sub_new_announcement">اطلاعیه نو</string>
+
+    <string name="add_sheet_title">اضافه کردن</string>
+    <string name="add_paste_clipboard">چسبوندن از کلیپ‌بورد</string>
+    <string name="add_paste_clipboard_sub">لینک اشتراک یا سرور</string>
+    <string name="add_scan_qr">اسکن کد QR</string>
+    <string name="add_choose_file">انتخاب فایل</string>
+    <string name="add_create_manually">ساخت دستی</string>
+    <string name="add_create_manually_sub">VLESS، Hysteria2 و بقیه</string>
+
+    <string name="manual_section_server">سرور</string>
+    <string name="manual_section_multi">چند سرور</string>
+    <string name="manual_policy_group">گروه سیاست</string>
+    <string name="manual_policy_group_sub">خوس سرور از لیست انتخاب ایکنه</string>
+    <string name="manual_proxy_chain">زنجیره</string>
+    <string name="manual_proxy_chain_sub">یه سرور از راه سرور دیگه</string>
+    <string name="manual_section_subscription">اشتراک</string>
+    <string name="manual_subscription_or_group">اشتراک یا گروه</string>
+    <string name="manual_subscription_or_group_sub">وارد کردن دستی لینک یا نوم</string>
+
+    <string name="auto_intro_title">«خوکار» فعال بوهه؟</string>
+    <string name="auto_intro_note">اگر سرور قطع بوهه، Adapté خوس سرور سالم پیدا ایکنه. به ای ترتیب چک ایکنه: %1$s.</string>
+    <string name="auto_intro_enable">فعال کردن</string>
+    <string name="auto_intro_change_order">تغییر ترتیب</string>
+
+    <string name="auto_screen_note">اگر سرور قطع بوهه، Adapté خوس یکی دیگه پیدا ایکنه. اشتراکئل از بالا به پایین چک ابوهن.</string>
+    <string name="auto_enabled_title">فعال</string>
+    <string name="auto_no_eligible_groups">اشتراک مناسبی سی «خوکار» نی</string>
+    <string name="auto_order_section">ترتیب اشتراکئل</string>
+    <string name="auto_group_primary">اصلی</string>
+    <string name="auto_group_backup">پشتیبان</string>
+    <string name="auto_group_unused">استفاده نیبوهه</string>
+    <string name="auto_chain_not_supported">با زنجیره کار نیکنه</string>
+    <string name="auto_move_up_desc">بردن بالا: %1$s</string>
+    <string name="auto_main_button_section">دکمه صفحه اصلی</string>
+    <string name="auto_button_pinned_sub">سرور عوض نیبوهه حتی اگر قطع بوهه</string>
+    <string name="auto_fine_tuning_title">تنظیم دقیق</string>
+    <string name="auto_fine_tuning_sub">فاصله بررسی و سرعت</string>
+    <string name="auto_fine_tuning_note">معمولاً نیاز به تغییر نی.</string>
+    <string name="auto_fine_interval">بررسی اتصال هر، ثانیه</string>
+    <string name="auto_fine_retry">تکرار جستجو بعد، ثانیه</string>
+    <string name="auto_fine_timeout">صبر سی جواب، ثانیه</string>
+    <string name="auto_fine_recovery">بررسی اشتراک اصلی هر، ثانیه</string>
+    <string name="auto_fine_download">مقایسه سرورئل هر، ثانیه</string>
+    <string name="auto_fine_speed">حداقل سرعت، KiB/s</string>
+    <string name="auto_fine_reset">برگردوندن پیش‌فرض</string>
+    <string name="auto_fine_reset_done">مقادیر پیش‌فرض برگردونده وابید</string>
+</resources>

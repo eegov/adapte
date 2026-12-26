@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_not_set">নির্ধারিত নয়</string>
+    <string name="settings_none">কিছুই না</string>
+    <string name="settings_unlimited">সীমাহীন</string>
+    <string name="settings_language_system">সিস্টেম অনুযায়ী</string>
+    <string name="settings_search_label">সেটিংস খুঁজুন</string>
+    <string name="settings_search_placeholder">যেমন, DNS</string>
+    <string name="settings_search_empty">কোনো সেটিংস পাওয়া যায়নি</string>
+
+    <string name="settings_subs_empty">এখনো নেই</string>
+    <string name="settings_auto_join">", তারপর "</string>
+    <string name="settings_auto_on">চালু: %1$s</string>
+    <string name="settings_auto_paused">পিন করা: %1$s</string>
+    <string name="settings_auto_off">বন্ধ। সার্ভার ব্যর্থ হলে নিজেই বদলে নেয়</string>
+    <string name="settings_apps_all">সবই VPN দিয়ে</string>
+    <string name="settings_apps_selected">শুধু বাছাই করা</string>
+    <string name="settings_apps_except">বাছাই করা বাদে সব</string>
+
+    <string name="settings_root_subs">সাবস্ক্রিপশন</string>
+    <string name="settings_root_apps">অ্যাপ</string>
+    <string name="settings_root_routing_sub">কোনটি VPN দিয়ে আর কোনটি সরাসরি যাবে</string>
+    <string name="settings_root_conn_sub">অটোস্টার্ট, IPv6, মোড</string>
+    <string name="settings_root_look_sub">থিম, রঙ, ভাষা</string>
+    <string name="settings_root_check_sub">সাজানো এবং পরীক্ষার ঠিকানা</string>
+    <string name="settings_root_expert_sub">DNS, প্রক্সি, কোর, root</string>
+    <string name="settings_root_diag_sub">কেন সার্ভার বদলাল, লগ</string>
+    <string name="settings_root_logs">অ্যাপ লগ</string>
+    <string name="settings_root_backup">ব্যাকআপ</string>
+    <string name="settings_root_about_sub">সংস্করণ ও আপডেট</string>
+
+    <string name="settings_conn_title">সংযোগ</string>
+    <string name="settings_conn_start_section">শুরু</string>
+    <string name="settings_boot_title">ফোন চালু হলে সংযোগ করুন</string>
+    <string name="settings_always_on_vpn_title">সর্বদা চালু VPN</string>
+    <string name="settings_always_on_vpn_sub">Android সেটিংস খুলবে</string>
+    <string name="settings_conn_network_section">নেটওয়ার্ক</string>
+    <string name="settings_bypass_lan_title">স্থানীয় নেটওয়ার্ক VPN বাদে</string>
+    <string name="settings_bypass_lan_sub">প্রিন্টার, টিভি, রাউটার</string>
+    <string name="settings_ipv6_title">IPv6</string>
+    <string name="settings_ipv6_sub">IPv6 নেটওয়ার্ক ও সাইটের জন্য</string>
+    <string name="settings_prefer_ipv6_title">IPv6 অগ্রাধিকার</string>
+    <string name="settings_conn_mode_section">মোড</string>
+    <string name="settings_mode_title">কাজের ধরন</string>
+    <string name="settings_mode_help_title">মোড সহায়িকা</string>
+
+    <string-array name="settings_bypass_lan_entries">
+        <item>প্রোফাইল অনুযায়ী</item>
+        <item>হ্যাঁ</item>
+        <item>না</item>
+    </string-array>
+
+    <string-array name="settings_mode_entries">
+        <item>VPN</item>
+        <item>শুধু প্রক্সি</item>
+    </string-array>
+
+    <string name="settings_look_title">চেহারা</string>
+    <string name="settings_look_colors_section">রঙ</string>
+    <string name="settings_theme_title">থিম</string>
+    <string name="settings_color_title">অ্যাপের রঙ</string>
+    <string name="settings_color_flag_title">দেশের পতাকা অনুযায়ী</string>
+    <string name="settings_color_flag_sub">সার্ভারের সাথে রঙ বদলায়; VPN বন্ধ থাকলে ধূসর</string>
+    <string name="settings_color_wallpaper_title">ফোনের ওয়ালপেপার অনুযায়ী</string>
+    <string name="settings_color_wallpaper_sub">Android-এর রঙ, সার্ভারের ওপর নির্ভর করে না</string>
+    <string name="settings_color_wallpaper_unsupported">%1$s। %2$s</string>
+    <string name="settings_look_list_section">সার্ভার তালিকা</string>
+    <string name="settings_two_columns_title">দুই কলাম</string>
+    <string name="settings_two_columns_sub">পর্দায় আরও সার্ভার ধরে</string>
+    <string name="settings_group_all_title">«সব» গ্রুপ</string>
+    <string name="settings_group_all_sub">সব সাবস্ক্রিপশনের সার্ভার এক তালিকায়</string>
+    <string name="settings_look_other_section">অন্যান্য</string>
+    <string name="settings_speed_title">বিজ্ঞপ্তিতে গতি</string>
+    <string name="settings_speed_sub">তাৎক্ষণিক ডাউনলোড ও আপলোড গতি</string>
+    <string name="settings_confirm_remove_title">মোছার আগে জিজ্ঞাসা করুন</string>
+
+    <string name="settings_check_title">সার্ভার পরীক্ষা</string>
+    <string name="settings_check_after_section">পরীক্ষার পরে</string>
+    <string name="settings_auto_sort_title">বিলম্ব অনুযায়ী সাজান</string>
+    <string name="settings_auto_remove_title">অকার্যকরগুলো মুছুন</string>
+    <string name="settings_auto_remove_sub">ফিরিয়ে আনা যাবে না</string>
+    <string name="settings_check_with_section">পরীক্ষার উপায়</string>
+    <string name="settings_delay_url_title">বিলম্ব পরীক্ষার ঠিকানা</string>
+    <string name="settings_concurrency_title">একসাথে সার্ভার সংখ্যা</string>
+    <string name="settings_ip_url_title">সংযোগ পরীক্ষার ঠিকানা</string>
+
+    <string name="settings_expert_title">অভিজ্ঞ ব্যবহারকারীদের জন্য</string>
+    <string name="settings_expert_note">ইন্টারনেট ঠিকমতো চললে এখানে কিছু বদলানোর দরকার নেই।</string>
+    <string name="settings_expert_dns_sub">DNS সার্ভার এবং FakeDNS</string>
+    <string name="settings_expert_proxy_sub">পোর্ট, পাসওয়ার্ড, নেটওয়ার্ক অ্যাক্সেস</string>
+    <string name="settings_expert_frag_sub">সংযোগের শুরু ভাগ করুন</string>
+    <string name="settings_expert_core_sub">ট্রাফিক বিশ্লেষণ, লগ</string>
+    <string name="settings_expert_tun_sub">MTU, ঠিকানা, HEV</string>
+    <string name="settings_expert_obs_sub">leastPing এবং leastLoad</string>
+    <string name="settings_expert_assets_sub">geoip এবং geosite</string>
+    <string name="settings_expert_root_sub">root করা ফোনের জন্য</string>
+
+    <string name="settings_dns_title">DNS</string>
+    <string name="settings_dns_servers_section">সার্ভার</string>
+    <string name="settings_dns_remote_title">VPN দিয়ে</string>
+    <string name="settings_dns_direct_title">সরাসরি</string>
+    <string name="settings_dns_vpn_title">Android VPN-এর জন্য</string>
+    <string name="settings_dns_hosts_title">নিজস্ব ম্যাপিং</string>
+    <string name="settings_dns_hosts_sub">domain:address</string>
+    <string name="settings_dns_behavior_section">আচরণ</string>
+    <string name="settings_local_dns_title">অ্যাপের ভেতরের DNS</string>
+    <string name="settings_local_dns_sub">কোর DNS অনুরোধ প্রক্রিয়া করে</string>
+    <string name="settings_fake_dns_title">FakeDNS</string>
+    <string name="settings_fake_dns_sub">দ্রুততর, তবে কিছু অ্যাপ কাজ নাও করতে পারে</string>
+    <string name="settings_dns_parallel_title">একসাথে একাধিক সার্ভারে জিজ্ঞাসা</string>
+    <string name="settings_dns_stale_title">পুরোনো উত্তর ব্যবহার করুন</string>
+    <string name="settings_dns_stale_sub">পরিচিত সাইট দ্রুত খোলে</string>
+    <string name="settings_dns_region_title">উত্তরের অঞ্চল যাচাই করুন</string>
+    <string name="settings_outbound_resolve_title">সার্ভারের নিজস্ব ঠিকানা</string>
+
+    <string-array name="settings_outbound_resolve_entries">
+        <item>আগে থেকে খুঁজবেন না</item>
+        <item>আগে থেকে খুঁজুন</item>
+        <item>খুঁজুন ও বদলে দিন</item>
+    </string-array>
+
+    <string name="settings_proxy_title">স্থানীয় প্রক্সি</string>
+    <string name="settings_proxy_note">অন্যান্য অ্যাপ এর মাধ্যমে সংযোগ ব্যবহার করতে পারে।</string>
+    <string name="settings_proxy_enabled_title">চালু</string>
+    <string name="settings_proxy_enabled_sub">VPN দিয়ে সাবস্ক্রিপশন আপডেটের জন্য প্রয়োজন</string>
+    <string name="settings_proxy_port_title">পোর্ট</string>
+    <string name="settings_proxy_dynamic_port_title">প্রতিবার শুরুতে নতুন পোর্ট</string>
+    <string name="settings_proxy_user_title">ব্যবহারকারীর নাম</string>
+    <string name="settings_proxy_pass_title">পাসওয়ার্ড</string>
+    <string name="settings_proxy_udp_title">UDP</string>
+    <string name="settings_proxy_udp_sub">UDP-এর জন্য পাসওয়ার্ড সুরক্ষা কম শক্তিশালী</string>
+    <string name="settings_proxy_access_section">অ্যাক্সেস</string>
+    <string name="settings_proxy_share_title">নেটওয়ার্কের ডিভাইস অনুমোদন</string>
+    <string name="settings_proxy_share_sub">কাছের কম্পিউটার বা টিভি</string>
+    <string name="settings_proxy_http_title">অ্যাপের জন্য HTTP প্রক্সি</string>
+    <string name="settings_proxy_http_sub">ব্রাউজার সরাসরি এর মাধ্যমে চলে</string>
+
+    <string name="settings_frag_title">খণ্ডায়ন</string>
+    <string name="settings_frag_note">সংযোগের শুরু ভাগ করে। কখনো কখনো বাধা এড়াতে সাহায্য করে।</string>
+    <string name="settings_frag_enabled_title">চালু</string>
+    <string name="settings_frag_packets_title">কী ভাগ করবেন</string>
+    <string name="settings_frag_length_title">অংশের দৈর্ঘ্য</string>
+    <string name="settings_frag_interval_title">অংশের মাঝে বিরতি, মি.সে.</string>
+    <string name="settings_frag_max_title">সর্বোচ্চ অংশ</string>
+
+    <string name="settings_core_title">Xray কোর</string>
+    <string name="settings_core_version">সংস্করণ %1$s</string>
+    <string name="settings_core_sniff_title">ট্রাফিক থেকে সাইট শনাক্ত করুন</string>
+    <string name="settings_core_sniff_sub">ডোমেইন নিয়মের জন্য প্রয়োজন</string>
+    <string name="settings_core_route_only_title">শুধু নিয়মের জন্য</string>
+    <string name="settings_core_route_only_sub">গন্তব্য ঠিকানা বদলাবেন না</string>
+    <string name="settings_core_log_title">লগের বিস্তারিত</string>
+    <string name="settings_core_hop_title">Hysteria2 পোর্ট পরিবর্তন, সে.</string>
+
+    <string name="settings_log_error">ত্রুটি</string>
+    <string name="settings_log_warning">সতর্কতা</string>
+    <string name="settings_log_info">বিস্তারিত</string>
+    <string name="settings_log_debug">ডিবাগ</string>
+
+    <string name="settings_tun_title">টানেল</string>
+    <string name="settings_tun_mtu_title">MTU</string>
+    <string name="settings_tun_addr_title">VPN-এর ভেতরের ঠিকানা</string>
+    <string name="settings_tun_hev_section">HEV</string>
+    <string name="settings_tun_hev_title">HEV ব্যবহার করুন</string>
+    <string name="settings_tun_hev_sub">সাধারণ টানেলের চেয়ে দ্রুত</string>
+    <string name="settings_tun_hev_log_title">HEV লগ</string>
+    <string name="settings_tun_hev_timeout_title">TCP ও UDP অপেক্ষা, সে.</string>
+
+    <string name="settings_obs_title">নীতিমালার ভেতরে নির্বাচন</string>
+    <string name="settings_obs_note">leastPing এবং leastLoad গ্রুপ নীতির জন্য। অটোতে প্রভাব ফেলে না।</string>
+    <string name="settings_obs_interval_title">প্রতি এত সময় পর পরীক্ষা</string>
+    <string name="settings_obs_method_title">HTTP পদ্ধতি</string>
+    <string name="settings_obs_sampling_title">কতটি পরিমাপ গণ্য হবে</string>
+    <string name="settings_obs_timeout_title">উত্তরের অপেক্ষা</string>
+
+    <string name="settings_root_title">Root</string>
+    <string name="settings_root_proxy_title">root দিয়ে স্বচ্ছ প্রক্সি</string>
+    <string name="settings_root_proxy_sub">VPN আইকন ছাড়া</string>
+    <string name="settings_root_share_title">VPN শেয়ার করুন</string>
+    <string name="settings_root_share_sub">হটস্পট ও স্থানীয় নেটওয়ার্কের ডিভাইসে</string>
+</resources>

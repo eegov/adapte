@@ -9,6 +9,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
@@ -16,6 +19,7 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.PermissionType
 import com.v2ray.ang.extension.toast
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.helper.QRCodeScanContract
@@ -25,12 +29,15 @@ import com.v2ray.ang.ui.mobile.CheckUpdateActivity
 import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
-import com.v2ray.ang.ui.mobile.SettingsActivity
+import com.v2ray.ang.ui.mobile.SubEditActivity
 import com.v2ray.ang.ui.mobile.SubSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
+import com.v2ray.ang.ui.mobile.compose.AppColors
 import com.v2ray.ang.ui.mobile.main.component.MainDestination
 import com.v2ray.ang.ui.mobile.main.component.MainScreen
+import com.v2ray.ang.ui.mobile.settings.AdapteSettingsActivity
+import com.v2ray.ang.ui.mobile.settings.MainDiagnosticsHost
 import com.v2ray.ang.ui.mobile.server.ProfileEditorResult
 import com.v2ray.ang.ui.mobile.server.ServerCustomConfigActivity
 import com.v2ray.ang.ui.mobile.server.ServerGroupActivity
@@ -44,6 +51,8 @@ import com.v2ray.ang.ui.mobile.server.ServerTrojanActivity
 import com.v2ray.ang.ui.mobile.server.ServerVlessActivity
 import com.v2ray.ang.ui.mobile.server.ServerVmessActivity
 import com.v2ray.ang.ui.mobile.server.ServerWireguardActivity
+import com.v2ray.ang.ui.mobile.subscriptions.createManualServerIntent
+import com.v2ray.ang.util.Base64Util
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.MainViewModel
@@ -57,6 +66,9 @@ open class MainActivity : HelperBaseComponentActivity() {
     private val qrScanner = registerForActivityResult(QRCodeScanContract()) { text ->
         if (text != null) mainViewModel.onAction(MainAction.ImportBatchConfig(text))
     }
+
+    /** Set by the "Servers" button of the notification until the screen opens the list. */
+    private var showServersRequested by mutableStateOf(false)
 
     private val requestVpnPermission =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -78,7 +90,7 @@ open class MainActivity : HelperBaseComponentActivity() {
             val selectedProfileSaved = action == ProfileEditorResult.ACTION_SAVED &&
                     data.getStringExtra(ProfileEditorResult.EXTRA_GUID) == mainViewModel.uiState.value.selectedGuid
             mainViewModel.onAction(MainAction.RefreshGroups)
-            if (restartService || selectedProfileSaved) LauncherManager.restartService(this)
+            if (restartService || selectedProfileSaved) restartRunningService()
         }
 
     protected val settingsActivityLauncher =
@@ -87,21 +99,40 @@ open class MainActivity : HelperBaseComponentActivity() {
             val refreshGroups = SettingsChangeManager.consumeSetupGroupTab()
             mainViewModel.refreshUiSettings()
             if (refreshGroups) mainViewModel.onAction(MainAction.RefreshGroups)
-            if (restartService) LauncherManager.restartService(this)
+            if (restartService) restartRunningService()
         }
 
+    override val drawsLiveColors: Boolean get() = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (drawsLiveColors) AppColors.start()
         super.onCreate(savedInstanceState)
+        MainDiagnosticsHost.attach(mainViewModel)
         mainViewModel.onAction(MainAction.Initialize)
 
         checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
         handleRefreshIntent(intent)
+        // A recreated activity gets its old intent again, while the screen restores its own state.
+        if (savedInstanceState == null) handleShowServersIntent(intent)
+    }
+
+    override fun onDestroy() {
+        if (!isChangingConfigurations) MainDiagnosticsHost.detach(mainViewModel)
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleRefreshIntent(intent)
+        handleShowServersIntent(intent)
+    }
+
+    private fun handleShowServersIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(AppConfig.EXTRA_SHOW_SERVERS, false) == true) {
+            intent.removeExtra(AppConfig.EXTRA_SHOW_SERVERS)
+            showServersRequested = true
+        }
     }
 
     private fun handleRefreshIntent(intent: Intent?) {
@@ -123,18 +154,28 @@ open class MainActivity : HelperBaseComponentActivity() {
         onAction: (MainAction) -> Unit,
         onNavigate: (MainDestination) -> Unit
     ) {
-        MainScreen(mainViewModel, onAction, onNavigate)
+        MainScreen(mainViewModel, onAction, onNavigate, showServersRequested) { showServersRequested = false }
     }
 
     private fun handleMainAction(action: MainAction) {
         when (action) {
             MainAction.ToggleService -> handleFabAction()
+            MainAction.CancelConnecting -> mainViewModel.cancelConnecting()
             MainAction.TestCurrentServer -> handleLayoutTestClick()
             MainAction.ImportQRcode -> qrScanner.launch(Unit)
             MainAction.ImportConfigLocal -> importConfigLocal()
             is MainAction.ImportManually -> importManually(action.type)
-            MainAction.RestartService -> LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
+            MainAction.CreateSubscription -> settingsActivityLauncher.launch(
+                Intent(this, SubEditActivity::class.java)
+            )
+            MainAction.RestartService -> {
+                if (mainViewModel.uiState.value.isRunning) mainViewModel.setConnecting(true)
+                LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
+            }
             MainAction.LocateSelectedServer -> mainViewModel.triggerLocateSelectedServer()
+            MainAction.ConfigureAutoTiers -> settingsActivityLauncher.launch(
+                Intent(this, SubSettingActivity::class.java).putExtra(AppConfig.EXTRA_SHOW_AUTO_TIERS, true)
+            )
             MainAction.Exit -> {
                 LauncherManager.stopService(this)
                 finishAndRemoveTask()
@@ -142,6 +183,9 @@ open class MainActivity : HelperBaseComponentActivity() {
 
             is MainAction.SelectServer -> setSelectServer(action.guid)
             is MainAction.EditServer -> editServer(action.guid, action.profile)
+            is MainAction.EditGroup -> settingsActivityLauncher.launch(
+                Intent(this, SubEditActivity::class.java).putExtra("subId", action.groupId)
+            )
             else -> mainViewModel.onAction(action)
         }
     }
@@ -152,7 +196,7 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainDestination.PerAppProxy -> Intent(this, PerAppProxyActivity::class.java)
             MainDestination.Routing -> Intent(this, RoutingSettingActivity::class.java)
             MainDestination.UserAssets -> Intent(this, UserAssetActivity::class.java)
-            MainDestination.Settings -> Intent(this, SettingsActivity::class.java)
+            MainDestination.Settings -> Intent(this, AdapteSettingsActivity::class.java)
             MainDestination.Logcat -> Intent(this, LogcatActivity::class.java)
             MainDestination.CheckUpdate -> Intent(this, CheckUpdateActivity::class.java)
             MainDestination.BackupRestore -> Intent(this, BackupActivity::class.java)
@@ -160,7 +204,7 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainDestination.Promotion -> {
                 Utils.openUri(
                     this,
-                    "${Utils.decode(AppConfig.APP_PROMOTION_URL)}?t=${System.currentTimeMillis()}"
+                    "${Base64Util.decode(AppConfig.APP_PROMOTION_URL)}?t=${System.currentTimeMillis()}"
                 )
                 return
             }
@@ -200,29 +244,22 @@ open class MainActivity : HelperBaseComponentActivity() {
         ) {
             checkAndRequestPermission(PermissionType.ACCESS_LOCAL_NETWORK) {}
         }
-        mainViewModel.expectProfileStart(mainViewModel.uiState.value.selectedGuid)
-        LauncherManager.startService(this)
+        mainViewModel.cancelPendingLocate()
+        mainViewModel.setConnecting(true)
+        if (!LauncherManager.startService(this, showStartToast = false)) mainViewModel.setConnecting(false)
+    }
+
+    private fun restartRunningService() {
+        if (mainViewModel.uiState.value.isRunning) mainViewModel.setConnecting(true)
+        LauncherManager.restartService(this)
     }
 
     private fun importManually(createConfigType: Int) {
-        val intent = when (createConfigType) {
-            EConfigType.POLICYGROUP.value -> Intent(this, ServerGroupActivity::class.java)
-            EConfigType.PROXYCHAIN.value -> Intent(this, ServerProxyChainActivity::class.java)
-            EConfigType.VMESS.value -> Intent(this, ServerVmessActivity::class.java)
-            EConfigType.VLESS.value -> Intent(this, ServerVlessActivity::class.java)
-            EConfigType.SHADOWSOCKS.value -> Intent(this, ServerShadowsocksActivity::class.java)
-            EConfigType.SOCKS.value -> Intent(this, ServerSocksActivity::class.java)
-            EConfigType.HTTP.value -> Intent(this, ServerHttpActivity::class.java)
-            EConfigType.TROJAN.value -> Intent(this, ServerTrojanActivity::class.java)
-            EConfigType.WIREGUARD.value -> Intent(this, ServerWireguardActivity::class.java)
-            EConfigType.HYSTERIA2.value -> Intent(this, ServerHysteria2Activity::class.java)
-            EConfigType.MASQUE.value -> Intent(this, ServerMasqueActivity::class.java)
-            else -> Intent(this, ServerHttpActivity::class.java).apply {
-                putExtra("createConfigType", createConfigType)
-            }
-        }.apply {
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
-        }
+        val intent = createManualServerIntent(
+            context = this,
+            createConfigType = createConfigType,
+            subscriptionId = mainViewModel.uiState.value.selectedGroupId,
+        )
         profileEditorLauncher.launch(intent)
     }
 
@@ -259,17 +296,18 @@ open class MainActivity : HelperBaseComponentActivity() {
             putExtra("guid", guid)
             putExtra("isRunning", mainViewModel.uiState.value.isRunning)
             putExtra("createConfigType", profile.configType.value)
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
+            // The main screen edits a server of any group. The editor moves a server without a group into this one.
+            putExtra("subscriptionId", profile.subscriptionId.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID })
         }
         profileEditorLauncher.launch(intent)
     }
 
     private fun setSelectServer(guid: String) {
-        val selected = mainViewModel.uiState.value.selectedGuid
-        if (guid != selected) {
-            if (mainViewModel.uiState.value.isRunning) mainViewModel.expectProfileStart(guid)
+        val state = mainViewModel.uiState.value
+        if (guid != state.selectedGuid) {
+            val restart = state.needsRestartFor(guid, MmkvManager.getSelectServer())
             mainViewModel.updateSelectedGuid(guid)
-            LauncherManager.restartService(this)
+            if (restart) restartRunningService()
         }
     }
 

@@ -10,6 +10,7 @@ import com.v2ray.ang.root.RootProxyManager.TABLE
 import com.v2ray.ang.root.RootProxyManager.TUN
 import com.v2ray.ang.root.RootProxyManager.buildLanShareSetup
 import com.v2ray.ang.root.RootProxyManager.teardown
+import com.v2ray.ang.service.VpnTunnel
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.PackageUidResolver
 import com.v2ray.ang.util.Utils
@@ -67,9 +68,9 @@ object RootProxyManager {
      * and forwards tethered clients into it, WITHOUT capturing the device's own traffic
      * (that keeps flowing through the VpnService). Requires root.
      */
-    fun startClientSharing(context: Context): Boolean {
+    internal fun startClientSharing(context: Context, tunnel: VpnTunnel): Boolean {
         teardown(context)
-        val script = buildTun2socksSetup(context, captureDeviceTraffic = false, forceLanShare = true)
+        val script = buildTun2socksSetup(context, captureDeviceTraffic = false, tunnel = tunnel)
             ?: return false
         val result = RootShell.runScript(context, "setup_rules.sh", script)
         if (!result.success) {
@@ -97,13 +98,12 @@ object RootProxyManager {
      * @param captureDeviceTraffic when true (Root mode) the device's own OUTPUT traffic is
      *   marked into the tun. When false (VPN-mode LAN sharing) the device keeps using the
      *   VpnService and only forwarded clients are routed into this tun.
-     * @param forceLanShare force the LAN/tethering forward rules on regardless of the pref
-     *   (used by VPN-mode sharing, where the whole point is forwarding clients).
+     * @param tunnel the snapshot used by VPN clients, including during rollback.
      */
     private fun buildTun2socksSetup(
         context: Context,
         captureDeviceTraffic: Boolean = true,
-        forceLanShare: Boolean = false,
+        tunnel: VpnTunnel? = null,
     ): String? {
         val bin = File(context.applicationInfo.nativeLibraryDir, AppConfig.ROOT_TUN2SOCKS_BIN)
         if (!bin.exists()) {
@@ -111,9 +111,10 @@ object RootProxyManager {
             return null
         }
         val appUid = context.applicationInfo.uid
-        val socksUsername = SettingsManager.getSocksUsername()
-        val socksPassword = SettingsManager.getSocksPassword()
-        val port = SettingsManager.getSocksPort()
+        val socks = tunnel?.let { checkNotNull(it.socks) }
+        val socksUsername = if (socks == null) SettingsManager.getSocksUsername() else socks.credentials?.first
+        val socksPassword = if (socks == null) SettingsManager.getSocksPassword() else socks.credentials?.second
+        val port = socks?.port ?: SettingsManager.getSocksPort()
         val runDir = File(context.filesDir, AppConfig.ROOT_RUNTIME_DIR)
         if (!runDir.isDirectory && !runDir.mkdirs()) {
             LogUtil.e(AppConfig.TAG, "RootProxyManager: failed to create runtime directory at ${runDir.absolutePath}")
@@ -123,11 +124,11 @@ object RootProxyManager {
         val logFile = File(runDir, "tun2socks.log").absolutePath
         val cfgFile = File(runDir, "tun2socks.yml")
         val oomGuardPid = File(runDir, "oomguard.pid").absolutePath
-        val ipv6 = MmkvManager.decodeSettingsBool(AppConfig.PREF_IPV6_ENABLED)
-        val lanShare = forceLanShare || MmkvManager.decodeSettingsBool(AppConfig.PREF_ROOT_LAN_SHARING)
+        val ipv6 = if (tunnel == null) MmkvManager.decodeSettingsBool(AppConfig.PREF_IPV6_ENABLED) else tunnel.ipv6 != null
+        val lanShare = tunnel != null || MmkvManager.decodeSettingsBool(AppConfig.PREF_ROOT_LAN_SHARING)
         val corePid = Process.myPid()
 
-        val config = buildHevConfig(socksUsername, socksPassword, port, ipv6, SettingsManager.getVpnMtu(), lanShare)
+        val config = buildHevConfig(socksUsername, socksPassword, port, ipv6, tunnel?.mtu ?: SettingsManager.getVpnMtu(), lanShare)
         if (!writeHevConfig(cfgFile, config)) {
             return null
         }
@@ -180,7 +181,7 @@ object RootProxyManager {
             }
             // optionally route hotspot / USB-tethered clients through the tun too
             if (lanShare) {
-                append(buildLanShareSetup(captureDeviceTraffic, ipv6))
+                append(buildLanShareSetup(captureDeviceTraffic, ipv6, tunnel?.sharingDns ?: clientSharingDns()))
             }
             if (captureDeviceTraffic) {
                 // IPv6 is best-effort: never fail the (working) IPv4 setup over it.
@@ -419,17 +420,11 @@ object RootProxyManager {
      * Mirrors Magic_V2Ray's hotspot rules (FORWARD accept, DNS DNAT, source-based policy
      * routing for private client ranges, MSS clamp).
      */
-    private fun buildLanShareSetup(captureDeviceTraffic: Boolean, ipv6: Boolean): String {
+    private fun buildLanShareSetup(captureDeviceTraffic: Boolean, ipv6: Boolean, dns: String): String {
         val fwd = AppConfig.ROOT_FWD_CHAIN
         val dnsChain = AppConfig.ROOT_DNS_CHAIN
         val v6fwd = AppConfig.ROOT_V6_FWD_CHAIN
         val v6pre = AppConfig.ROOT_V6_PRE_CHAIN
-        // Use the app's configured remote DNS (first plain IPv4) as the DNAT target for
-        // tethered clients; fall back to the default when it's a DoH/DoT/IPv6 value that
-        // can't be a DNAT target.
-        val dns = SettingsManager.getRemoteDnsServers()
-            .firstOrNull { Utils.isPureIpAddress(it) && !it.contains(":") }
-            ?: AppConfig.ROOT_LAN_DNS
         val lanCidrs = listOf("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
         return buildString {
             appendLine("set +e")
@@ -567,6 +562,11 @@ object RootProxyManager {
             appendLine("echo 0 > /proc/$corePid/oom_score_adj 2>/dev/null || true")
         }
     }
+
+    // Tethered clients need a plain IPv4 DNAT target, even with DoH or IPv6 upstream.
+    internal fun clientSharingDns() = SettingsManager.getRemoteDnsServers()
+        .firstOrNull { Utils.isPureIpAddress(it) && !it.contains(":") }
+        ?: AppConfig.ROOT_LAN_DNS
 }
 
 internal fun String.toSingleQuotedYamlScalar(): String = "'${replace("'", "''")}'"

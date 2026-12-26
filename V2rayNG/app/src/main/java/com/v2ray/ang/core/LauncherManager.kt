@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastError
@@ -20,6 +21,7 @@ import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 
 object LauncherManager {
+    internal const val RELOAD_PROFILE = "reload_profile"
 
     fun startServiceFromToggle(context: Context): Boolean {
         if (MmkvManager.getSelectServer().isNullOrEmpty()) {
@@ -36,7 +38,19 @@ object LauncherManager {
         return true
     }
 
-    fun startService(context: Context, guid: String? = null) {
+    internal fun startToastResId(proxySharing: Boolean, showStartToast: Boolean): Int? = when {
+        proxySharing -> R.string.toast_warning_pref_proxysharing_short
+        showStartToast -> R.string.toast_services_start
+        else -> null
+    }
+
+    /** Returns false when the start failed right here. No service event follows such a failure. */
+    fun startService(
+        context: Context,
+        guid: String? = null,
+        showStartToast: Boolean = true,
+        dispatch: (() -> Unit) -> Unit = { it() },
+    ): Boolean {
         LogUtil.i(AppConfig.TAG, "LauncherManager: startService from ${context::class.java.simpleName}")
 
         if (guid != null) {
@@ -44,11 +58,13 @@ object LauncherManager {
         }
 
         try {
-            startContextService(context)
+            startContextService(context, showStartToast, dispatch)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: ${e.message}", e)
             context.toast(e.message ?: e.javaClass.simpleName)
+            return false
         }
+        return true
     }
 
     fun stopService(context: Context) {
@@ -58,7 +74,7 @@ object LauncherManager {
 
     /** Restarts the active daemon without starting a stopped service. */
     fun restartService(context: Context) {
-        MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_RESTART, "")
+        MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_RESTART, RELOAD_PROFILE)
     }
 
     /** Restarts the active daemon, or delegates to the caller's permission-aware start flow. */
@@ -68,17 +84,10 @@ object LauncherManager {
         }
     }
 
-    @Throws(Exception::class)
-    private fun startContextService(context: Context) {
-        // Note: isRunning check is removed here to avoid loading Native libraries in the UI process.
-        // The check is performed in CoreServiceManager when the service starts in the daemon process.
+    internal fun certificateWarning(config: ProfileItem): Int? =
+        R.string.toast_allow_insecure_deprecated.takeIf { config.insecure == true && config.pinnedCA256.isNullOrEmpty() }
 
-        val guid = MmkvManager.getSelectServer()
-            ?: run {
-                LogUtil.e(AppConfig.TAG, "LauncherManager: No server selected")
-                error(context.getString(R.string.app_tile_first_use))
-            }
-
+    internal fun validateProfile(context: Context, guid: String): ProfileItem {
         val config = MmkvManager.decodeServerConfig(guid)
             ?: run {
                 LogUtil.e(AppConfig.TAG, "LauncherManager: Failed to decode server config")
@@ -93,18 +102,36 @@ object LauncherManager {
             error(context.getString(R.string.toast_config_file_invalid))
         }
 
+        certificateWarning(config)?.let { warning ->
+            context.toastError(warning)
+            Utils.setClipboard(context, context.getString(warning))
+        }
+
+        return config
+    }
+
+    @Throws(Exception::class)
+    private fun startContextService(
+        context: Context,
+        showStartToast: Boolean = true,
+        dispatch: (() -> Unit) -> Unit = { it() },
+    ) {
+        // Note: isRunning check is removed here to avoid loading Native libraries in the UI process.
+        // The check is performed in CoreServiceManager when the service starts in the daemon process.
+
+        val guid = MmkvManager.getSelectServer()
+            ?: run {
+                LogUtil.e(AppConfig.TAG, "LauncherManager: No server selected")
+                error(context.getString(R.string.app_tile_first_use))
+            }
+
+        validateProfile(context, guid)
         SettingsManager.refreshRuntimeSocksPort()
 
-        if (config.insecure == true && config.pinnedCA256.isNullOrEmpty()) {
-            context.toastError(R.string.toast_allow_insecure_deprecated)
-            Utils.setClipboard(context, context.getString(R.string.toast_allow_insecure_deprecated))
-        }
-
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING)) {
-            context.toast(R.string.toast_warning_pref_proxysharing_short)
-        } else {
-            context.toast(R.string.toast_services_start)
-        }
+        startToastResId(
+            proxySharing = MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING),
+            showStartToast = showStartToast
+        )?.let(context::toast)
 
         val isRootMode = SettingsManager.isRootMode()
         if (isRootMode && !RootManager.isRootAvailable()) {
@@ -124,7 +151,7 @@ object LauncherManager {
         }
 
         try {
-            ContextCompat.startForegroundService(context, intent)
+            dispatch { ContextCompat.startForegroundService(context, intent) }
         } catch (e: SecurityException) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: Missing permission to start foreground service", e)
             throw IllegalStateException(e.message ?: e.javaClass.simpleName, e)

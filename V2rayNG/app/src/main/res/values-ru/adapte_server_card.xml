@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_details">Сведения о сервере</string>
+    <string name="group_edit">Изменить группу</string>
+    <string name="server_kind_group">Группа серверов</string>
+    <string name="server_kind_chain">Цепочка серверов</string>
+    <string name="server_kind_custom">Свой конфиг</string>
+    <string name="server_card_group">Группа</string>
+    <string name="server_card_protocol">Протокол</string>
+    <string name="server_card_transport">Транспорт</string>
+    <string name="server_card_security">Защита</string>
+    <string name="server_card_latency">Задержка</string>
+    <string name="server_card_port">Порт</string>
+    <string name="server_card_insecure">%1$s, сертификат не проверяется</string>
+    <string name="server_card_custom">%1$s, свой конфиг</string>
+</resources>

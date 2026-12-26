@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_action_disconnect">Desconectar</string>
+    <string name="notification_action_servers">Servidores</string>
+    <string name="notification_connected">Conectado</string>
+    <string name="notification_searching">Procurando outro servidor</string>
+    <string name="notification_unresponsive">%1$s não responde</string>
+    <string name="notification_switched">Trocado de %1$s</string>
+</resources>

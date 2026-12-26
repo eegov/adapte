@@ -22,8 +22,8 @@ internal class TierRanking {
         const val CONFIRM_DELAY_MS = 10_000L
     }
 
-    private var cursor = 0
-    private var backupCursor = 0
+    private val localRotation = Rotation()
+    private val backupRotation = Rotation()
     var pending: String? = null
         private set
     private var nextRound = Long.MIN_VALUE
@@ -68,9 +68,9 @@ internal class TierRanking {
         } else {
             val limit = AutoTierPolicy.MAX_CANDIDATES
             val localLimit = minOf(others.size, if (reserve.isEmpty()) limit else limit - 1)
-            val local = selectBatch(others, localLimit, preferredLocal(others), cursor) { cursor = it }
+            val local = localRotation.selectBatch(others, localLimit, preferredLocal(others))
             val extraLimit = minOf(reserve.size, limit - local.size)
-            val extra = selectBatch(reserve, extraLimit, preferredBackup(reserve), backupCursor) { backupCursor = it }
+            val extra = backupRotation.selectBatch(reserve, extraLimit, preferredBackup(reserve))
             local + extra
         }
         if (batch.isEmpty()) return null
@@ -98,32 +98,41 @@ internal class TierRanking {
         )
     }
 
-    private fun selectBatch(
-        pool: List<String>,
-        limit: Int,
-        preferred: List<String>,
-        currentCursor: Int,
-        updateCursor: (Int) -> Unit
-    ): List<String> {
-        if (limit <= 0 || pool.isEmpty()) return emptyList()
-        val chosen = ArrayList<String>(limit)
-        for (id in preferred) {
-            if (chosen.size >= limit) break
-            if (id in pool && id !in chosen) chosen.add(id)
-        }
-        if (chosen.size < limit) {
-            val start = currentCursor % pool.size
-            var advanced = 0
-            for (step in pool.indices) {
-                if (chosen.size >= limit) break
-                val id = pool[(start + step) % pool.size]
-                if (id !in chosen) {
-                    chosen.add(id)
-                    advanced = step + 1
+    // Each pool advances independently. Confirmation probes never consume a turn.
+    private class Rotation {
+        private var lastRotated: String? = null
+        private var lastSingleLeader: String? = null
+
+        fun selectBatch(pool: List<String>, limit: Int, preferred: List<String>): List<String> {
+            if (limit <= 0 || pool.isEmpty()) return emptyList()
+            // A single backup slot alternates between the cache leader and the rest of the ring.
+            val single = limit == 1 && pool.size > 1
+            val skip = if (single) lastSingleLeader else null
+            lastSingleLeader = null
+            if (single && skip == null) {
+                val leader = preferred.firstOrNull { it in pool }
+                if (leader != null) {
+                    lastSingleLeader = leader
+                    return listOf(leader)
                 }
             }
-            if (advanced > 0) updateCursor((start + advanced) % pool.size)
+
+            val chosen = ArrayList<String>(limit)
+            val cachedLimit = if (pool.size > limit) limit - 1 else limit
+            for (id in preferred) {
+                if (chosen.size >= cachedLimit) break
+                if (id in pool && id !in chosen) chosen.add(id)
+            }
+            val start = pool.indexOf(lastRotated) + 1
+            for (step in pool.indices) {
+                if (chosen.size == limit) break
+                val id = pool[(start + step) % pool.size]
+                if (id != skip && id !in chosen) {
+                    chosen.add(id)
+                    lastRotated = id
+                }
+            }
+            return chosen
         }
-        return chosen
     }
 }

@@ -18,7 +18,16 @@ sealed interface MainStatus {
     data class ConnectionTest(val result: ConnectionTestResult) : MainStatus
 }
 
-data class ActiveProfile(val guid: String, val name: String = "", val groupId: String = "", val missing: Boolean = false)
+data class ActiveProfile(
+    val guid: String,
+    val name: String = "",
+    val groupId: String = "",
+    val missing: Boolean = false,
+    val exitCountry: String? = null,
+)
+
+/** What the auto tier toggle shows. OFF means that no existing group is selected. */
+enum class AutoTierMode { OFF, AUTO, PINNED, INACTIVE_FOR_SERVER, INACTIVE_IN_MODE }
 
 /**
  * Main UI state
@@ -29,12 +38,19 @@ data class MainUiState(
     val selectedGuid: String? = null,
     val activeProfile: ActiveProfile? = null,
     val isRunning: Boolean = false,
+    /** The user asked for a start or a restart and the service has not confirmed it yet. */
+    val isConnecting: Boolean = false,
+    /** SystemClock.elapsedRealtime() of the VPN start, zero while unknown. */
+    val startedAt: Long = 0,
+    /** The last check of the running server. A group test replaces [status], but not this. */
+    val lastTest: ConnectionTestResult? = null,
+    /** Grows when servers are added, removed or edited. */
+    val serversVersion: Long = 0,
     val isTesting: Boolean = false,
     val status: MainStatus = MainStatus.Disconnected,
     val searchQuery: String = "",
     val byLatency: Boolean = false,
     val latencyRevision: Long = 0,
-    val following: Boolean = false,
     val locateVersion: Long = 0,
     val locateTarget: LocateTarget? = null,
     val confirmRemove: Boolean = false,
@@ -43,12 +59,23 @@ data class MainUiState(
 )
 
 /**
+ * Whether choosing [guid] has to restart a running service. The server that already runs only becomes the chosen one:
+ * after a failover the two may differ. While a restart is under way the running server is about to change.
+ *
+ * @param storedGuid the choice in the storage. The service writes it before a failover reaches this state, so when it is
+ * not [guid], the service may already be leaving the server that is shown as running.
+ */
+internal fun MainUiState.needsRestartFor(guid: String, storedGuid: String?): Boolean =
+    guid != selectedGuid && (isConnecting || !isRunning || activeProfile?.guid != guid || storedGuid != guid)
+
+/**
  * All possible user interaction intents
  */
 sealed interface MainAction {
     data object Initialize : MainAction
     data object RefreshGroups : MainAction
     data object ToggleService : MainAction
+    data object CancelConnecting : MainAction
     data object TestCurrentServer : MainAction
     data object TestAllServers : MainAction
     data object TestRealAllServers : MainAction
@@ -63,10 +90,16 @@ sealed interface MainAction {
     data object ImportClipboard : MainAction
     data object ImportConfigLocal : MainAction
     data class ImportManually(val type: Int) : MainAction
+    data object CreateSubscription : MainAction
     data object RestartService : MainAction
     data object LocateSelectedServer : MainAction
+    data class SetAutoTiersPaused(val paused: Boolean) : MainAction
+    data class EnableAutoTiers(val groupIds: List<String>) : MainAction
+    data object RequestEnableAutoTiers : MainAction
+    data object ConfigureAutoTiers : MainAction
 
     data class SelectGroup(val groupId: String) : MainAction
+    data class EditGroup(val groupId: String) : MainAction
     data class SelectServer(val guid: String) : MainAction
     data class RemoveServer(val guid: String) : MainAction
     data class EditServer(val guid: String, val profile: ProfileItem) : MainAction
@@ -97,6 +130,7 @@ sealed class MainServiceEvent {
     data class MeasureConfigNotify(val progress: String, val requestId: String) : MainServiceEvent()
     data class MeasureConfigFinish(val requestId: String) : MainServiceEvent()
     data class MeasureConfigCancelled(val requestId: String) : MainServiceEvent()
+    data class ExitCountryUpdated(val guid: String, val countryCode: String) : MainServiceEvent()
     data object SubUpdateFinish : MainServiceEvent()
 }
 

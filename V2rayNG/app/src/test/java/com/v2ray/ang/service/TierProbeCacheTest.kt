@@ -1,6 +1,8 @@
 package com.v2ray.ang.service
 
 import com.v2ray.ang.dto.ProbeOutcome
+import com.v2ray.ang.dto.TierDiscoveryCoverage
+import com.v2ray.ang.dto.TierWaitReason
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -101,6 +103,44 @@ class TierProbeCacheTest {
     }
 
     @Test
+    fun `discovery counts only retained background probes and leaves LRU order untouched`() {
+        val cache = TierProbeCache(maxEntries = 2)
+        val profiles = listOf("a", "b", "c").associateWith { profile(it) }
+        fun record(id: String, background: Boolean, outcome: ProbeOutcome = ProbeOutcome.OK) {
+            cache.record(id, "wifi", profiles.getValue(id), ProbeMethod.CHECK, checkCond, 20, outcome, 50, background)
+        }
+        record("a", true)
+        record("a", true, ProbeOutcome.TIMEOUT)
+        record("b", false)
+        fun summary() = cache.discoveryWindow(profiles, "wifi", checkCond).at(100)
+        assertEquals(TierDiscoveryCoverage(3, 1, 2, 0, 1), summary())
+        assertEquals(0, cache.discoveryWindow(profiles, "other", checkCond).at(100).checked)
+        assertEquals(0, cache.discoveryWindow(profiles, "wifi", checkCond.copy(timeoutSeconds = 2)).at(100).checked)
+        assertEquals(0, cache.discoveryWindow(mapOf("a" to profile("a", "changed.example")), "wifi", checkCond).at(100).checked)
+        record("c", true)
+        assertEquals(TierDiscoveryCoverage(3, 1, 1, 1, 0), summary())
+        assertNotNull(cache.freshCheck("b", "wifi", profiles.getValue("b"), checkCond, 100))
+        cache.onNetworkChanged("mobile")
+        assertEquals(TierDiscoveryCoverage(3, 0, 0, 0, 0), summary())
+    }
+
+    @Test
+    fun `scheduler reports the constraint that determines its wake time`() {
+        val cache = TierProbeCache()
+        val scheduler = TierDiscoveryScheduler(cache, initialPassMaxProbes = 0, steadyMaxProbesPerHour = 2)
+        val item = profile("p")
+        fun wake() = scheduler.nextWake(listOf("p"), "wifi", { item }, checkCond, 10)
+        assertEquals(DiscoveryWake(10, TierWaitReason.DUE), wake())
+        val batch = DiscoveryBatch(listOf("p"), initialPass = false)
+        scheduler.recordBatchCompleted(batch, 5)
+        assertEquals(DiscoveryWake(90_005, TierWaitReason.BATCH_INTERVAL), wake())
+        cache.record("p", "wifi", item, ProbeMethod.CHECK, checkCond, 5, ProbeOutcome.ERROR, 6)
+        assertEquals(DiscoveryWake(180_007, TierWaitReason.CACHE_EXPIRY), wake())
+        scheduler.recordBatchCompleted(batch, 9)
+        assertEquals(DiscoveryWake(3_600_006, TierWaitReason.HOURLY_LIMIT), wake())
+    }
+
+    @Test
     fun `discovery scheduler covers 100 profiles without tail starvation and enforces hourly cap`() {
         val cache = TierProbeCache()
         val scheduler = TierDiscoveryScheduler(cache)
@@ -113,7 +153,7 @@ class TierProbeCacheTest {
         while (true) {
             val batch = scheduler.nextBatch(ids, "wifi1", { profiles[it] }, checkCond, now, availableSlots = 3)
             if (batch == null) {
-                val next = scheduler.nextWakeAt(ids, "wifi1", { profiles[it] }, checkCond, now) ?: break
+                val next = scheduler.nextWake(ids, "wifi1", { profiles[it] }, checkCond, now)?.at ?: break
                 if (next > now + 10_000L) break
                 now = next
                 continue
@@ -152,7 +192,7 @@ class TierProbeCacheTest {
                 now += 200L
                 scheduler.recordBatchCompleted(batch, now)
             } else {
-                val wake = scheduler.nextWakeAt(ids, "wifi1", { profiles[it] }, checkCond, now) ?: break
+                val wake = scheduler.nextWake(ids, "wifi1", { profiles[it] }, checkCond, now)?.at ?: break
                 now = maxOf(now + 1_000L, minOf(wake, steadyEnd))
             }
         }

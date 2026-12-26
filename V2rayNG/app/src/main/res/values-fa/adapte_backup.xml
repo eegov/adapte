@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_dav_invalid">نشانی معتبر WebDAV را بدون نام کاربری و گذرواژه وارد کنید.</string>
+    <string name="adapte_dav_https">بیرون از شبکهٔ خانگی، WebDAV به HTTPS نیاز دارد.</string>
+    <string name="adapte_dav_warning">HTTP نسخهٔ پشتیبان را رمزگذاری نمی‌کند. هر کسی در این شبکه می‌تواند گذرواژه و اطلاعات سرورها را ببیند. بیرون از خانه ممکن است این اطلاعات به شبکهٔ شخص دیگری فرستاده شود.</string>
+    <string name="adapte_dav_continue">ادامه</string>
+    <string name="adapte_dav_save_failed">تنظیمات WebDAV ذخیره نشد. دوباره تلاش کنید.</string>
+</resources>

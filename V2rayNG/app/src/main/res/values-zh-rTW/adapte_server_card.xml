@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_details">伺服器詳細資訊</string>
+    <string name="group_edit">編輯群組</string>
+    <string name="server_kind_group">策略組</string>
+    <string name="server_kind_chain">代理鏈</string>
+    <string name="server_kind_custom">自訂設定</string>
+    <string name="server_card_group">群組</string>
+    <string name="server_card_protocol">協定</string>
+    <string name="server_card_transport">傳輸方式</string>
+    <string name="server_card_security">安全性</string>
+    <string name="server_card_latency">延遲</string>
+    <string name="server_card_port">連接埠</string>
+    <string name="server_card_insecure">%1$s，不驗證憑證</string>
+    <string name="server_card_custom">%1$s，自訂設定</string>
+</resources>

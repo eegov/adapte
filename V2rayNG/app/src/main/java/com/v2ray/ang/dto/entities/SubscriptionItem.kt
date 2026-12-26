@@ -16,5 +16,7 @@ data class SubscriptionItem(
     var requestHeaders: String? = null,
     var usageInfo: SubscriptionUsageInfo? = null,
     var autoRemarks: Boolean = false,
+    var filterInclude: String? = "",
+    var filterExclude: String? = "",
 )
 

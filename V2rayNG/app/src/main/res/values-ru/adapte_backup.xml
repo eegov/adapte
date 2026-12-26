@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_dav_invalid">Введите адрес WebDAV без логина и пароля.</string>
+    <string name="adapte_dav_https">Для WebDAV вне домашней сети нужен HTTPS.</string>
+    <string name="adapte_dav_warning">HTTP не шифрует резервную копию. Любой в этой сети может увидеть пароль и данные серверов. Вне дома они могут попасть в чужую сеть.</string>
+    <string name="adapte_dav_continue">Продолжить</string>
+    <string name="adapte_dav_save_failed">Не удалось сохранить настройки WebDAV. Попробуйте ещё раз.</string>
+</resources>

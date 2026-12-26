@@ -175,7 +175,7 @@ object SettingsManager {
      * Check if routing rulesets bypass LAN.
      * @return True if bypassing LAN, false otherwise.
      */
-    fun routingRulesetsBypassLan(): Boolean {
+    fun routingRulesetsBypassLan(guid: String? = MmkvManager.getSelectServer()): Boolean {
         val vpnBypassLan = MmkvManager.decodeSettingsString(AppConfig.PREF_VPN_BYPASS_LAN, AppConfig.DEFAULT_VPN_BYPASS_LAN)
         if (vpnBypassLan == "1") {
             return true
@@ -183,7 +183,7 @@ object SettingsManager {
             return false
         }
 
-        val guid = MmkvManager.getSelectServer() ?: return false
+        if (guid == null) return false
         val config = decodeServerConfig(guid) ?: return false
         if (config.configType == EConfigType.CUSTOM) {
             val raw = MmkvManager.decodeServerRaw(guid) ?: return false
@@ -260,12 +260,15 @@ object SettingsManager {
         val port =
             if (IsDynamicSocksPort()) {
                 val savedPort = MmkvManager.decodeSettingsInt(AppConfig.PREF_RUNTIME_SOCKS_PORT, 0)
-                if (savedPort in 10000..65535) savedPort else refreshRuntimeSocksPort()
+                runtimeSocksPort(savedPort, ::refreshRuntimeSocksPort)
             } else {
                 Utils.parseInt(MmkvManager.decodeSettingsString(AppConfig.PREF_SOCKS_PORT), AppConfig.PORT_SOCKS.toInt())
             }
         return port ?: AppConfig.PORT_SOCKS.toInt()
     }
+
+    internal fun runtimeSocksPort(savedPort: Int, refresh: () -> Int?): Int? =
+        if (savedPort in 10000..65535) savedPort else refresh()
 
     @Synchronized
     fun refreshRuntimeSocksPort(): Int? {
@@ -360,9 +363,11 @@ object SettingsManager {
      * Get VPN DNS servers from preference.
      * @return A list of VPN DNS servers.
      */
-    fun getVpnDnsServers(): List<String> {
+    fun getVpnDnsServers(ipv6Enabled: Boolean): List<String> {
         val vpnDns = MmkvManager.decodeSettingsString(AppConfig.PREF_VPN_DNS) ?: AppConfig.DNS_VPN
-        return parseDnsServers(vpnDns) { Utils.isPureIpAddress(it) }
+        return parseDnsServers(vpnDns) { address ->
+            (ipv6Enabled || ':' !in address) && Utils.isPureIpAddress(address)
+        }.ifEmpty { listOf(AppConfig.DNS_VPN) }
     }
 
     /**
@@ -430,6 +435,13 @@ object SettingsManager {
         return MmkvManager.decodeSettingsBool(AppConfig.PREF_USE_HEV_TUNNEL, true)
     }
 
+    internal fun needsLocalProxy(
+        hev: Boolean = isVpnMode() && isUsingHevTun(),
+        root: Boolean = isRootMode(),
+        sharing: Boolean = MmkvManager.decodeSettingsBool(AppConfig.PREF_ROOT_LAN_SHARING),
+        enabled: Boolean = MmkvManager.decodeSettingsBool(AppConfig.PREF_ENABLE_LOCAL_PROXY, true),
+    ) = hev || root || sharing || enabled
+
     /**
      * Check if VPN mode is enabled.
      * @return True if VPN mode is enabled, false otherwise.
@@ -482,8 +494,6 @@ object SettingsManager {
         ensureDefaultValue(AppConfig.PREF_DELAY_TEST_URL, AppConfig.DELAY_TEST_URL)
         ensureDefaultValue(AppConfig.PREF_IP_API_URL, AppConfig.IP_API_URL)
         ensureDefaultValue(AppConfig.PREF_HEV_TUNNEL_RW_TIMEOUT, AppConfig.HEVTUN_RW_TIMEOUT)
-        ensureDefaultValue(AppConfig.PREF_MUX_CONCURRENCY, "8")
-        ensureDefaultValue(AppConfig.PREF_MUX_XUDP_CONCURRENCY, AppConfig.DEFAULT_MUX_XUDP_CONCURRENCY)
         ensureDefaultValue(AppConfig.PREF_FRAGMENT_LENGTH, "50-100")
         ensureDefaultValue(AppConfig.PREF_FRAGMENT_INTERVAL, "10-20")
         ensureDefaultValue(AppConfig.PREF_FRAGMENT_MAXSPLIT, "10")

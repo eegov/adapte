@@ -88,6 +88,10 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".ui.tv.server.TvOutboundEditorActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
+        <activity
             android:name=".ui.mobile.server.ServerVmessActivity"
             android:exported="false"
             android:windowSoftInputMode="stateUnchanged|adjustResize" />
@@ -138,6 +142,13 @@
         <activity
             android:name=".ui.mobile.SettingsActivity"
             android:exported="false" />
+        <activity
+            android:name=".ui.mobile.settings.AdapteSettingsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.mobile.settings.DiagnosticsActivity"
+            android:exported="false" />
 
         <activity
             android:name=".ui.tv.settings.TvSettingsActivity"
@@ -186,6 +197,7 @@
             android:windowSoftInputMode="stateUnchanged|adjustResize" />
         <activity
             android:name=".ui.mobile.SubSettingActivity"
+            android:windowSoftInputMode="adjustResize"
             android:exported="false" />
         <activity
             android:name=".ui.tv.subscription.TvSubSettingActivity"

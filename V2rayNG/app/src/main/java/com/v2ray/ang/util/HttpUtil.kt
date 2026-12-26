@@ -119,9 +119,6 @@ object HttpUtil {
             .url(url)
             .get()
             .header("Connection", "close")
-        if (request.httpPort != 0 && !request.proxyUsername.isNullOrBlank() && !request.proxyPassword.isNullOrBlank()) {
-            requestBuilder.header("Proxy-Authorization", Credentials.basic(request.proxyUsername, request.proxyPassword))
-        }
         try {
             client.newCall(requestBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) {
@@ -163,7 +160,7 @@ object HttpUtil {
             if (currentUrl == null) continue
             val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = false)
             val finalUserAgent = if (request.userAgent.isNullOrBlank()) {
-                "v2rayNG/${BuildConfig.VERSION_NAME}"
+                "v2rayNG/${BuildConfig.V2RAYNG_VERSION}"
             } else {
                 request.userAgent
             }
@@ -252,6 +249,14 @@ object HttpUtil {
 
         if (httpPort != 0) {
             builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(LOOPBACK, httpPort)))
+            builder.addNetworkInterceptor { chain ->
+                val request = chain.request()
+                if (request.isHttps && request.header("Proxy-Authorization") != null) {
+                    chain.proceed(request.newBuilder().removeHeader("Proxy-Authorization").build())
+                } else {
+                    chain.proceed(request)
+                }
+            }
             if (!proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
                 builder.proxyAuthenticator { _, response ->
                     if (response.request.header("Proxy-Authorization") != null) {
@@ -287,37 +292,35 @@ object HttpUtil {
         }
     }
 
+    enum class DownloadResult { Success, NotFound, Failure }
+
     fun downloadToFile(
         request: UrlContentRequest,
         targetFile: File
-    ): Boolean {
-        val url = request.url ?: return false
+    ): DownloadResult {
+        val url = request.url ?: return DownloadResult.Failure
         val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
         val requestBuilder = Request.Builder()
             .url(url)
             .get()
             .header("Connection", "close")
-        if (request.httpPort != 0 && !request.proxyUsername.isNullOrBlank() && !request.proxyPassword.isNullOrBlank()) {
-            requestBuilder.header("Proxy-Authorization", Credentials.basic(request.proxyUsername, request.proxyPassword))
-        }
 
         return try {
             client.newCall(requestBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) {
-                    LogUtil.w(AppConfig.TAG, "Failed to download file, code=${response.code}, url=$url")
-                    return false
+                    LogUtil.w(AppConfig.TAG, "Failed to download file, code=${response.code}")
+                    return if (response.code == 404) DownloadResult.NotFound else DownloadResult.Failure
                 }
-                val body = response.body ?: return false
-                body.byteStream().use { input ->
+                response.body.byteStream().use { input ->
                     targetFile.outputStream().use { output ->
                         input.copyTo(output)
                     }
                 }
-                true
+                DownloadResult.Success
             }
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to download file: $url", e)
-            false
+            LogUtil.e(AppConfig.TAG, "Failed to download file", e)
+            DownloadResult.Failure
         }
     }
 }

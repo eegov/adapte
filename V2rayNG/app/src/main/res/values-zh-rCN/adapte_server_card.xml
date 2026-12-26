@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_details">服务器详情</string>
+    <string name="group_edit">编辑分组</string>
+    <string name="server_kind_group">策略组</string>
+    <string name="server_kind_chain">链式代理</string>
+    <string name="server_kind_custom">自定义配置</string>
+    <string name="server_card_group">分组</string>
+    <string name="server_card_protocol">协议</string>
+    <string name="server_card_transport">传输方式</string>
+    <string name="server_card_security">安全</string>
+    <string name="server_card_latency">延迟</string>
+    <string name="server_card_port">端口</string>
+    <string name="server_card_insecure">%1$s，不验证证书</string>
+    <string name="server_card_custom">%1$s，自定义配置</string>
+</resources>

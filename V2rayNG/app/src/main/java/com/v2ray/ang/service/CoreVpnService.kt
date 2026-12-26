@@ -13,22 +13,23 @@ import android.os.ParcelFileDescriptor
 import android.os.StrictMode
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.LOOPBACK
-import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.contracts.Tun2SocksControl
 import com.v2ray.ang.core.CoreServiceManager
+import com.v2ray.ang.core.ManualSwitch
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
-import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.root.RootLanSharing
 import com.v2ray.ang.util.LogUtil
-import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.lang.ref.SoftReference
 import java.util.concurrent.atomic.AtomicBoolean
@@ -37,13 +38,21 @@ import java.util.concurrent.atomic.AtomicReference
 @SuppressLint("VpnServicePolicy")
 class CoreVpnService : VpnService(), ServiceControl {
     private val vpnInterface = AtomicReference<ParcelFileDescriptor?>(null)
-    private var isRunning = false
+    @Volatile private var isRunning = false
+    @Volatile internal var tunnel: VpnTunnel? = null
+        private set
     private var tun2SocksService: Tun2SocksControl? = null
     private val isStartingLock = AtomicBoolean(false)
     internal val vpnScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val manualSwitch = ManualSwitch()
     private var autoTierJob: Job? = null
     @Volatile internal var tierJournal: TierJournal? = null
         private set
+    private val _autoTierPauseVersion = MutableStateFlow(0L)
+    internal val autoTierPauseVersion = _autoTierPauseVersion.asStateFlow()
+
+    /** The stored settings hold the pause itself. This only wakes the monitor, which re-reads them. */
+    internal fun onAutoTierPauseChanged() = _autoTierPauseVersion.update { it + 1 }
 
     override fun onCreate() {
         super.onCreate()
@@ -75,6 +84,7 @@ class CoreVpnService : VpnService(), ServiceControl {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         NotificationManager.ensureForeground()
+        if (isRunning && manualSwitch.active) return START_STICKY
         if (isRunning && vpnInterface.get() != null && CoreServiceManager.isRunning()) {
             LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service already running")
             return START_STICKY
@@ -91,6 +101,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service command received, systemVpnStart=$isSystemVpnStart")
         if (!setupVpnService()) {
+            CoreServiceManager.onStartFailed()
             unlockStart()
             // Stop service if setup fails to avoid infinite restart loops (START_STICKY)
             stopSelf()
@@ -123,8 +134,7 @@ class CoreVpnService : VpnService(), ServiceControl {
             AutoTierMonitor(this@CoreVpnService, journal).run()
         }
 
-        // Start LAN sharing if enabled in settings
-        RootLanSharing.startClientSharing(this)
+        resumeSharing()
     }
 
     override fun stopService() {
@@ -155,8 +165,9 @@ class CoreVpnService : VpnService(), ServiceControl {
             return false
         }
 
-        if (configureVpnService() != true) {
+        if (!configureVpnService(VpnTunnel.capture(MmkvManager.getSelectServer()))) {
             LogUtil.e(AppConfig.TAG, "StartCore-VPN: Configuration failed")
+            stopAllService()
             return false
         }
 
@@ -168,30 +179,31 @@ class CoreVpnService : VpnService(), ServiceControl {
      * Configures the VPN service.
      * @return True if the VPN service was configured successfully, false otherwise.
      */
-    private fun configureVpnService(): Boolean {
+    private fun configureVpnService(settings: VpnTunnel): Boolean {
         val builder = Builder()
 
         // Configure network settings (addresses, routing and DNS)
-        configureNetworkSettings(builder)
+        configureNetworkSettings(builder, settings)
 
         // Configure app-specific settings (session name and per-app proxy)
-        configurePerAppProxy(builder)
+        configurePerAppProxy(builder, settings)
 
         // Close the old interface since the parameters have been changed
         vpnInterface.getAndSet(null)?.let { closeInterface(it, "old interface") }
 
         // Configure platform-specific features
-        configurePlatformFeatures(builder)
+        configurePlatformFeatures(builder, settings)
 
         // Create a new interface using the builder and save the parameters
         try {
             val established = builder.establish()!!
+            tunnel = settings
             vpnInterface.set(established)
+            LogUtil.i(AppConfig.TAG, "VPN setup: interface established")
             isRunning = true
             return true
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to establish VPN interface", e)
-            stopAllService()
+            LogUtil.e(AppConfig.TAG, "VPN setup: failed to establish interface", e)
         }
         return false
     }
@@ -202,13 +214,12 @@ class CoreVpnService : VpnService(), ServiceControl {
      *
      * @param builder The VPN Builder to configure
      */
-    private fun configureNetworkSettings(builder: Builder) {
-        val vpnConfig = SettingsManager.getCurrentVpnInterfaceAddressConfig()
-        val bypassLan = SettingsManager.routingRulesetsBypassLan()
+    private fun configureNetworkSettings(builder: Builder, settings: VpnTunnel) {
+        val bypassLan = settings.bypassLan
 
         // Configure IPv4 settings
-        builder.setMtu(SettingsManager.getVpnMtu())
-        builder.addAddress(vpnConfig.ipv4Client, 30)
+        builder.setMtu(settings.mtu)
+        builder.addAddress(settings.ipv4, 30)
 
         // Configure routing rules
         if (bypassLan) {
@@ -221,8 +232,8 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
 
         // Configure IPv6 if enabled
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_IPV6_ENABLED) == true) {
-            builder.addAddress(vpnConfig.ipv6Client, 126)
+        if (settings.ipv6 != null) {
+            builder.addAddress(settings.ipv6, 126)
             if (bypassLan) {
                 builder.addRoute("2000::", 3) // Currently only 1/8 of total IPv6 is in use
                 builder.addRoute("fc00::", 18) // Xray-core default FakeIPv6 Pool
@@ -232,14 +243,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
 
         // Configure DNS servers
-        //if (MmkvManager.decodeSettingsBool(AppConfig.PREF_LOCAL_DNS_ENABLED) == true) {
-        //  builder.addDnsServer(PRIVATE_VLAN4_ROUTER)
-        //} else {
-        SettingsManager.getVpnDnsServers().forEach {
-            if (Utils.isPureIpAddress(it)) {
-                builder.addDnsServer(it)
-            }
-        }
+        settings.dns.forEach { builder.addDnsServer(it) }
 
         //builder.setSession(V2RayServiceManager.getRunningServerName())
     }
@@ -249,12 +253,12 @@ class CoreVpnService : VpnService(), ServiceControl {
      *
      * @param builder The VPN Builder to configure
      */
-    private fun configurePlatformFeatures(builder: Builder) {
+    private fun configurePlatformFeatures(builder: Builder, settings: VpnTunnel) {
         // Android Q (API 29) and above: Configure metering and HTTP proxy
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
-            if (MmkvManager.decodeSettingsBool(AppConfig.PREF_APPEND_HTTP_PROXY)) {
-                builder.setHttpProxy(ProxyInfo.buildDirectProxy(LOOPBACK, SettingsManager.getHttpPort()))
+            if (settings.httpPort != null) {
+                builder.setHttpProxy(ProxyInfo.buildDirectProxy(LOOPBACK, settings.httpPort))
             }
         }
     }
@@ -269,29 +273,10 @@ class CoreVpnService : VpnService(), ServiceControl {
      *
      * @param builder The VPN Builder to configure.
      */
-    private fun configurePerAppProxy(builder: Builder) {
-        val selfPackageName = BuildConfig.APPLICATION_ID
-
-        // If per-app proxy is not enabled, disallow the VPN service's own package and return
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY) == false) {
-            builder.addDisallowedApplication(selfPackageName)
-            return
-        }
-
-        // If no apps are selected, disallow the VPN service's own package and return
-        val apps = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)
-        if (apps.isNullOrEmpty()) {
-            builder.addDisallowedApplication(selfPackageName)
-            return
-        }
-
-        val bypassApps = MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS)
-        // Handle the VPN service's own package according to the mode
-        if (bypassApps) apps.add(selfPackageName) else apps.remove(selfPackageName)
-
-        apps.forEach {
+    private fun configurePerAppProxy(builder: Builder, settings: VpnTunnel) {
+        settings.apps.forEach {
             try {
-                if (bypassApps) {
+                if (settings.bypassApps) {
                     // In bypass mode, disallow the selected apps
                     builder.addDisallowedApplication(it)
                 } else {
@@ -310,8 +295,10 @@ class CoreVpnService : VpnService(), ServiceControl {
      */
     private fun runTun2socks() {
         val descriptor = vpnInterface.get() ?: return
-        if (SettingsManager.isUsingHevTun()) {
+        val settings = tunnel ?: return
+        if (settings.hev != null) {
             tun2SocksService = TProxyService(
+                tunnel = settings,
                 context = applicationContext,
                 vpnInterface = descriptor,
                 isRunningProvider = { isRunning },
@@ -324,11 +311,32 @@ class CoreVpnService : VpnService(), ServiceControl {
         tun2SocksService?.startTun2Socks()
     }
 
+    @Synchronized
+    internal fun stopSharingForRestart() {
+        if (isRunning) RootLanSharing.stopClientSharing(this)
+    }
+
+    @Synchronized
+    internal fun resumeSharing() {
+        if (isRunning) tunnel?.let { RootLanSharing.startClientSharing(this, it) }
+    }
+
+    @Synchronized
+    internal fun replaceTunnel(settings: VpnTunnel): ParcelFileDescriptor {
+        check(isRunning)
+        if (settings != tunnel) {
+            tun2SocksService?.stopTun2Socks()
+            tun2SocksService = null
+            tunnel = null
+            check(configureVpnService(settings))
+            runTun2socks()
+        }
+        return checkNotNull(vpnInterface.get())
+    }
+
+    @Synchronized
     private fun stopAllService(isForced: Boolean = true) {
-//        val configName = defaultDPreference.getPrefString(PREF_CURR_CONFIG_GUID, "")
-//        val emptyInfo = VpnNetworkInfo()
-//        val info = loadVpnNetworkInfo(configName, emptyInfo)!! + (lastNetworkInfo ?: emptyInfo)
-//        saveVpnNetworkInfo(configName, info)
+        manualSwitch.cancel()
         autoTierJob?.cancel()
         autoTierJob = null
         tierJournal = null
@@ -336,6 +344,7 @@ class CoreVpnService : VpnService(), ServiceControl {
 
         val wasRunning = isRunning
         isRunning = false
+        tunnel = null
         val tun2Socks = tun2SocksService
         tun2SocksService = null
         val descriptor = if (isForced) vpnInterface.getAndSet(null) else null

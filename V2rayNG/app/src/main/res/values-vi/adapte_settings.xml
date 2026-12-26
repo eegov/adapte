@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_not_set">Chưa đặt</string>
+    <string name="settings_none">Không</string>
+    <string name="settings_unlimited">Không giới hạn</string>
+    <string name="settings_language_system">Theo hệ thống</string>
+    <string name="settings_search_label">Tìm cài đặt</string>
+    <string name="settings_search_placeholder">Ví dụ: DNS</string>
+    <string name="settings_search_empty">Không tìm thấy cài đặt</string>
+
+    <string name="settings_subs_empty">Chưa có</string>
+    <string name="settings_auto_join">", sau đó "</string>
+    <string name="settings_auto_on">Bật: %1$s</string>
+    <string name="settings_auto_paused">Đã ghim: %1$s</string>
+    <string name="settings_auto_off">Tắt. Tự đổi máy chủ khi gặp lỗi</string>
+    <string name="settings_apps_all">Tất cả qua VPN</string>
+    <string name="settings_apps_selected">Chỉ ứng dụng đã chọn</string>
+    <string name="settings_apps_except">Trừ ứng dụng đã chọn</string>
+
+    <string name="settings_root_subs">Gói đăng ký</string>
+    <string name="settings_root_apps">Ứng dụng</string>
+    <string name="settings_root_routing_sub">Lưu lượng nào qua VPN và đi thẳng</string>
+    <string name="settings_root_conn_sub">Tự khởi động, IPv6, chế độ</string>
+    <string name="settings_root_look_sub">Giao diện, màu sắc, ngôn ngữ</string>
+    <string name="settings_root_check_sub">Sắp xếp và địa chỉ kiểm tra</string>
+    <string name="settings_root_expert_sub">DNS, proxy, lõi, root</string>
+    <string name="settings_root_diag_sub">Lý do đổi máy chủ, nhật ký</string>
+    <string name="settings_root_logs">Nhật ký ứng dụng</string>
+    <string name="settings_root_backup">Sao lưu</string>
+    <string name="settings_root_about_sub">Phiên bản và cập nhật</string>
+
+    <string name="settings_conn_title">Kết nối</string>
+    <string name="settings_conn_start_section">Khởi động</string>
+    <string name="settings_boot_title">Kết nối khi bật điện thoại</string>
+    <string name="settings_always_on_vpn_title">VPN luôn bật</string>
+    <string name="settings_always_on_vpn_sub">Mở cài đặt Android</string>
+    <string name="settings_conn_network_section">Mạng</string>
+    <string name="settings_bypass_lan_title">Bỏ qua VPN cho mạng nội bộ</string>
+    <string name="settings_bypass_lan_sub">Máy in, TV, bộ định tuyến</string>
+    <string name="settings_ipv6_title">IPv6</string>
+    <string name="settings_ipv6_sub">Cho mạng và trang web có IPv6</string>
+    <string name="settings_prefer_ipv6_title">Ưu tiên IPv6</string>
+    <string name="settings_conn_mode_section">Chế độ</string>
+    <string name="settings_mode_title">Cách hoạt động</string>
+    <string name="settings_mode_help_title">Hướng dẫn chế độ</string>
+
+    <string-array name="settings_bypass_lan_entries">
+        <item>Theo hồ sơ</item>
+        <item>Có</item>
+        <item>Không</item>
+    </string-array>
+
+    <string-array name="settings_mode_entries">
+        <item>VPN</item>
+        <item>Chỉ proxy</item>
+    </string-array>
+
+    <string name="settings_look_title">Giao diện</string>
+    <string name="settings_look_colors_section">Màu sắc</string>
+    <string name="settings_theme_title">Chủ đề</string>
+    <string name="settings_color_title">Màu ứng dụng</string>
+    <string name="settings_color_flag_title">Theo quốc kỳ</string>
+    <string name="settings_color_flag_sub">Màu đổi theo máy chủ, màu xám khi tắt VPN</string>
+    <string name="settings_color_wallpaper_title">Theo hình nền điện thoại</string>
+    <string name="settings_color_wallpaper_sub">Màu Android, không phụ thuộc máy chủ</string>
+    <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
+    <string name="settings_look_list_section">Danh sách máy chủ</string>
+    <string name="settings_two_columns_title">Hai cột</string>
+    <string name="settings_two_columns_sub">Hiển thị nhiều máy chủ hơn</string>
+    <string name="settings_group_all_title">Nhóm «Tất cả»</string>
+    <string name="settings_group_all_sub">Máy chủ của mọi gói trong một danh sách</string>
+    <string name="settings_look_other_section">Khác</string>
+    <string name="settings_speed_title">Tốc độ trong thông báo</string>
+    <string name="settings_speed_sub">Tốc độ tải xuống và tải lên trực tiếp</string>
+    <string name="settings_confirm_remove_title">Hỏi trước khi xóa</string>
+
+    <string name="settings_check_title">Kiểm tra máy chủ</string>
+    <string name="settings_check_after_section">Sau khi kiểm tra</string>
+    <string name="settings_auto_sort_title">Sắp xếp theo độ trễ</string>
+    <string name="settings_auto_remove_title">Xóa máy chủ không hoạt động</string>
+    <string name="settings_auto_remove_sub">Không thể hoàn tác</string>
+    <string name="settings_check_with_section">Cách kiểm tra</string>
+    <string name="settings_delay_url_title">Địa chỉ kiểm tra độ trễ</string>
+    <string name="settings_concurrency_title">Số máy chủ cùng lúc</string>
+    <string name="settings_ip_url_title">Địa chỉ kiểm tra kết nối</string>
+
+    <string name="settings_expert_title">Nâng cao</string>
+    <string name="settings_expert_note">Nếu mạng hoạt động bình thường, bạn không cần thay đổi mục này.</string>
+    <string name="settings_expert_dns_sub">Máy chủ DNS và FakeDNS</string>
+    <string name="settings_expert_proxy_sub">Cổng, mật khẩu, truy cập mạng</string>
+    <string name="settings_expert_frag_sub">Chia nhỏ phần đầu kết nối</string>
+    <string name="settings_expert_core_sub">Phân tích lưu lượng, nhật ký</string>
+    <string name="settings_expert_tun_sub">MTU, địa chỉ, HEV</string>
+    <string name="settings_expert_obs_sub">leastPing và leastLoad</string>
+    <string name="settings_expert_assets_sub">geoip và geosite</string>
+    <string name="settings_expert_root_sub">Cho điện thoại đã root</string>
+
+    <string name="settings_dns_title">DNS</string>
+    <string name="settings_dns_servers_section">Máy chủ</string>
+    <string name="settings_dns_remote_title">Qua VPN</string>
+    <string name="settings_dns_direct_title">Trực tiếp</string>
+    <string name="settings_dns_vpn_title">Cho VPN Android</string>
+    <string name="settings_dns_hosts_title">Ánh xạ tùy chỉnh</string>
+    <string name="settings_dns_hosts_sub">domain:address</string>
+    <string name="settings_dns_behavior_section">Hành vi</string>
+    <string name="settings_local_dns_title">DNS trong ứng dụng</string>
+    <string name="settings_local_dns_sub">Lõi xử lý truy vấn DNS</string>
+    <string name="settings_fake_dns_title">FakeDNS</string>
+    <string name="settings_fake_dns_sub">Nhanh hơn, nhưng một số ứng dụng có thể lỗi</string>
+    <string name="settings_dns_parallel_title">Hỏi nhiều máy chủ cùng lúc</string>
+    <string name="settings_dns_stale_title">Dùng kết quả cũ khi chờ</string>
+    <string name="settings_dns_stale_sub">Mở trang quen thuộc nhanh hơn</string>
+    <string name="settings_dns_region_title">Kiểm tra vùng phản hồi</string>
+    <string name="settings_outbound_resolve_title">Địa chỉ chính máy chủ</string>
+
+    <string-array name="settings_outbound_resolve_entries">
+        <item>Không phân giải trước</item>
+        <item>Phân giải trước</item>
+        <item>Phân giải và thay thế</item>
+    </string-array>
+
+    <string name="settings_proxy_title">Proxy cục bộ</string>
+    <string name="settings_proxy_note">Các ứng dụng khác có thể dùng kết nối qua đây.</string>
+    <string name="settings_proxy_enabled_title">Đã bật</string>
+    <string name="settings_proxy_enabled_sub">Cần để cập nhật gói đăng ký qua VPN</string>
+    <string name="settings_proxy_port_title">Cổng</string>
+    <string name="settings_proxy_dynamic_port_title">Cổng mới mỗi lần chạy</string>
+    <string name="settings_proxy_user_title">Tên đăng nhập</string>
+    <string name="settings_proxy_pass_title">Mật khẩu</string>
+    <string name="settings_proxy_udp_title">UDP</string>
+    <string name="settings_proxy_udp_sub">Mật khẩu bảo vệ UDP yếu hơn</string>
+    <string name="settings_proxy_access_section">Truy cập</string>
+    <string name="settings_proxy_share_title">Cho phép thiết bị trong mạng</string>
+    <string name="settings_proxy_share_sub">Máy tính hoặc TV gần đó</string>
+    <string name="settings_proxy_http_title">Proxy HTTP cho ứng dụng</string>
+    <string name="settings_proxy_http_sub">Trình duyệt kết nối trực tiếp qua đây</string>
+
+    <string name="settings_frag_title">Phân mảnh</string>
+    <string name="settings_frag_note">Chia phần đầu kết nối thành nhiều đoạn. Đôi khi giúp vượt chặn.</string>
+    <string name="settings_frag_enabled_title">Đã bật</string>
+    <string name="settings_frag_packets_title">Phần cần chia</string>
+    <string name="settings_frag_length_title">Độ dài mỗi phần</string>
+    <string name="settings_frag_interval_title">Khoảng dừng giữa các phần, ms</string>
+    <string name="settings_frag_max_title">Số phần tối đa</string>
+
+    <string name="settings_core_title">Lõi Xray</string>
+    <string name="settings_core_version">Phiên bản %1$s</string>
+    <string name="settings_core_sniff_title">Nhận diện trang từ lưu lượng</string>
+    <string name="settings_core_sniff_sub">Cần cho quy tắc theo tên miền</string>
+    <string name="settings_core_route_only_title">Chỉ dùng cho quy tắc</string>
+    <string name="settings_core_route_only_sub">Không đổi địa chỉ đích</string>
+    <string name="settings_core_log_title">Mức chi tiết nhật ký</string>
+    <string name="settings_core_hop_title">Đổi cổng Hysteria2, giây</string>
+
+    <string name="settings_log_error">Lỗi</string>
+    <string name="settings_log_warning">Cảnh báo</string>
+    <string name="settings_log_info">Chi tiết</string>
+    <string name="settings_log_debug">Gỡ lỗi</string>
+
+    <string name="settings_tun_title">Đường hầm</string>
+    <string name="settings_tun_mtu_title">MTU</string>
+    <string name="settings_tun_addr_title">Địa chỉ trong VPN</string>
+    <string name="settings_tun_hev_section">HEV</string>
+    <string name="settings_tun_hev_title">Dùng HEV</string>
+    <string name="settings_tun_hev_sub">Nhanh hơn đường hầm thường</string>
+    <string name="settings_tun_hev_log_title">Nhật ký HEV</string>
+    <string name="settings_tun_hev_timeout_title">Chờ TCP và UDP, giây</string>
+
+    <string name="settings_obs_title">Chọn trong nhóm chính sách</string>
+    <string name="settings_obs_note">Cho chính sách nhóm leastPing và leastLoad. Không ảnh hưởng Tự động.</string>
+    <string name="settings_obs_interval_title">Kiểm tra mỗi</string>
+    <string name="settings_obs_method_title">Phương thức HTTP</string>
+    <string name="settings_obs_sampling_title">Số lần đo tính đến</string>
+    <string name="settings_obs_timeout_title">Chờ phản hồi</string>
+
+    <string name="settings_root_title">Root</string>
+    <string name="settings_root_proxy_title">Proxy trong suốt qua root</string>
+    <string name="settings_root_proxy_sub">Không hiện biểu tượng VPN</string>
+    <string name="settings_root_share_title">Chia sẻ VPN</string>
+    <string name="settings_root_share_sub">Cho thiết bị điểm phát sóng và mạng nội bộ</string>
+</resources>

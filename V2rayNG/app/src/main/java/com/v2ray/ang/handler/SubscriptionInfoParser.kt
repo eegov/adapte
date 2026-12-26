@@ -1,6 +1,7 @@
 package com.v2ray.ang.handler
 
 import com.v2ray.ang.dto.entities.SubscriptionUsageInfo
+import com.v2ray.ang.util.Base64Util
 import com.v2ray.ang.util.Utils
 import java.net.URI
 import java.net.URLDecoder
@@ -58,7 +59,7 @@ object SubscriptionInfoParser {
         profileTitle: String?,
         supportUrl: String?,
         webPageUrl: String?,
-        decodeBase64: (String) -> String = Utils::decode,
+        decodeBase64: (String) -> String = Base64Util::decode,
         announce: String? = null,
         contentDisposition: String? = null,
         body: String? = null,

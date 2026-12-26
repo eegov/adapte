@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_action_disconnect">قطع اتصال</string>
+    <string name="notification_action_servers">سرورل</string>
+    <string name="notification_connected">وصل وابی</string>
+    <string name="notification_searching">گشتن سی سرور دیه</string>
+    <string name="notification_unresponsive">%1$s جواو نیده</string>
+    <string name="notification_switched">عوض بی ز %1$s</string>
+</resources>

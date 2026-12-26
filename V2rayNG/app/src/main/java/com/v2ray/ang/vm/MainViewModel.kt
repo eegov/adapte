@@ -15,8 +15,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.DelayRequest
+import com.v2ray.ang.dto.ExitCountryUpdate
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
@@ -32,7 +34,11 @@ import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.serializable
+import com.v2ray.ang.fmt.OutboundSummary
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.AutoTierSettings
+import com.v2ray.ang.handler.ExitCountryBatchResolver
+import com.v2ray.ang.handler.ExitCountryStore
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
@@ -43,9 +49,12 @@ import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.MainUiState
+import com.v2ray.ang.ui.mobile.main.PlayerProfile
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
+import com.v2ray.ang.ui.mobile.subscriptions.AutoTierRememberedGroups
+import com.v2ray.ang.util.CountryFlag
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CancellationException
@@ -74,28 +83,51 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.PatternSyntaxException
 
-internal fun MainUiState.followOrigin(next: RunningProfile, visible: Boolean, browsing: Boolean): ActiveProfile? =
-    activeProfile?.takeIf {
-        visible && !browsing && searchQuery.isEmpty() && next.autoSwitch && it.guid != next.guid &&
-            (following || selectedGroupId.isEmpty() || it.groupId.isEmpty() || it.groupId == selectedGroupId)
-    }
-
 internal fun MainUiState.showsTarget(target: LocateTarget): Boolean =
     locateTarget === target && selectedGroupId == target.groupId &&
         (!target.automatic || activeProfile?.guid == target.serverGuid)
 
-internal fun followDestination(
-    browsing: Boolean, current: String, previous: String?, next: String, query: String,
-    localStart: Boolean = false, continuing: Boolean = false
-): String? = when {
-    browsing || query.isNotEmpty() || next.isEmpty() -> null
-    localStart -> next
-    previous == null -> null
-    continuing -> if (current.isEmpty()) "" else next
-    previous.isEmpty() -> null
-    current.isEmpty() -> ""
-    current == previous -> next
-    else -> null
+/** One-shot reveal of the active server when the main screen opens from cold start or background. */
+internal class ActiveServerReveal {
+    private enum class Phase { IDLE, AWAITING_SNAPSHOT, READY }
+
+    private var phase = Phase.IDLE
+
+    fun onAppOpened() {
+        phase = Phase.AWAITING_SNAPSHOT
+    }
+
+    fun onServiceRunning(started: Boolean, autoSwitch: Boolean): Boolean {
+        if (phase != Phase.AWAITING_SNAPSHOT || started || autoSwitch) return false
+        phase = Phase.READY
+        return true
+    }
+
+    fun onServiceStopped() {
+        phase = Phase.IDLE
+    }
+
+    fun cancel() {
+        phase = Phase.IDLE
+    }
+
+    fun consumeTarget(state: MainUiState, screenVisible: Boolean): LocateTarget? {
+        if (phase != Phase.READY || !screenVisible) return null
+        if (state.searchQuery.isNotEmpty()) {
+            phase = Phase.IDLE
+            return null
+        }
+        if (!state.isRunning) return null
+        val active = state.activeProfile ?: return null
+        if (active.missing) {
+            phase = Phase.IDLE
+            return null
+        }
+        if (active.groupId.isEmpty() || state.groups.isEmpty()) return null
+        phase = Phase.IDLE
+        val groupId = locateProfileGroupId(active.groupId, state.groups) ?: return null
+        return LocateTarget(groupId, active.guid, automatic = true)
+    }
 }
 
 internal fun locateProfileGroupId(subscriptionId: String, groups: List<GroupMapItem>): String? {
@@ -128,6 +160,87 @@ private fun applyTestDelayResultsToRows(
     }
 }
 
+private fun applyExitCountries(
+    servers: List<ServersCache>,
+    updates: Map<String, String>,
+): List<ServersCache> {
+    if (updates.isEmpty()) return servers
+    if (servers.none { server -> updates[server.guid]?.let { it != server.exitCountry } == true }) return servers
+    return servers.map { server ->
+        val code = updates[server.guid]
+        if (code != null && code != server.exitCountry) server.copy(exitCountry = code)
+        else server
+    }
+}
+
+private fun applyExitCountry(
+    servers: List<ServersCache>,
+    guid: String,
+    countryCode: String,
+): List<ServersCache> = applyExitCountries(servers, mapOf(guid to countryCode))
+
+/**
+ * Tracks live exit-country broadcasts received during in-flight storage loads so a slower read
+ * cannot overwrite a newer broadcast with an older or null snapshot.
+ */
+internal class LiveExitCountryTracker {
+    private var revision = 0L
+    private val updates = LinkedHashMap<String, Pair<Long, String>>()
+
+    @Synchronized
+    fun snapshotRevision(): Long = revision
+
+    @Synchronized
+    fun record(guid: String, countryCode: String): Long {
+        val rev = ++revision
+        updates[guid] = rev to countryCode
+        if (updates.size > 64) {
+            val oldest = updates.keys.first()
+            updates.remove(oldest)
+        }
+        return rev
+    }
+
+    @Synchronized
+    fun mergeSingle(guid: String, loaded: String?, sinceRevision: Long): String? {
+        val entry = updates[guid]
+        return if (entry != null && entry.first > sinceRevision) entry.second else loaded
+    }
+
+    @Synchronized
+    fun updatesSince(sinceRevision: Long): Map<String, String> {
+        if (revision <= sinceRevision) return emptyMap()
+        val result = HashMap<String, String>()
+        for ((guid, pair) in updates) {
+            if (pair.first > sinceRevision) result[guid] = pair.second
+        }
+        return result
+    }
+}
+
+private fun applyExitCountryToRows(
+    rows: List<ServerRowUiModel>,
+    guid: String,
+    countryCode: String,
+): List<ServerRowUiModel> {
+    if (rows.none { it.guid == guid }) return rows
+    var changed = false
+    val mapped = rows.map { row ->
+        if (row.guid == guid) {
+            val nextFlag = ExitCountryStore.resolveFlagCode(row.remarks, countryCode)
+            if (nextFlag != row.flagCode) {
+                changed = true
+                row.copy(flagCode = nextFlag)
+            } else {
+                row
+            }
+        } else {
+            row
+        }
+    }
+    return if (changed) mapped else rows
+}
+
 class MainViewModel(
     application: Application,
     private val savedStateHandle: SavedStateHandle
@@ -143,12 +256,6 @@ class MainViewModel(
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val safeIntent = intent ?: return
-            if (safeIntent.getIntExtra("key", 0) == AppConfig.MSG_TIER_HISTORY) {
-                if (uiState.value.isRunning) safeIntent.serializable<TierHistory>("content")?.let {
-                    history.value = it
-                }
-                return
-            }
             val requestId = safeIntent.getStringExtra(MessageHelper.EXTRA_REQUEST_ID).orEmpty()
             val event = when (safeIntent.getIntExtra("key", 0)) {
                 AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS -> safeIntent
@@ -179,6 +286,10 @@ class MainViewModel(
                 )
 
                 AppConfig.MSG_MEASURE_CONFIG_CANCEL -> MainServiceEvent.MeasureConfigCancelled(requestId)
+
+                AppConfig.MSG_EXIT_COUNTRY_UPDATED -> safeIntent
+                    .serializable<ExitCountryUpdate>("content")
+                    ?.let { MainServiceEvent.ExitCountryUpdated(it.guid, it.countryCode) }
 
                 AppConfig.MSG_SUB_UPDATE_FINISH -> MainServiceEvent.SubUpdateFinish
 
@@ -246,15 +357,29 @@ class MainViewModel(
     private var testResultFlushJob: Job? = null
     private val pendingTestResults = linkedMapOf<String, Long>()
 
-    private val history = MutableStateFlow(TierHistory())
-    internal val tierHistory = history.asStateFlow()
+    private val tierModel = TierHistoryModel()
+    internal val tierState = tierModel.state
+    internal val tierHistory = tierState.map { it.history }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, TierHistory())
 
     internal fun requestHistory() {
-        val version = history.value.version
-        MessageHelper.sendMsg2ServiceForResult(app, AppConfig.MSG_TIER_HISTORY, version.toString()) { handled ->
-            if (!handled && history.value.version == version) history.value = TierHistory()
-        }
+        if (!uiState.value.isRunning) return
+        tierModel.request { known, receive -> MessageHelper.requestTierHistory(app, known, receive) }
     }
+
+    private val autoTierModel = AutoTierModeModel(
+        viewModelScope, ioDispatcher,
+        store = {
+            AutoTierSettings.setPaused(it)
+            MessageHelper.sendMsg2Service(app, AppConfig.MSG_TIER_PAUSE, "")
+        },
+        onFailure = {
+            LogUtil.e(AppConfig.TAG, "Main screen: auto tier pause failed", it)
+            toastError(R.string.toast_failure)
+        }
+    )
+    internal val autoTierMode = autoTierModel.mode
+    internal val canReplacePinned = autoTierModel.canReplacePinned
 
     private val testRequests = MainTestRequests()
     private var bulkTestJob: Job? = null
@@ -281,41 +406,46 @@ class MainViewModel(
     private fun handleServiceEvent(event: MainServiceEvent) {
         when (event) {
             is MainServiceEvent.StateRunning -> {
-                if (event.started) toastSuccess(R.string.toast_services_success)
-                val guid = event.profile.guid
-                val before = uiState.value
-                val previous = before.activeProfile
-                val localStart = event.started && expectedStart == guid && screenVisible
-                if (event.started) {
-                    expectedStart = null
-                    if (localStart) browsing = false
-                    history.value = TierHistory()
+                if (stopWhenStarted) {
+                    setConnecting(false)
+                    LauncherManager.stopService(app)
+                    return
                 }
-                val changed = previous?.guid != guid
-                val continuing = before.following
-                if (changed || localStart) cancelFollow()
+                val guid = event.profile.guid
+                val changed = uiState.value.activeProfile?.guid != guid
+                if (event.started) tierModel.reset()
+                if (openReveal.onServiceRunning(started = event.started, autoSwitch = event.profile.autoSwitch)) {
+                    snapshotTimeoutJob?.cancel()
+                    snapshotTimeoutJob = null
+                }
+                if (changed && uiState.value.locateTarget?.automatic == true) clearLocateTarget()
                 updateRunningState(true, event.started || changed, guid)
-                if (changed || localStart || profileJob?.isActive != true) {
-                    val origin = before.followOrigin(event.profile, screenVisible, browsing)
-                    resolveActiveProfile(guid, origin, localStart, continuing)
+                setConnecting(false)
+                _uiState.update { it.copy(startedAt = event.profile.startedAt) }
+                autoTierModel.runningChanged(event.profile)
+                event.profile.switchErrorRes?.let { toastError(it) }
+                if (event.profile.switchErrorRes != null || changed || profileJob?.isActive != true) {
+                    resolveActiveProfile(guid)
+                } else {
+                    tryRevealActiveProfile()
                 }
             }
             MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
 
             is MainServiceEvent.StateStartFailure -> {
-                expectedStart = null
                 if (!event.message.isNullOrBlank()) {
                     toastError(event.message)
                 } else {
                     toastError(R.string.toast_services_failure)
                 }
+                setConnecting(false)
                 updateRunningState(false)
             }
 
             MainServiceEvent.StateStopSuccess -> updateRunningState(false)
             is MainServiceEvent.MeasureDelayResult -> {
                 if (!uiState.value.isRunning || !testRequests.acceptResult(event.requestId)) return
-                _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(event.result)) }
+                _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(event.result), lastTest = event.result) }
             }
 
             is MainServiceEvent.MeasureConfigSuccess -> {
@@ -352,6 +482,8 @@ class MainViewModel(
             }
 
             is MainServiceEvent.MeasureConfigCancelled -> onTestsFinished(event.requestId, cancelled = true)
+
+            is MainServiceEvent.ExitCountryUpdated -> onExitCountryUpdated(event.guid, event.countryCode)
 
             MainServiceEvent.SubUpdateFinish -> {
                 setupGroupTab(forceRefresh = true)
@@ -472,6 +604,8 @@ class MainViewModel(
             is MainAction.ShareFullContent -> shareFullContentAsync(action.guid)
             is MainAction.LocateHandled -> consumeLocateTarget(action.target)
             is MainAction.MoveServer -> moveServer(action)
+            is MainAction.SetAutoTiersPaused -> autoTierModel.setPaused(action.paused)
+            is MainAction.EnableAutoTiers -> enableAutoTiersAsync(action.groupIds)
             is MainAction.ShareQRCode -> {
                 val bitmap = share2QRCode(action.guid)
                 _uiState.update { it.copy(shareQRCodeBitmap = bitmap) }
@@ -483,12 +617,17 @@ class MainViewModel(
 
             MainAction.Exit,
             MainAction.ToggleService,
+            MainAction.CancelConnecting,
             MainAction.TestCurrentServer,
             MainAction.ImportQRcode,
             MainAction.ImportConfigLocal,
             is MainAction.ImportManually,
+            MainAction.CreateSubscription,
             MainAction.RestartService,
             MainAction.LocateSelectedServer,
+            MainAction.RequestEnableAutoTiers,
+            MainAction.ConfigureAutoTiers,
+            is MainAction.EditGroup,
             is MainAction.EditServer -> {
                 // Handled by Activity via its onAction lambda
             }
@@ -521,17 +660,65 @@ class MainViewModel(
     }
 
     // ---------- Group & server loading ----------
-    private suspend fun buildServersCache(guids: List<String>): List<ServersCache> =
-        guids.mapNotNull { guid ->
+    private suspend fun buildServersCache(guids: List<String>): List<ServersCache> {
+        val resolver = ExitCountryBatchResolver(
+            decodeSub = { subId -> decodeSubscription(subId)?.nextProfile },
+        )
+        return guids.mapNotNull { guid ->
             currentCoroutineContext().ensureActive()
             val profile = decodeServerConfig(guid) ?: return@mapNotNull null
             val affiliation = decodeAffiliationInfo(guid)
+            val exitCountry = if (CountryFlag.countryCode(profile.remarks) == null) {
+                ExitCountryStore.loadCountry(guid, profile, resolver)
+            } else {
+                null
+            }
             ServersCache(
                 guid = guid,
                 profile = profile.copy(),
-                testDelayMillis = affiliation?.testDelayMillis ?: 0L
+                testDelayMillis = affiliation?.testDelayMillis ?: 0L,
+                exitCountry = exitCountry,
+                outbound = OutboundSummary.load(guid, profile.configType),
             )
         }
+    }
+
+    private val exitCountryTracker = LiveExitCountryTracker()
+
+    private fun onExitCountryUpdated(guid: String, countryCode: String) {
+        val normalized = ExitCountryStore.normalizeCountryCode(countryCode) ?: return
+        exitCountryTracker.record(guid, normalized)
+        _uiState.update { state ->
+            val active = state.activeProfile
+            if (active == null || active.guid != guid || active.exitCountry == normalized) {
+                state
+            } else {
+                state.copy(activeProfile = active.copy(exitCountry = normalized))
+            }
+        }
+        if (uiState.value.selectedGuid == guid) {
+            _playerProfile.update { current ->
+                if (current == null || current.exitCountry == normalized) current
+                else current.copy(exitCountry = normalized)
+            }
+        }
+        viewModelScope.launch(ioDispatcher) {
+            cacheMutex.withLock {
+                groupDataCache.entries.forEach { (groupId, servers) ->
+                    val updated = applyExitCountry(servers, guid, normalized)
+                    if (updated !== servers) groupDataCache[groupId] = updated
+                }
+                groupUiFlows.values.forEach { flow ->
+                    flow.update { current ->
+                        val nextServers = applyExitCountry(current.servers, guid, normalized)
+                        val nextRows = applyExitCountryToRows(current.rows, guid, normalized)
+                        if (nextServers === current.servers && nextRows === current.rows) current
+                        else current.copy(servers = nextServers, rows = nextRows)
+                    }
+                }
+            }
+        }
+    }
 
     private suspend fun loadGroup(
         groupId: String,
@@ -543,10 +730,14 @@ class MainViewModel(
                 val cached = cacheMutex.withLock { groupDataCache[groupId] }
                 if (cached != null) return@withLock cached
             }
+            val revBeforeLoad = exitCountryTracker.snapshotRevision()
             val servers = buildServersCache(getServerGuidList(groupId))
             currentCoroutineContext().ensureActive()
-            cacheMutex.withLock { groupDataCache[groupId] = servers }
-            servers
+            cacheMutex.withLock {
+                val merged = applyExitCountries(servers, exitCountryTracker.updatesSince(revBeforeLoad))
+                groupDataCache[groupId] = merged
+                merged
+            }
         }
     }
 
@@ -566,14 +757,17 @@ class MainViewModel(
         }
     }
 
-    private fun updateGroupUi(groupId: String, servers: List<ServersCache>) {
+    private suspend fun updateGroupUi(groupId: String, servers: List<ServersCache>) {
         val keyword = uiState.value.searchQuery.trim()
-        val filteredServers = applyKeywordFilter(servers, keyword)
-        mutableServerGroupState(groupId).value = ServerGroupUiState(
-            servers = filteredServers,
-            rows = buildServerRows(groupId, filteredServers),
-            isFiltered = keyword.isNotEmpty()
-        )
+        cacheMutex.withLock {
+            val current = groupDataCache[groupId] ?: servers
+            val filteredServers = applyKeywordFilter(current, keyword)
+            mutableServerGroupState(groupId).value = ServerGroupUiState(
+                servers = filteredServers,
+                rows = buildServerRows(groupId, filteredServers),
+                isFiltered = keyword.isNotEmpty()
+            )
+        }
     }
 
     private fun buildServerRows(groupId: String, servers: List<ServersCache>): List<ServerRowUiModel> {
@@ -635,6 +829,7 @@ class MainViewModel(
                     GroupMapItem(
                         id = it.guid,
                         remarks = it.subscription.remarks,
+                        usageInfo = it.subscription.usageInfo,
                     )
                 }
                 val selectedGroup = resolveSelectedGroup(groups)
@@ -651,9 +846,15 @@ class MainViewModel(
                         groups = groups,
                         selectedGroupId = it.selectedGroupId.takeIf(validIds::contains) ?: selectedGroup,
                         selectedGuid = selectedGuid,
+                        serversVersion = it.serversVersion + 1,
                     )
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
+                // Added, removed and updated servers all reload the groups.
+                withContext(Dispatchers.Main) {
+                    autoTierModel.refresh()
+                    tryRevealActiveProfile()
+                }
 
                 if (groups.isEmpty()) {
                     cacheMutex.withLock { groupDataCache.clear() }
@@ -691,6 +892,41 @@ class MainViewModel(
     }
 
     // ---------- Business actions (coroutine-based) ----------
+    internal suspend fun loadProposedAutoTierGroups(): List<Pair<String, String>> = withContext(ioDispatcher) {
+        val subs = MmkvManager.decodeSubscriptions()
+        val byId = subs.associateBy { it.guid }
+        AutoTierRememberedGroups.resolveGroupsToEnable(subs).mapNotNull { id ->
+            val name = byId[id]?.subscription?.remarks?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            id to name
+        }
+    }
+
+    private fun enableAutoTiersAsync(groupIds: List<String>) {
+        if (groupIds.isEmpty()) return
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val current = AutoTierSettings.load()
+                val validIds = MmkvManager.decodeSubsList().toSet()
+                val filtered = groupIds.distinct().filter { id ->
+                    if (id !in validIds) return@filter false
+                    val sub = MmkvManager.decodeSubscription(id) ?: return@filter false
+                    sub.prevProfile.isNullOrBlank() && sub.nextProfile.isNullOrBlank()
+                }
+                if (filtered.isEmpty()) return@launch
+                AutoTierRememberedGroups.save(filtered)
+                AutoTierSettings.saveDraft(current.copy(groupIds = filtered))
+                AutoTierSettings.setPaused(false)
+                MessageHelper.sendMsg2Service(app, AppConfig.MSG_TIER_PAUSE, "")
+                withContext(Dispatchers.Main) { autoTierModel.refresh() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Main screen: enable auto tiers failed", e)
+                toastError(R.string.toast_failure)
+            }
+        }
+    }
+
     private fun importClipboardAsync() {
         try {
             val text = Utils.getClipboard(app)
@@ -860,6 +1096,7 @@ class MainViewModel(
     }
 
     private fun sortByTestResultsAsync() {
+        cancelPendingLocate()
         val version = navigationVersion
         launchLoading {
             withContext(ioDispatcher) {
@@ -872,8 +1109,8 @@ class MainViewModel(
                     if (firstServer != null) {
                         val target = LocateTarget(selectedGroup, firstServer)
                         withContext(Dispatchers.Main) {
-                            if (version == navigationVersion && !uiState.value.following && uiState.value.locateTarget == null) {
-                                followJob = viewModelScope.launch {
+                            if (version == navigationVersion && uiState.value.locateTarget == null) {
+                                locateJob = viewModelScope.launch {
                                     _uiState.update { it.copy(locateTarget = target) }
                                     expireTarget(target)
                                 }
@@ -935,7 +1172,7 @@ class MainViewModel(
     }
 
     fun filterConfig(keyword: String) {
-        if (keyword.isNotEmpty()) browseServers()
+        if (keyword.isNotEmpty()) cancelPendingLocate()
         if (keyword == uiState.value.searchQuery) return
         savedStateHandle[SEARCH_QUERY_KEY] = keyword
         _uiState.update { it.copy(searchQuery = keyword) }
@@ -954,10 +1191,12 @@ class MainViewModel(
     fun updateSelectedGuid(guid: String) {
         setSelectServer(guid)
         _uiState.update { it.copy(selectedGuid = guid) }
+        autoTierModel.refresh()
     }
 
     fun refreshSelectedGuid() {
         _uiState.update { it.copy(selectedGuid = getSelectServer()) }
+        autoTierModel.refresh()
     }
 
     fun removeServerAndRefresh(guid: String) {
@@ -1135,7 +1374,8 @@ class MainViewModel(
         delayDeadline = viewModelScope.launch {
             kotlinx.coroutines.delay(28_000)
             if (testRequests.completeCurrent(request.id)) {
-                _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(ConnectionTestResult(-1))) }
+                val result = ConnectionTestResult(-1)
+                _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(result), lastTest = result) }
             }
         }
         testCurrentServerRealPingService(request)
@@ -1154,18 +1394,15 @@ class MainViewModel(
     }
 
     fun triggerLocateSelectedServer() {
-        cancelFollow()
-        browsing = false
+        cancelPendingLocate()
         filterConfig("")
         val active = uiState.value.activeProfile
-        if (active != null) _uiState.update { it.copy(following = true) }
-        followJob = viewModelScope.launch(ioDispatcher) {
+        locateJob = viewModelScope.launch(ioDispatcher) {
             val selected = active?.guid ?: getSelectServer() ?: return@launch
             val profile = decodeServerConfig(selected)
             val groupId = profile?.let { locateProfileGroupId(it.subscriptionId, uiState.value.groups) }
             if (groupId == null) {
                 withContext(Dispatchers.Main) {
-                    _uiState.update { it.copy(following = false) }
                     toast(R.string.toast_server_not_found_in_group)
                 }
                 return@launch
@@ -1186,116 +1423,185 @@ class MainViewModel(
 
     private fun consumeLocateTarget(target: LocateTarget) {
         _uiState.update { state ->
-            if (state.showsTarget(target)) state.copy(locateTarget = null, following = false) else state
+            if (state.showsTarget(target)) state.copy(locateTarget = null) else state
         }
     }
 
     // ---------- Running state ----------
-    private var profileJob: Job? = null
+    private var connectingTimeout: Job? = null
+    private var stopWhenStarted = false
 
-    private var expectedStart: String? = null
-
-    fun expectProfileStart(guid: String?) {
-        expectedStart = guid
+    /** A restart reports a stop before the start, so a stop alone does not end the waiting. */
+    fun setConnecting(connecting: Boolean) {
+        connectingTimeout?.cancel()
+        stopWhenStarted = false
+        if (uiState.value.isConnecting != connecting) _uiState.update { it.copy(isConnecting = connecting) }
+        if (!connecting) return
+        // A launch may fail without any service event.
+        connectingTimeout = viewModelScope.launch {
+            delay(CONNECTING_TIMEOUT_MS)
+            _uiState.update { it.copy(isConnecting = false) }
+        }
     }
+
+    /** A service that is still starting does not hear the stop, so the stop is repeated once it reports itself. */
+    fun cancelConnecting() {
+        setConnecting(false)
+        LauncherManager.stopService(app)
+        stopWhenStarted = true
+        connectingTimeout = viewModelScope.launch {
+            delay(CONNECTING_TIMEOUT_MS)
+            stopWhenStarted = false
+        }
+    }
+
+    private val _playerProfile = MutableStateFlow<PlayerProfile?>(null)
+
+    /** Kept here, so a rotation does not show an empty screen first. */
+    internal val playerProfile = _playerProfile.asStateFlow()
+
+    internal suspend fun loadPlayerProfile(guid: String?) {
+        val revBeforeRead = exitCountryTracker.snapshotRevision()
+        val loaded = withContext(ioDispatcher) {
+            val config = guid?.let(::decodeServerConfig)
+            PlayerProfile(
+                name = config?.remarks,
+                hasServers = getServerGuidList("").isNotEmpty(),
+                exitCountry = if (guid != null && config != null) ExitCountryStore.loadCountry(guid, config) else null,
+            )
+        }
+        val mergedExit = if (guid != null && loaded.name != null) {
+            exitCountryTracker.mergeSingle(guid, loaded.exitCountry, revBeforeRead)
+        } else {
+            loaded.exitCountry
+        }
+        _playerProfile.value = if (mergedExit == loaded.exitCountry) loaded else loaded.copy(exitCountry = mergedExit)
+    }
+
+    private var profileJob: Job? = null
 
     // A missing/deleted row never acknowledges a locate. Bound its lifetime independently of composition.
     private suspend fun expireTarget(target: LocateTarget) {
         withTimeoutOrNull(10_000) { uiState.first { it.locateTarget !== target } }
-        if (uiState.value.locateTarget === target) cancelFollow()
+        if (uiState.value.locateTarget === target) clearLocateTarget()
     }
 
     private var navigationVersion = 0L
-    private var browsing = false
     private var screenVisible = false
-    private var followJob: Job? = null
+    private var locateJob: Job? = null
+    private var snapshotTimeoutJob: Job? = null
+    private val openReveal = ActiveServerReveal()
+
+    fun onAppOpened() {
+        openReveal.onAppOpened()
+        snapshotTimeoutJob?.cancel()
+        snapshotTimeoutJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(OPEN_REVEAL_SNAPSHOT_TIMEOUT_MS)
+            openReveal.cancel()
+        }
+        MessageHelper.sendMsg2Service(app, AppConfig.MSG_REGISTER_CLIENT, "")
+    }
 
     fun setMainVisible(visible: Boolean) {
+        if (screenVisible == visible) return
         screenVisible = visible
-        if (!visible) {
+        if (visible) {
+            autoTierModel.refresh()
+            tryRevealActiveProfile()
+        } else {
             if (testRequests.cancelAutomatic()) {
                 delayDeadline?.cancel()
                 resetTestStatus()
             }
-            expectedStart = null
-            cancelFollow()
+            cancelPendingLocate()
         }
     }
 
-    fun browseServers() {
-        expectedStart = null
-        browsing = true
-        cancelFollow()
+    fun cancelAutoReveal() {
+        openReveal.cancel()
+        snapshotTimeoutJob?.cancel()
+        snapshotTimeoutJob = null
+        if (uiState.value.locateTarget?.automatic == true) clearLocateTarget()
     }
 
-    private fun cancelFollow() {
+    fun cancelPendingLocate() {
+        openReveal.cancel()
+        snapshotTimeoutJob?.cancel()
+        snapshotTimeoutJob = null
+        clearLocateTarget()
+    }
+
+    private fun clearLocateTarget() {
         navigationVersion++
-        followJob?.cancel()
-        _uiState.update { it.copy(locateTarget = null, following = false, locateVersion = navigationVersion) }
+        locateJob?.cancel()
+        locateJob = null
+        if (uiState.value.locateTarget != null) {
+            _uiState.update { it.copy(locateTarget = null, locateVersion = navigationVersion) }
+        }
     }
 
-    private fun followSwitch(previous: String?, active: ActiveProfile, localStart: Boolean, continuing: Boolean) {
-        val state = uiState.value
-        val destination = followDestination(
-            browsing, state.selectedGroupId, previous, active.groupId, state.searchQuery, localStart, continuing
-        )
-        if (!screenVisible || destination == null || state.locateTarget != null) {
-            _uiState.update { it.copy(following = false) }
-            return
-        }
-        followJob = viewModelScope.launch {
-            val target = LocateTarget(destination, active.guid, automatic = true)
-            withContext(ioDispatcher) {
-                val servers = loadGroup(destination, forceRefresh = true)
+    private fun tryRevealActiveProfile() {
+        val target = openReveal.consumeTarget(uiState.value, screenVisible) ?: return
+        locateJob?.cancel()
+        locateJob = viewModelScope.launch {
+            val exists = withContext(ioDispatcher) {
+                val servers = loadGroup(target.groupId, forceRefresh = true)
                 ensureActive()
-                updateGroupUi(destination, servers)
+                updateGroupUi(target.groupId, servers)
+                servers.any { it.guid == target.serverGuid }
             }
+            if (!exists || uiState.value.activeProfile?.guid != target.serverGuid) return@launch
             _uiState.update { it.copy(locateTarget = target) }
             expireTarget(target)
         }
     }
 
-    private fun resolveActiveProfile(guid: String, previous: ActiveProfile?, localStart: Boolean, continuing: Boolean) {
+    private fun resolveActiveProfile(guid: String) {
         profileJob?.cancel()
-        val version = navigationVersion
-        val shouldFollow = localStart || previous != null
-        if (shouldFollow) _uiState.update { it.copy(following = true) }
         profileJob = viewModelScope.launch {
             val selectionBeforeRead = uiState.value.selectedGuid
-            val (profile, selected, origin) = withContext(ioDispatcher) {
-                // A second confirmation can arrive before the first profile lookup completes.
-                val group = previous?.groupId?.ifEmpty {
-                    decodeServerConfig(previous.guid)?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
-                }
-                Triple(decodeServerConfig(guid), getSelectServer(), group ?: previous?.groupId)
+            val exitRevBeforeRead = exitCountryTracker.snapshotRevision()
+            val (profile, selected, exitCountry) = withContext(ioDispatcher) {
+                val decoded = decodeServerConfig(guid)
+                Triple(decoded, getSelectServer(), decoded?.let { ExitCountryStore.loadCountry(guid, it) })
             }
             _uiState.update { state ->
                 if (state.activeProfile?.guid != guid) state
-                else state.copy(
-                    activeProfile = ActiveProfile(
-                        guid, profile?.remarks.orEmpty(),
-                        profile?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }.orEmpty(),
-                        missing = profile == null
-                    ),
-                    selectedGuid = if (selectionBeforeRead == state.selectedGuid) selected else state.selectedGuid
-                )
+                else {
+                    val resolvedExit = if (profile == null) null else {
+                        exitCountryTracker.mergeSingle(guid, exitCountry, exitRevBeforeRead)
+                    }
+                    state.copy(
+                        activeProfile = ActiveProfile(
+                            guid, profile?.remarks.orEmpty(),
+                            profile?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }.orEmpty(),
+                            missing = profile == null,
+                            exitCountry = resolvedExit
+                        ),
+                        selectedGuid = if (selectionBeforeRead == state.selectedGuid) selected else state.selectedGuid
+                    )
+                }
             }
-            if (shouldFollow && version == navigationVersion) {
-                uiState.value.activeProfile?.let { followSwitch(origin, it, localStart, continuing) }
-            }
+            tryRevealActiveProfile()
         }
     }
 
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true, guid: String? = null) {
         if (!running) {
-            history.value = TierHistory()
+            openReveal.onServiceStopped()
+            snapshotTimeoutJob?.cancel()
+            snapshotTimeoutJob = null
+            tierModel.reset()
+            autoTierModel.runningChanged(null)
             profileJob?.cancel()
-            cancelFollow()
+            clearLocateTarget()
         }
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         _uiState.update { state ->
             state.copy(
                 isRunning = running,
+                startedAt = if (running) state.startedAt else 0,
+                lastTest = state.lastTest.takeIf { running && !clearTestingText },
                 activeProfile = guid?.let { state.activeProfile?.takeIf { it.guid == guid } ?: ActiveProfile(guid) },
                 isTesting = testRequests.isTesting,
                 status = if (!clearTestingText && state.isRunning == running) state.status
@@ -1305,6 +1611,7 @@ class MainViewModel(
     }
 
     override fun onCleared() {
+        tierModel.reset()
         setupGroupJob?.cancel()
         preloadJob?.cancel()
         selectedGroupLoadJob?.cancel()
@@ -1451,5 +1758,7 @@ class MainViewModel(
     private companion object {
         const val SEARCH_QUERY_KEY = "main_search_query"
         const val TEST_RESULT_FLUSH_INTERVAL_MS = 500L
+        const val OPEN_REVEAL_SNAPSHOT_TIMEOUT_MS = 3_000L
+        const val CONNECTING_TIMEOUT_MS = 30_000L
     }
 }

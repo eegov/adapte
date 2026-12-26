@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_action_disconnect">断开连接</string>
+    <string name="notification_action_servers">服务器</string>
+    <string name="notification_connected">已连接</string>
+    <string name="notification_searching">正在寻找其他服务器</string>
+    <string name="notification_unresponsive">%1$s 无响应</string>
+    <string name="notification_switched">已从 %1$s 切换</string>
+</resources>

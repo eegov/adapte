@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_details">جزئیات سرور</string>
+    <string name="group_edit">ویرایش گروه</string>
+    <string name="server_kind_group">گروه خط‌ مشی</string>
+    <string name="server_kind_chain">زنجیره پروکسی</string>
+    <string name="server_kind_custom">پیکربندی سفارشی</string>
+    <string name="server_card_group">گروه</string>
+    <string name="server_card_protocol">پروتکل</string>
+    <string name="server_card_transport">انتقال</string>
+    <string name="server_card_security">امنیت</string>
+    <string name="server_card_latency">تأخیر</string>
+    <string name="server_card_port">پورت</string>
+    <string name="server_card_insecure">%1$s، گواهی بررسی نمی‌شود</string>
+    <string name="server_card_custom">%1$s، پیکربندی سفارشی</string>
+</resources>
