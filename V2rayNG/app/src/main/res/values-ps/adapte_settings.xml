@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_not_set">ټاکل شوی نه دی</string>
+    <string name="settings_none">هېڅ</string>
+    <string name="settings_unlimited">بې حده</string>
+    <string name="settings_language_system">د سیستم مطابق</string>
+    <string name="settings_search_label">په تنظیماتو کې لټون</string>
+    <string name="settings_search_placeholder">لکه DNS</string>
+    <string name="settings_search_empty">هېڅ تنظیم ونه موندل شو</string>
+
+    <string name="settings_subs_empty">لا نشته</string>
+    <string name="settings_auto_join">"، بیا "</string>
+    <string name="settings_auto_on">فعال: %1$s</string>
+    <string name="settings_auto_paused">ثابت شوی: %1$s</string>
+    <string name="settings_auto_off">بند دی. که سرور ناکام شي، خپله بل سرور ټاکي</string>
+    <string name="settings_apps_all">ټول د VPN له لارې</string>
+    <string name="settings_apps_selected">یوازې ټاکل شوي</string>
+    <string name="settings_apps_except">له ټاکل شوو پرته ټول</string>
+
+    <string name="settings_root_subs">ګډونونه</string>
+    <string name="settings_root_apps">اپلیکیشنونه</string>
+    <string name="settings_root_routing_sub">څه د VPN له لارې او څه مستقیم ځي</string>
+    <string name="settings_root_conn_sub">خپلکار پیل، IPv6، حالت</string>
+    <string name="settings_root_look_sub">بڼه، رنګونه، ژبه</string>
+    <string name="settings_root_check_sub">ترتیب او د ازموینې پتې</string>
+    <string name="settings_root_expert_sub">DNS، پراکسي، هسته، root</string>
+    <string name="settings_root_diag_sub">ولې سرور بدل شو، ازموینې</string>
+    <string name="settings_root_logs">د اپلیکیشن راپور</string>
+    <string name="settings_root_backup">بیک اپ</string>
+    <string name="settings_root_about_sub">Adapté %1$s</string>
+
+    <string name="settings_conn_title">اړیکه</string>
+    <string name="settings_conn_start_section">پیل</string>
+    <string name="settings_boot_title">د موبایل په روښانېدو وصل شه</string>
+    <string name="settings_always_on_vpn_title">تل فعال VPN</string>
+    <string name="settings_always_on_vpn_sub">د Android تنظیمات پرانیزي</string>
+    <string name="settings_conn_network_section">شبکه</string>
+    <string name="settings_bypass_lan_title">سیمه‌ییزه شبکه له VPN پرته</string>
+    <string name="settings_bypass_lan_sub">پرنټرونه، تلویزیونونه، روټر</string>
+    <string name="settings_ipv6_title">IPv6</string>
+    <string name="settings_ipv6_sub">د IPv6 شبکو او سایټونو لپاره</string>
+    <string name="settings_prefer_ipv6_title">لومړی IPv6</string>
+    <string name="settings_conn_mode_section">حالت</string>
+    <string name="settings_mode_title">د کار طریقه</string>
+    <string name="settings_mode_help_title">د حالت لارښود</string>
+
+    <string-array name="settings_bypass_lan_entries">
+        <item>د پروفایل مطابق</item>
+        <item>هو</item>
+        <item>نه</item>
+    </string-array>
+
+    <string-array name="settings_mode_entries">
+        <item>VPN</item>
+        <item>یوازې پراکسي</item>
+    </string-array>
+
+    <string name="settings_look_title">بڼه</string>
+    <string name="settings_look_colors_section">رنګونه</string>
+    <string name="settings_theme_title">تیم</string>
+    <string name="settings_color_title">د اپلیکیشن رنګ</string>
+    <string name="settings_color_flag_title">د هېواد د بیرغ مطابق</string>
+    <string name="settings_color_flag_sub">رنګونه له سرور سره بدلېږي؛ له VPN پرته خړ دی</string>
+    <string name="settings_color_wallpaper_title">د موبایل د شالید مطابق</string>
+    <string name="settings_color_wallpaper_sub">د Android رنګونه، په سرور پورې اړه نلري</string>
+    <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
+    <string name="settings_look_list_section">د سرورونو لېست</string>
+    <string name="settings_two_columns_title">دوه ستنې</string>
+    <string name="settings_two_columns_sub">په سکرین کې ډېر سرورونه ځایېږي</string>
+    <string name="settings_group_all_title">د «ټول» ډله</string>
+    <string name="settings_group_all_sub">د ټولو ګډونونو سرورونه په یوه لېست کې</string>
+    <string name="settings_look_other_section">نور</string>
+    <string name="settings_speed_title">په خبرتیا کې سرعت</string>
+    <string name="settings_speed_sub">ژوندی ډاونلوډ او اپلوډ سرعت</string>
+    <string name="settings_confirm_remove_title">له حذف مخکې وپوښته</string>
+
+    <string name="settings_check_title">د سرورونو ازموینه</string>
+    <string name="settings_check_after_section">له ازموینې وروسته</string>
+    <string name="settings_auto_sort_title">د ځنډ له مخې ترتیب</string>
+    <string name="settings_auto_remove_title">ناکاره سرورونه حذف کړه</string>
+    <string name="settings_auto_remove_sub">بېرته نشي راګرځېدای</string>
+    <string name="settings_check_with_section">د ازموینې وسیله</string>
+    <string name="settings_delay_url_title">د ځنډ ازموینې پته</string>
+    <string name="settings_concurrency_title">په یو وخت کې سرورونه</string>
+    <string name="settings_ip_url_title">د اړیکې ازموینې پته</string>
+
+    <string name="settings_expert_title">د پرمختللو کاروونکو لپاره</string>
+    <string name="settings_expert_note">که انټرنېټ کار کوي، دلته بدلون ته اړتیا نشته.</string>
+    <string name="settings_expert_dns_sub">DNS سرورونه او FakeDNS</string>
+    <string name="settings_expert_proxy_sub">پورټ، پټنوم، د شبکې لاسرسی</string>
+    <string name="settings_expert_frag_sub">د اړیکې پیل ټوټه کول</string>
+    <string name="settings_expert_core_sub">د ترافیک شننه، راپور</string>
+    <string name="settings_expert_tun_sub">MTU، پته، HEV</string>
+    <string name="settings_expert_obs_sub">leastPing او leastLoad</string>
+    <string name="settings_expert_assets_sub">geoip او geosite</string>
+    <string name="settings_expert_root_sub">د root شوو موبایلونو لپاره</string>
+
+    <string name="settings_dns_title">DNS</string>
+    <string name="settings_dns_servers_section">سرورونه</string>
+    <string name="settings_dns_remote_title">د VPN له لارې</string>
+    <string name="settings_dns_direct_title">مستقیم</string>
+    <string name="settings_dns_vpn_title">د Android VPN لپاره</string>
+    <string name="settings_dns_hosts_title">خپلې اړیکې</string>
+    <string name="settings_dns_hosts_sub">domain:address</string>
+    <string name="settings_dns_behavior_section">چلند</string>
+    <string name="settings_local_dns_title">د اپلیکیشن دننه DNS</string>
+    <string name="settings_local_dns_sub">هسته د DNS غوښتنې پروسس کوي</string>
+    <string name="settings_fake_dns_title">FakeDNS</string>
+    <string name="settings_fake_dns_sub">ګړندی دی، خو ځینې اپلیکیشنونه ممکن کار ونه کړي</string>
+    <string name="settings_dns_parallel_title">په یو وخت څو سرورونه وپوښته</string>
+    <string name="settings_dns_stale_title">زاړه ځوابونه وکاروه</string>
+    <string name="settings_dns_stale_sub">پېژندل شوي سایټونه ژر پرانیزي</string>
+    <string name="settings_dns_region_title">د ځواب سیمه وګوره</string>
+    <string name="settings_outbound_resolve_title">د سرورونو خپلې پتې</string>
+
+    <string-array name="settings_outbound_resolve_entries">
+        <item>مخکې مه لټوه</item>
+        <item>مخکې ولټوه</item>
+        <item>ولټوه او بدل یې کړه</item>
+    </string-array>
+
+    <string name="settings_proxy_title">سیمه‌ییز پراکسي</string>
+    <string name="settings_proxy_note">نور اپلیکیشنونه کولی شي له دې لارې اړیکه وکاروي.</string>
+    <string name="settings_proxy_enabled_title">فعال</string>
+    <string name="settings_proxy_enabled_sub">د VPN له لارې د ګډونونو تازه کولو لپاره اړین دی</string>
+    <string name="settings_proxy_port_title">پورټ</string>
+    <string name="settings_proxy_dynamic_port_title">په هر پیل کې نوی پورټ</string>
+    <string name="settings_proxy_user_title">کارن‌نوم</string>
+    <string name="settings_proxy_pass_title">پټنوم</string>
+    <string name="settings_proxy_udp_title">UDP</string>
+    <string name="settings_proxy_udp_sub">پټنوم د UDP کمزوری ساتنه کوي</string>
+    <string name="settings_proxy_access_section">لاسرسی</string>
+    <string name="settings_proxy_share_title">د شبکې وسایلو ته اجازه ورکړه</string>
+    <string name="settings_proxy_share_sub">نږدې کمپیوټر یا تلویزیون</string>
+    <string name="settings_proxy_http_title">د اپلیکیشنونو لپاره HTTP پراکسي</string>
+    <string name="settings_proxy_http_sub">براوزرونه مستقیم ترې وصلېږي</string>
+
+    <string name="settings_frag_title">ټوټه کول</string>
+    <string name="settings_frag_note">د اړیکې پیل په برخو وېشي. کله ناکله د بندیزونو په تېرولو کې مرسته کوي.</string>
+    <string name="settings_frag_enabled_title">فعال</string>
+    <string name="settings_frag_packets_title">څه وېشل شي</string>
+    <string name="settings_frag_length_title">د برخې اوږدوالی</string>
+    <string name="settings_frag_interval_title">د برخو ترمنځ وقفه، ms</string>
+    <string name="settings_frag_max_title">تر ټولو ډېرې برخې</string>
+
+    <string name="settings_core_title">Xray هسته</string>
+    <string name="settings_core_version">نسخه %1$s</string>
+    <string name="settings_core_sniff_title">له ترافیکه سایټ وپېژنه</string>
+    <string name="settings_core_sniff_sub">د ډومېن قوانینو لپاره اړین دی</string>
+    <string name="settings_core_route_only_title">یوازې د قوانینو لپاره</string>
+    <string name="settings_core_route_only_sub">د موخې پته مه بدلوه</string>
+    <string name="settings_core_log_title">د راپور جزئیات</string>
+    <string name="settings_core_hop_title">د Hysteria2 پورټ بدلول، ث</string>
+
+    <string name="settings_log_error">تېروتنې</string>
+    <string name="settings_log_warning">خبرداري</string>
+    <string name="settings_log_info">تفصیلي</string>
+    <string name="settings_log_debug">ډیبګ</string>
+
+    <string name="settings_tun_title">تونل</string>
+    <string name="settings_tun_mtu_title">MTU</string>
+    <string name="settings_tun_addr_title">د VPN دننه پته</string>
+    <string name="settings_tun_hev_section">HEV</string>
+    <string name="settings_tun_hev_title">HEV وکاروه</string>
+    <string name="settings_tun_hev_sub">له عادي تونله چټک دی</string>
+    <string name="settings_tun_hev_log_title">د HEV راپور</string>
+    <string name="settings_tun_hev_timeout_title">د TCP او UDP انتظار، ث</string>
+
+    <string name="settings_obs_title">په پالیسیو کې انتخاب</string>
+    <string name="settings_obs_note">د leastPing او leastLoad ډلو پالیسیو لپاره. په خپلکار اغېز نلري.</string>
+    <string name="settings_obs_interval_title">هره موده وګوره</string>
+    <string name="settings_obs_method_title">د HTTP طریقه</string>
+    <string name="settings_obs_sampling_title">څو اندازې وشمېرل شي</string>
+    <string name="settings_obs_timeout_title">ځواب ته انتظار</string>
+
+    <string name="settings_root_title">Root</string>
+    <string name="settings_root_proxy_title">د root له لارې شفاف پراکسي</string>
+    <string name="settings_root_proxy_sub">له VPN نښې پرته</string>
+    <string name="settings_root_share_title">VPN شریک کړه</string>
+    <string name="settings_root_share_sub">د هټسپاټ او سیمه‌ییزې شبکې وسایلو ته</string>
+</resources>

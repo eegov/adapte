@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_not_set">تنظیم نویده</string>
+    <string name="settings_none">هیچ</string>
+    <string name="settings_unlimited">بی محدودیت</string>
+    <string name="settings_language_system">جور سیستم</string>
+    <string name="settings_search_label">گشتن من تنظیمات</string>
+    <string name="settings_search_placeholder">مثلاً DNS</string>
+    <string name="settings_search_empty">ای تنظیم نی</string>
+
+    <string name="settings_subs_empty">هنو نی</string>
+    <string name="settings_auto_join">"، بعد "</string>
+    <string name="settings_auto_on">روشن: %1$s</string>
+    <string name="settings_auto_paused">ثابت: %1$s</string>
+    <string name="settings_auto_off">خاموش. ار سرور خراب بو، خوس سرور عوض ایکنه</string>
+    <string name="settings_apps_all">همه وا VPN</string>
+    <string name="settings_apps_selected">فقط انتخاوبیده یل</string>
+    <string name="settings_apps_except">همه غیر انتخاوبیده یل</string>
+
+    <string name="settings_root_subs">اشتراک یل</string>
+    <string name="settings_root_apps">برنامه یل</string>
+    <string name="settings_root_routing_sub">چه وا VPN بره و چه مستقیم</string>
+    <string name="settings_root_conn_sub">شروع خودکار، IPv6، حالت</string>
+    <string name="settings_root_look_sub">پوسته، رنگ یل، زوون</string>
+    <string name="settings_root_check_sub">مرتب کردن و نشونی یل</string>
+    <string name="settings_root_expert_sub">DNS، پروکسی، هسته، root</string>
+    <string name="settings_root_diag_sub">دلیل عوض بیدن سرور و بررسی یل</string>
+    <string name="settings_root_logs">گزارش برنامه</string>
+    <string name="settings_root_backup">پشتیبان</string>
+    <string name="settings_root_about_sub">Adapté %1$s</string>
+
+    <string name="settings_conn_title">اتصال</string>
+    <string name="settings_conn_start_section">شروع</string>
+    <string name="settings_boot_title">وصل بیدن وختی گوشی روشن وابو</string>
+    <string name="settings_always_on_vpn_title">VPN همیشگی</string>
+    <string name="settings_always_on_vpn_sub">تنظیمات Android وا وابو</string>
+    <string name="settings_conn_network_section">شبکه</string>
+    <string name="settings_bypass_lan_title">شبکه محلی بی VPN</string>
+    <string name="settings_bypass_lan_sub">چاپگر، تلویزیون، روتر</string>
+    <string name="settings_ipv6_title">IPv6</string>
+    <string name="settings_ipv6_sub">سی شبکه یل و سایت یل IPv6</string>
+    <string name="settings_prefer_ipv6_title">اول IPv6</string>
+    <string name="settings_conn_mode_section">حالت</string>
+    <string name="settings_mode_title">جور کار کردن</string>
+    <string name="settings_mode_help_title">راهنمای حالت</string>
+
+    <string-array name="settings_bypass_lan_entries">
+        <item>جور نمایه</item>
+        <item>ها</item>
+        <item>نه</item>
+    </string-array>
+
+    <string-array name="settings_mode_entries">
+        <item>VPN</item>
+        <item>فقط پروکسی</item>
+    </string-array>
+
+    <string name="settings_look_title">ظاهر</string>
+    <string name="settings_look_colors_section">رنگ یل</string>
+    <string name="settings_theme_title">پوسته</string>
+    <string name="settings_color_title">رنگ برنامه</string>
+    <string name="settings_color_flag_title">وا پرچم کشور</string>
+    <string name="settings_color_flag_sub">رنگ یل وا سرور عوض وابون، بی VPN خاکستری یه</string>
+    <string name="settings_color_wallpaper_title">وا تصویر زمینه گوشی</string>
+    <string name="settings_color_wallpaper_sub">رنگ یل Android، به سرور ربطی ناره</string>
+    <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
+    <string name="settings_look_list_section">لیست سرور یل</string>
+    <string name="settings_two_columns_title">دو ستون</string>
+    <string name="settings_two_columns_sub">سرور بیشتر جا ایگیره</string>
+    <string name="settings_group_all_title">گروه «همه»</string>
+    <string name="settings_group_all_sub">سرور یل همه اشتراک یل من یک لیست</string>
+    <string name="settings_look_other_section">بقیه</string>
+    <string name="settings_speed_title">سرعت من اعلان</string>
+    <string name="settings_speed_sub">سرعت گرفتن و فرستادن هنی</string>
+    <string name="settings_confirm_remove_title">پرسیدن پیش از پاک کردن</string>
+
+    <string name="settings_check_title">بررسی سرور یل</string>
+    <string name="settings_check_after_section">بعد بررسی</string>
+    <string name="settings_auto_sort_title">مرتب کردن وا تاخیر</string>
+    <string name="settings_auto_remove_title">پاک کردن خراب یل</string>
+    <string name="settings_auto_remove_sub">نترس ورگردونیسون</string>
+    <string name="settings_check_with_section">وا چه بررسی بو</string>
+    <string name="settings_delay_url_title">نشونی بررسی تاخیر</string>
+    <string name="settings_concurrency_title">سرور یل هم‌زمان</string>
+    <string name="settings_ip_url_title">نشونی بررسی اتصال</string>
+
+    <string name="settings_expert_title">سی حرفه ای یل</string>
+    <string name="settings_expert_note">ار اینترنت کار ایکنه، نیازی نی بیای ایچو.</string>
+    <string name="settings_expert_dns_sub">سرور یل DNS و FakeDNS</string>
+    <string name="settings_expert_proxy_sub">پورت، رمز، دسترسی شبکه</string>
+    <string name="settings_expert_frag_sub">تیکه کردن اول اتصال</string>
+    <string name="settings_expert_core_sub">تحلیل ترافیک، گزارش</string>
+    <string name="settings_expert_tun_sub">MTU، نشونی، HEV</string>
+    <string name="settings_expert_obs_sub">leastPing و leastLoad</string>
+    <string name="settings_expert_assets_sub">geoip و geosite</string>
+    <string name="settings_expert_root_sub">سی گوشی یل وا root</string>
+
+    <string name="settings_dns_title">DNS</string>
+    <string name="settings_dns_servers_section">سرور یل</string>
+    <string name="settings_dns_remote_title">وا VPN</string>
+    <string name="settings_dns_direct_title">مستقیم</string>
+    <string name="settings_dns_vpn_title">سی Android VPN</string>
+    <string name="settings_dns_hosts_title">نگاشت یل خوت</string>
+    <string name="settings_dns_hosts_sub">domain:address</string>
+    <string name="settings_dns_behavior_section">رفتار</string>
+    <string name="settings_local_dns_title">DNS من برنامه</string>
+    <string name="settings_local_dns_sub">هسته درخواست یل DNS نه ایبینه</string>
+    <string name="settings_fake_dns_title">FakeDNS</string>
+    <string name="settings_fake_dns_sub">تندتره، ولی بعضی برنامه یل ممکنه کار نکنن</string>
+    <string name="settings_dns_parallel_title">پرسیدن از چن سرور هم‌زمان</string>
+    <string name="settings_dns_stale_title">دادن جواب یل کهنه</string>
+    <string name="settings_dns_stale_sub">سایت یل آشنا تندتر وا وابون</string>
+    <string name="settings_dns_region_title">بررسی منطقه جواب</string>
+    <string name="settings_outbound_resolve_title">نشونی خو سرور یل</string>
+
+    <string-array name="settings_outbound_resolve_entries">
+        <item>پیشتر نگرد</item>
+        <item>پیشتر بگرد</item>
+        <item>بگرد و جاگزین کو</item>
+    </string-array>
+
+    <string name="settings_proxy_title">پروکسی محلی</string>
+    <string name="settings_proxy_note">برنامه یل دیه ایترن وا ای از اتصال استفاده کنن.</string>
+    <string name="settings_proxy_enabled_title">روشن</string>
+    <string name="settings_proxy_enabled_sub">سی بروزرسانی اشتراک یل وا VPN لازمه</string>
+    <string name="settings_proxy_port_title">پورت</string>
+    <string name="settings_proxy_dynamic_port_title">پورت نو هر دفعه شروع</string>
+    <string name="settings_proxy_user_title">نوم کاربری</string>
+    <string name="settings_proxy_pass_title">رمز</string>
+    <string name="settings_proxy_udp_title">UDP</string>
+    <string name="settings_proxy_udp_sub">رمز سی UDP کمتر محافظت ایکنه</string>
+    <string name="settings_proxy_access_section">دسترسی</string>
+    <string name="settings_proxy_share_title">اجازه به دستگاه یل شبکه</string>
+    <string name="settings_proxy_share_sub">کامپیوتر یا تلویزیون نزدیک</string>
+    <string name="settings_proxy_http_title">پروکسی HTTP سی برنامه یل</string>
+    <string name="settings_proxy_http_sub">مرورگر یل مستقیم وا ای ارن</string>
+
+    <string name="settings_frag_title">تیکه کردن</string>
+    <string name="settings_frag_note">اول اتصال نه چن تیکه ایکنه. بعضی وختا سی رد بیدن از فیلتر کمک ایکنه.</string>
+    <string name="settings_frag_enabled_title">روشن</string>
+    <string name="settings_frag_packets_title">چه تیکه بو</string>
+    <string name="settings_frag_length_title">اندازه تیکه</string>
+    <string name="settings_frag_interval_title">مکث بین تیکه یل، ms</string>
+    <string name="settings_frag_max_title">بیشتر تیکه یل</string>
+
+    <string name="settings_core_title">هسته Xray</string>
+    <string name="settings_core_version">نسخه %1$s</string>
+    <string name="settings_core_sniff_title">شناخت سایت از ترافیک</string>
+    <string name="settings_core_sniff_sub">سی قانون یل دامنه لازمه</string>
+    <string name="settings_core_route_only_title">فقط سی قانون یل</string>
+    <string name="settings_core_route_only_sub">نشونی مقصد عوض نبو</string>
+    <string name="settings_core_log_title">جزئیات گزارش</string>
+    <string name="settings_core_hop_title">عوض کردن پورت Hysteria2، ثانیه</string>
+
+    <string name="settings_log_error">خطا یل</string>
+    <string name="settings_log_warning">هشدار یل</string>
+    <string name="settings_log_info">کامل</string>
+    <string name="settings_log_debug">اشکال‌زدایی</string>
+
+    <string name="settings_tun_title">تونل</string>
+    <string name="settings_tun_mtu_title">MTU</string>
+    <string name="settings_tun_addr_title">نشونی من VPN</string>
+    <string name="settings_tun_hev_section">HEV</string>
+    <string name="settings_tun_hev_title">استفاده از HEV</string>
+    <string name="settings_tun_hev_sub">تندتر از تونل معمولی</string>
+    <string name="settings_tun_hev_log_title">گزارش HEV</string>
+    <string name="settings_tun_hev_timeout_title">صبر TCP و UDP، ثانیه</string>
+
+    <string name="settings_obs_title">انتخاب من سیاست یل</string>
+    <string name="settings_obs_note">سی سیاست یل گروه leastPing و leastLoad. سر «خودکار» اثر ناره.</string>
+    <string name="settings_obs_interval_title">بررسی هر</string>
+    <string name="settings_obs_method_title">روش HTTP</string>
+    <string name="settings_obs_sampling_title">چن تا اندازه حساب بو</string>
+    <string name="settings_obs_timeout_title">صبر سی جواب</string>
+
+    <string name="settings_root_title">Root</string>
+    <string name="settings_root_proxy_title">پروکسی شفاف وا root</string>
+    <string name="settings_root_proxy_sub">بی نشون VPN</string>
+    <string name="settings_root_share_title">اشتراک VPN</string>
+    <string name="settings_root_share_sub">سی دستگاه یل هات‌اسپات و شبکه</string>
+</resources>

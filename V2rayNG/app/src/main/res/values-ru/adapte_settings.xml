@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_not_set">Не задан</string>
+    <string name="settings_none">Нет</string>
+    <string name="settings_unlimited">Без ограничения</string>
+    <string name="settings_language_system">Как в системе</string>
+    <string name="settings_search_label">Найти настройку</string>
+    <string name="settings_search_placeholder">Например, DNS</string>
+    <string name="settings_search_empty">Такой настройки нет</string>
+
+    <string name="settings_subs_empty">Пока нет</string>
+    <string name="settings_auto_join">", потом "</string>
+    <string name="settings_auto_on">Включено: %1$s</string>
+    <string name="settings_auto_paused">Закреплён: %1$s</string>
+    <string name="settings_auto_off">Выключено. Сам меняет сервер, если он откажет</string>
+    <string name="settings_apps_all">Все через VPN</string>
+    <string name="settings_apps_selected">Только выбранные</string>
+    <string name="settings_apps_except">Кроме выбранных</string>
+
+    <string name="settings_root_subs">Подписки</string>
+    <string name="settings_root_apps">Приложения</string>
+    <string name="settings_root_routing_sub">Что идёт через VPN, а что напрямую</string>
+    <string name="settings_root_conn_sub">Автозапуск, IPv6, режим</string>
+    <string name="settings_root_look_sub">Тема, цвета, язык</string>
+    <string name="settings_root_check_sub">Сортировка и адреса</string>
+    <string name="settings_root_expert_sub">DNS, прокси, ядро, root</string>
+    <string name="settings_root_diag_sub">Почему сменился сервер, проверки</string>
+    <string name="settings_root_logs">Журнал приложения</string>
+    <string name="settings_root_backup">Резервная копия</string>
+    <string name="settings_root_about_sub">Adapté %1$s</string>
+
+    <string name="settings_conn_title">Подключение</string>
+    <string name="settings_conn_start_section">Запуск</string>
+    <string name="settings_boot_title">Подключаться при включении телефона</string>
+    <string name="settings_always_on_vpn_title">Постоянный VPN</string>
+    <string name="settings_always_on_vpn_sub">Откроются настройки Android</string>
+    <string name="settings_conn_network_section">Сеть</string>
+    <string name="settings_bypass_lan_title">Домашняя сеть мимо VPN</string>
+    <string name="settings_bypass_lan_sub">Принтеры, телевизоры, роутер</string>
+    <string name="settings_ipv6_title">IPv6</string>
+    <string name="settings_ipv6_sub">Для сетей и сайтов с IPv6</string>
+    <string name="settings_prefer_ipv6_title">Сначала IPv6</string>
+    <string name="settings_conn_mode_section">Режим</string>
+    <string name="settings_mode_title">Как работать</string>
+    <string name="settings_mode_help_title">Справка о режиме</string>
+
+    <string-array name="settings_bypass_lan_entries">
+        <item>Как в профиле</item>
+        <item>Да</item>
+        <item>Нет</item>
+    </string-array>
+
+    <string-array name="settings_mode_entries">
+        <item>VPN</item>
+        <item>Только прокси</item>
+    </string-array>
+
+    <string name="settings_look_title">Внешний вид</string>
+    <string name="settings_look_colors_section">Цвета</string>
+    <string name="settings_theme_title">Тема</string>
+    <string name="settings_color_title">Цвет приложения</string>
+    <string name="settings_color_flag_title">По флагу страны</string>
+    <string name="settings_color_flag_sub">Цвета меняются вместе с сервером, без VPN приложение серое</string>
+    <string name="settings_color_wallpaper_title">По обоям телефона</string>
+    <string name="settings_color_wallpaper_sub">Цвета Android, от сервера не зависят</string>
+    <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
+    <string name="settings_look_list_section">Список серверов</string>
+    <string name="settings_two_columns_title">Два столбца</string>
+    <string name="settings_two_columns_sub">Помещается больше серверов</string>
+    <string name="settings_group_all_title">Группа «Все»</string>
+    <string name="settings_group_all_sub">Серверы всех подписок в одном списке</string>
+    <string name="settings_look_other_section">Прочее</string>
+    <string name="settings_speed_title">Скорость в уведомлении</string>
+    <string name="settings_speed_sub">Загрузка и отдача прямо сейчас</string>
+    <string name="settings_confirm_remove_title">Спрашивать перед удалением</string>
+
+    <string name="settings_check_title">Проверка серверов</string>
+    <string name="settings_check_after_section">После проверки</string>
+    <string name="settings_auto_sort_title">Сортировать по задержке</string>
+    <string name="settings_auto_remove_title">Удалять нерабочие</string>
+    <string name="settings_auto_remove_sub">Вернуть их нельзя</string>
+    <string name="settings_check_with_section">Чем проверять</string>
+    <string name="settings_delay_url_title">Адрес для проверки задержки</string>
+    <string name="settings_concurrency_title">Серверов одновременно</string>
+    <string name="settings_ip_url_title">Адрес для проверки соединения</string>
+
+    <string name="settings_expert_title">Для опытных</string>
+    <string name="settings_expert_note">Если интернет работает, сюда можно не заходить.</string>
+    <string name="settings_expert_dns_sub">Серверы имён и FakeDNS</string>
+    <string name="settings_expert_proxy_sub">Порт, пароль, доступ из сети</string>
+    <string name="settings_expert_frag_sub">Дробить начало соединения</string>
+    <string name="settings_expert_core_sub">Анализ трафика, журнал</string>
+    <string name="settings_expert_tun_sub">MTU, адрес, HEV</string>
+    <string name="settings_expert_obs_sub">leastPing и leastLoad</string>
+    <string name="settings_expert_assets_sub">geoip и geosite</string>
+    <string name="settings_expert_root_sub">Для телефонов с root</string>
+
+    <string name="settings_dns_title">DNS</string>
+    <string name="settings_dns_servers_section">Серверы</string>
+    <string name="settings_dns_remote_title">Через VPN</string>
+    <string name="settings_dns_direct_title">Напрямую</string>
+    <string name="settings_dns_vpn_title">Для VPN Android</string>
+    <string name="settings_dns_hosts_title">Свои соответствия</string>
+    <string name="settings_dns_hosts_sub">domain:адрес</string>
+    <string name="settings_dns_behavior_section">Поведение</string>
+    <string name="settings_local_dns_title">DNS внутри приложения</string>
+    <string name="settings_local_dns_sub">Запросы обрабатывает ядро</string>
+    <string name="settings_fake_dns_title">FakeDNS</string>
+    <string name="settings_fake_dns_sub">Быстрее, но часть приложений может не работать</string>
+    <string name="settings_dns_parallel_title">Спрашивать несколько серверов сразу</string>
+    <string name="settings_dns_stale_title">Отдавать устаревшие ответы</string>
+    <string name="settings_dns_stale_sub">Быстрее открывает знакомые сайты</string>
+    <string name="settings_dns_region_title">Проверять регион ответа</string>
+    <string name="settings_outbound_resolve_title">Адреса самих серверов</string>
+
+    <string-array name="settings_outbound_resolve_entries">
+        <item>Не искать заранее</item>
+        <item>Искать заранее</item>
+        <item>Искать и подставлять</item>
+    </string-array>
+
+    <string name="settings_proxy_title">Локальный прокси</string>
+    <string name="settings_proxy_note">Через него другие программы могут пользоваться подключением.</string>
+    <string name="settings_proxy_enabled_title">Включён</string>
+    <string name="settings_proxy_enabled_sub">Нужен для обновления подписок через VPN</string>
+    <string name="settings_proxy_port_title">Порт</string>
+    <string name="settings_proxy_dynamic_port_title">Новый порт при каждом запуске</string>
+    <string name="settings_proxy_user_title">Логин</string>
+    <string name="settings_proxy_pass_title">Пароль</string>
+    <string name="settings_proxy_udp_title">UDP</string>
+    <string name="settings_proxy_udp_sub">Пароль для UDP защищает слабее</string>
+    <string name="settings_proxy_access_section">Доступ</string>
+    <string name="settings_proxy_share_title">Разрешить устройствам в сети</string>
+    <string name="settings_proxy_share_sub">Компьютер или телевизор рядом</string>
+    <string name="settings_proxy_http_title">HTTP-прокси для приложений</string>
+    <string name="settings_proxy_http_sub">Браузеры ходят через него напрямую</string>
+
+    <string name="settings_frag_title">Фрагментирование</string>
+    <string name="settings_frag_note">Делит начало соединения на части. Иногда помогает против блокировок.</string>
+    <string name="settings_frag_enabled_title">Включено</string>
+    <string name="settings_frag_packets_title">Что делить</string>
+    <string name="settings_frag_length_title">Длина части</string>
+    <string name="settings_frag_interval_title">Пауза между частями, мс</string>
+    <string name="settings_frag_max_title">Не больше частей</string>
+
+    <string name="settings_core_title">Ядро Xray</string>
+    <string name="settings_core_version">Версия %1$s</string>
+    <string name="settings_core_sniff_title">Определять сайт по трафику</string>
+    <string name="settings_core_sniff_sub">Нужно для правил по доменам</string>
+    <string name="settings_core_route_only_title">Только для правил</string>
+    <string name="settings_core_route_only_sub">Адрес назначения не менять</string>
+    <string name="settings_core_log_title">Подробность журнала</string>
+    <string name="settings_core_hop_title">Смена порта Hysteria2, с</string>
+
+    <string name="settings_log_error">Ошибки</string>
+    <string name="settings_log_warning">Предупреждения</string>
+    <string name="settings_log_info">Подробно</string>
+    <string name="settings_log_debug">Отладка</string>
+
+    <string name="settings_tun_title">Туннель</string>
+    <string name="settings_tun_mtu_title">MTU</string>
+    <string name="settings_tun_addr_title">Адрес внутри VPN</string>
+    <string name="settings_tun_hev_section">HEV</string>
+    <string name="settings_tun_hev_title">Использовать HEV</string>
+    <string name="settings_tun_hev_sub">Быстрее обычного туннеля</string>
+    <string name="settings_tun_hev_log_title">Журнал HEV</string>
+    <string name="settings_tun_hev_timeout_title">Ожидание TCP и UDP, с</string>
+
+    <string name="settings_obs_title">Выбор внутри политик</string>
+    <string name="settings_obs_note">Для политик групп leastPing и leastLoad. На «Авто» не влияет.</string>
+    <string name="settings_obs_interval_title">Проверять каждые</string>
+    <string name="settings_obs_method_title">Метод HTTP</string>
+    <string name="settings_obs_sampling_title">Сколько замеров учитывать</string>
+    <string name="settings_obs_timeout_title">Ждать ответа</string>
+
+    <string name="settings_root_title">Root</string>
+    <string name="settings_root_proxy_title">Прозрачный прокси через root</string>
+    <string name="settings_root_proxy_sub">Без значка VPN</string>
+    <string name="settings_root_share_title">Раздавать VPN</string>
+    <string name="settings_root_share_sub">Устройствам в точке доступа и сети</string>
+</resources>

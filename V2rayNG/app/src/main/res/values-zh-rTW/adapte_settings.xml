@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_not_set">未設定</string>
+    <string name="settings_none">無</string>
+    <string name="settings_unlimited">不限制</string>
+    <string name="settings_language_system">跟隨系統</string>
+    <string name="settings_search_label">搜尋設定</string>
+    <string name="settings_search_placeholder">例如：DNS</string>
+    <string name="settings_search_empty">找不到相符的設定</string>
+
+    <string name="settings_subs_empty">尚無</string>
+    <string name="settings_auto_join">"，然後 "</string>
+    <string name="settings_auto_on">已開啟：%1$s</string>
+    <string name="settings_auto_paused">已固定：%1$s</string>
+    <string name="settings_auto_off">已關閉。伺服器失效時自動切換</string>
+    <string name="settings_apps_all">全部走 VPN</string>
+    <string name="settings_apps_selected">僅所選應用程式</string>
+    <string name="settings_apps_except">除所選應用程式外</string>
+
+    <string name="settings_root_subs">訂閱</string>
+    <string name="settings_root_apps">應用程式</string>
+    <string name="settings_root_routing_sub">哪些走 VPN，哪些直連</string>
+    <string name="settings_root_conn_sub">開機自啟、IPv6、模式</string>
+    <string name="settings_root_look_sub">主題、顏色、語言</string>
+    <string name="settings_root_check_sub">排序與測試網址</string>
+    <string name="settings_root_expert_sub">DNS、代理、核心、root</string>
+    <string name="settings_root_diag_sub">切換原因與檢測</string>
+    <string name="settings_root_logs">應用程式日誌</string>
+    <string name="settings_root_backup">備份</string>
+    <string name="settings_root_about_sub">Adapté %1$s</string>
+
+    <string name="settings_conn_title">連線</string>
+    <string name="settings_conn_start_section">啟動</string>
+    <string name="settings_boot_title">開機自動連線</string>
+    <string name="settings_always_on_vpn_title">永遠開啟 VPN</string>
+    <string name="settings_always_on_vpn_sub">開啟 Android 系統設定</string>
+    <string name="settings_conn_network_section">網路</string>
+    <string name="settings_bypass_lan_title">區域網路繞過 VPN</string>
+    <string name="settings_bypass_lan_sub">印表機、電視、路由器</string>
+    <string name="settings_ipv6_title">IPv6</string>
+    <string name="settings_ipv6_sub">用於支援 IPv6 的網路和網站</string>
+    <string name="settings_prefer_ipv6_title">優先 IPv6</string>
+    <string name="settings_conn_mode_section">模式</string>
+    <string name="settings_mode_title">運作方式</string>
+    <string name="settings_mode_help_title">模式說明</string>
+
+    <string-array name="settings_bypass_lan_entries">
+        <item>跟隨設定檔</item>
+        <item>是</item>
+        <item>否</item>
+    </string-array>
+
+    <string-array name="settings_mode_entries">
+        <item>VPN</item>
+        <item>僅代理</item>
+    </string-array>
+
+    <string name="settings_look_title">外觀</string>
+    <string name="settings_look_colors_section">顏色</string>
+    <string name="settings_theme_title">主題</string>
+    <string name="settings_color_title">應用程式顏色</string>
+    <string name="settings_color_flag_title">依國家國旗</string>
+    <string name="settings_color_flag_sub">顏色隨伺服器變化，關閉 VPN 時為灰色</string>
+    <string name="settings_color_wallpaper_title">依手機桌布</string>
+    <string name="settings_color_wallpaper_sub">Android 系統顏色，不隨伺服器變化</string>
+    <string name="settings_color_wallpaper_unsupported">%1$s。%2$s</string>
+    <string name="settings_look_list_section">伺服器清單</string>
+    <string name="settings_two_columns_title">雙欄顯示</string>
+    <string name="settings_two_columns_sub">同畫面顯示更多伺服器</string>
+    <string name="settings_group_all_title">「全部」群組</string>
+    <string name="settings_group_all_sub">所有訂閱的伺服器合併在同一個清單</string>
+    <string name="settings_look_other_section">其他</string>
+    <string name="settings_speed_title">通知顯示網速</string>
+    <string name="settings_speed_sub">即時下載與上傳速度</string>
+    <string name="settings_confirm_remove_title">刪除前詢問</string>
+
+    <string name="settings_check_title">伺服器檢測</string>
+    <string name="settings_check_after_section">檢測後</string>
+    <string name="settings_auto_sort_title">依延遲排序</string>
+    <string name="settings_auto_remove_title">刪除無法使用的伺服器</string>
+    <string name="settings_auto_remove_sub">刪除後無法還原</string>
+    <string name="settings_check_with_section">檢測方式</string>
+    <string name="settings_delay_url_title">延遲檢測網址</string>
+    <string name="settings_concurrency_title">同時檢測數量</string>
+    <string name="settings_ip_url_title">連線檢測網址</string>
+
+    <string name="settings_expert_title">進階選項</string>
+    <string name="settings_expert_note">如果網路運作正常，通常不需要更改這裡。</string>
+    <string name="settings_expert_dns_sub">DNS 伺服器與 FakeDNS</string>
+    <string name="settings_expert_proxy_sub">連接埠、密碼、區網存取</string>
+    <string name="settings_expert_frag_sub">分割連線起始封包</string>
+    <string name="settings_expert_core_sub">流量探測、日誌</string>
+    <string name="settings_expert_tun_sub">MTU、位址、HEV</string>
+    <string name="settings_expert_obs_sub">leastPing 與 leastLoad</string>
+    <string name="settings_expert_assets_sub">geoip 與 geosite</string>
+    <string name="settings_expert_root_sub">適用於已 root 手機</string>
+
+    <string name="settings_dns_title">DNS</string>
+    <string name="settings_dns_servers_section">伺服器</string>
+    <string name="settings_dns_remote_title">透過 VPN</string>
+    <string name="settings_dns_direct_title">直連</string>
+    <string name="settings_dns_vpn_title">Android VPN DNS</string>
+    <string name="settings_dns_hosts_title">自訂對應</string>
+    <string name="settings_dns_hosts_sub">domain:address</string>
+    <string name="settings_dns_behavior_section">行為</string>
+    <string name="settings_local_dns_title">應用內 DNS</string>
+    <string name="settings_local_dns_sub">由核心處理 DNS 查詢</string>
+    <string name="settings_fake_dns_title">FakeDNS</string>
+    <string name="settings_fake_dns_sub">較快，但部分應用程式可能無法運作</string>
+    <string name="settings_dns_parallel_title">同時查詢多個伺服器</string>
+    <string name="settings_dns_stale_title">回傳過期快取</string>
+    <string name="settings_dns_stale_sub">開啟常用網站更快</string>
+    <string name="settings_dns_region_title">驗證回應地區</string>
+    <string name="settings_outbound_resolve_title">伺服器自身位址</string>
+
+    <string-array name="settings_outbound_resolve_entries">
+        <item>不提前解析</item>
+        <item>提前解析</item>
+        <item>解析並取代</item>
+    </string-array>
+
+    <string name="settings_proxy_title">本機代理</string>
+    <string name="settings_proxy_note">其他應用程式可透過它使用連線。</string>
+    <string name="settings_proxy_enabled_title">已啟用</string>
+    <string name="settings_proxy_enabled_sub">透過 VPN 更新訂閱時需要開啟</string>
+    <string name="settings_proxy_port_title">連接埠</string>
+    <string name="settings_proxy_dynamic_port_title">每次啟動更換連接埠</string>
+    <string name="settings_proxy_user_title">使用者名稱</string>
+    <string name="settings_proxy_pass_title">密碼</string>
+    <string name="settings_proxy_udp_title">UDP</string>
+    <string name="settings_proxy_udp_sub">密碼對 UDP 的保護較弱</string>
+    <string name="settings_proxy_access_section">存取</string>
+    <string name="settings_proxy_share_title">允許區網裝置連線</string>
+    <string name="settings_proxy_share_sub">附近的電腦或電視</string>
+    <string name="settings_proxy_http_title">提供應用程式 HTTP 代理</string>
+    <string name="settings_proxy_http_sub">瀏覽器可直接透過它連線</string>
+
+    <string name="settings_frag_title">分段</string>
+    <string name="settings_frag_note">將連線起始資料拆分為片段，有時有助於繞過封鎖。</string>
+    <string name="settings_frag_enabled_title">已啟用</string>
+    <string name="settings_frag_packets_title">分段對象</string>
+    <string name="settings_frag_length_title">片段長度</string>
+    <string name="settings_frag_interval_title">片段間隔（毫秒）</string>
+    <string name="settings_frag_max_title">最多片段數</string>
+
+    <string name="settings_core_title">Xray 核心</string>
+    <string name="settings_core_version">版本 %1$s</string>
+    <string name="settings_core_sniff_title">從流量識別網站</string>
+    <string name="settings_core_sniff_sub">網域規則需要開啟</string>
+    <string name="settings_core_route_only_title">僅用於規則</string>
+    <string name="settings_core_route_only_sub">不變更目的地位址</string>
+    <string name="settings_core_log_title">日誌詳細程度</string>
+    <string name="settings_core_hop_title">Hysteria2 連接埠跳躍（秒）</string>
+
+    <string name="settings_log_error">錯誤</string>
+    <string name="settings_log_warning">警告</string>
+    <string name="settings_log_info">詳細</string>
+    <string name="settings_log_debug">除錯</string>
+
+    <string name="settings_tun_title">通道</string>
+    <string name="settings_tun_mtu_title">MTU</string>
+    <string name="settings_tun_addr_title">VPN 內部位址</string>
+    <string name="settings_tun_hev_section">HEV</string>
+    <string name="settings_tun_hev_title">使用 HEV</string>
+    <string name="settings_tun_hev_sub">比一般通道更快</string>
+    <string name="settings_tun_hev_log_title">HEV 日誌</string>
+    <string name="settings_tun_hev_timeout_title">TCP 與 UDP 逾時（秒）</string>
+
+    <string name="settings_obs_title">策略群組選擇</string>
+    <string name="settings_obs_note">適用於 leastPing 和 leastLoad 策略群組，不影響「自動」。</string>
+    <string name="settings_obs_interval_title">檢測間隔</string>
+    <string name="settings_obs_method_title">HTTP 方法</string>
+    <string name="settings_obs_sampling_title">採樣次數</string>
+    <string name="settings_obs_timeout_title">等待逾時</string>
+
+    <string name="settings_root_title">Root</string>
+    <string name="settings_root_proxy_title">透過 root 透明代理</string>
+    <string name="settings_root_proxy_sub">不顯示 VPN 圖示</string>
+    <string name="settings_root_share_title">共享 VPN</string>
+    <string name="settings_root_share_sub">供熱點與區網裝置使用</string>
+</resources>

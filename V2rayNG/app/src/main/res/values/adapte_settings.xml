@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_not_set">Not set</string>
+    <string name="settings_none">None</string>
+    <string name="settings_unlimited">Unlimited</string>
+    <string name="settings_language_system">Follow system</string>
+    <string name="settings_search_label">Search settings</string>
+    <string name="settings_search_placeholder">For example, DNS</string>
+    <string name="settings_search_empty">No matching settings</string>
+
+    <string name="settings_subs_empty">None yet</string>
+    <string name="settings_auto_join">", then "</string>
+    <string name="settings_auto_on">On: %1$s</string>
+    <string name="settings_auto_paused">Pinned: %1$s</string>
+    <string name="settings_auto_off">Off. Switches server automatically if it fails</string>
+    <string name="settings_apps_all">All through VPN</string>
+    <string name="settings_apps_selected">Selected only</string>
+    <string name="settings_apps_except">All except selected</string>
+
+    <string name="settings_root_subs">Subscriptions</string>
+    <string name="settings_root_apps">Apps</string>
+    <string name="settings_root_routing_sub">What goes through VPN and what goes direct</string>
+    <string name="settings_root_conn_sub">Autostart, IPv6, mode</string>
+    <string name="settings_root_look_sub">Theme, colors, language</string>
+    <string name="settings_root_check_sub">Sorting and test URLs</string>
+    <string name="settings_root_expert_sub">DNS, proxy, core, root</string>
+    <string name="settings_root_diag_sub">Why the server switched, checks</string>
+    <string name="settings_root_logs">App log</string>
+    <string name="settings_root_backup">Backup</string>
+    <string name="settings_root_about_sub">Adapté %1$s</string>
+
+    <string name="settings_conn_title">Connection</string>
+    <string name="settings_conn_start_section">Startup</string>
+    <string name="settings_boot_title">Connect on phone startup</string>
+    <string name="settings_always_on_vpn_title">Always-on VPN</string>
+    <string name="settings_always_on_vpn_sub">Opens Android settings</string>
+    <string name="settings_conn_network_section">Network</string>
+    <string name="settings_bypass_lan_title">Bypass VPN for local network</string>
+    <string name="settings_bypass_lan_sub">Printers, TVs, router</string>
+    <string name="settings_ipv6_title">IPv6</string>
+    <string name="settings_ipv6_sub">For IPv6 networks and sites</string>
+    <string name="settings_prefer_ipv6_title">Prefer IPv6</string>
+    <string name="settings_conn_mode_section">Mode</string>
+    <string name="settings_mode_title">How to run</string>
+    <string name="settings_mode_help_title">Mode help</string>
+
+    <string-array name="settings_bypass_lan_entries">
+        <item>Follow profile</item>
+        <item>Yes</item>
+        <item>No</item>
+    </string-array>
+
+    <string-array name="settings_mode_entries">
+        <item>VPN</item>
+        <item>Proxy only</item>
+    </string-array>
+
+    <string name="settings_look_title">Appearance</string>
+    <string name="settings_look_colors_section">Colors</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="settings_color_title">App color</string>
+    <string name="settings_color_flag_title">By country flag</string>
+    <string name="settings_color_flag_sub">Colors change with the server; gray while VPN is off</string>
+    <string name="settings_color_wallpaper_title">By phone wallpaper</string>
+    <string name="settings_color_wallpaper_sub">Android colors, independent of the server</string>
+    <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
+    <string name="settings_look_list_section">Server list</string>
+    <string name="settings_two_columns_title">Two columns</string>
+    <string name="settings_two_columns_sub">Fits more servers on screen</string>
+    <string name="settings_group_all_title">All group</string>
+    <string name="settings_group_all_sub">Servers from every subscription in one list</string>
+    <string name="settings_look_other_section">Other</string>
+    <string name="settings_speed_title">Speed in notification</string>
+    <string name="settings_speed_sub">Live download and upload speed</string>
+    <string name="settings_confirm_remove_title">Ask before deleting</string>
+
+    <string name="settings_check_title">Server check</string>
+    <string name="settings_check_after_section">After check</string>
+    <string name="settings_auto_sort_title">Sort by latency</string>
+    <string name="settings_auto_remove_title">Delete non-working</string>
+    <string name="settings_auto_remove_sub">Cannot be undone</string>
+    <string name="settings_check_with_section">How to check</string>
+    <string name="settings_delay_url_title">Latency test URL</string>
+    <string name="settings_concurrency_title">Servers at once</string>
+    <string name="settings_ip_url_title">Connection check URL</string>
+
+    <string name="settings_expert_title">For advanced users</string>
+    <string name="settings_expert_note">If the internet works, you do not need to change anything here.</string>
+    <string name="settings_expert_dns_sub">DNS servers and FakeDNS</string>
+    <string name="settings_expert_proxy_sub">Port, password, network access</string>
+    <string name="settings_expert_frag_sub">Split connection start</string>
+    <string name="settings_expert_core_sub">Traffic sniffing, log</string>
+    <string name="settings_expert_tun_sub">MTU, address, HEV</string>
+    <string name="settings_expert_obs_sub">leastPing and leastLoad</string>
+    <string name="settings_expert_assets_sub">geoip and geosite</string>
+    <string name="settings_expert_root_sub">For rooted phones</string>
+
+    <string name="settings_dns_title">DNS</string>
+    <string name="settings_dns_servers_section">Servers</string>
+    <string name="settings_dns_remote_title">Through VPN</string>
+    <string name="settings_dns_direct_title">Direct</string>
+    <string name="settings_dns_vpn_title">For Android VPN</string>
+    <string name="settings_dns_hosts_title">Custom mappings</string>
+    <string name="settings_dns_hosts_sub">domain:address</string>
+    <string name="settings_dns_behavior_section">Behavior</string>
+    <string name="settings_local_dns_title">In-app DNS</string>
+    <string name="settings_local_dns_sub">Core handles DNS queries</string>
+    <string name="settings_fake_dns_title">FakeDNS</string>
+    <string name="settings_fake_dns_sub">Faster, but some apps may not work</string>
+    <string name="settings_dns_parallel_title">Query multiple servers at once</string>
+    <string name="settings_dns_stale_title">Serve stale answers</string>
+    <string name="settings_dns_stale_sub">Opens familiar sites faster</string>
+    <string name="settings_dns_region_title">Check answer region</string>
+    <string name="settings_outbound_resolve_title">Server addresses</string>
+
+    <string-array name="settings_outbound_resolve_entries">
+        <item>Do not resolve ahead</item>
+        <item>Resolve ahead</item>
+        <item>Resolve and replace</item>
+    </string-array>
+
+    <string name="settings_proxy_title">Local proxy</string>
+    <string name="settings_proxy_note">Other apps can use the connection through it.</string>
+    <string name="settings_proxy_enabled_title">Enabled</string>
+    <string name="settings_proxy_enabled_sub">Needed to update subscriptions through VPN</string>
+    <string name="settings_proxy_port_title">Port</string>
+    <string name="settings_proxy_dynamic_port_title">New port on each start</string>
+    <string name="settings_proxy_user_title">Username</string>
+    <string name="settings_proxy_pass_title">Password</string>
+    <string name="settings_proxy_udp_title">UDP</string>
+    <string name="settings_proxy_udp_sub">Password protects UDP less strongly</string>
+    <string name="settings_proxy_access_section">Access</string>
+    <string name="settings_proxy_share_title">Allow devices on network</string>
+    <string name="settings_proxy_share_sub">A nearby computer or TV</string>
+    <string name="settings_proxy_http_title">HTTP proxy for apps</string>
+    <string name="settings_proxy_http_sub">Browsers connect through it directly</string>
+
+    <string name="settings_frag_title">Fragmentation</string>
+    <string name="settings_frag_note">Splits the start of a connection into parts. Sometimes helps bypass blocks.</string>
+    <string name="settings_frag_enabled_title">Enabled</string>
+    <string name="settings_frag_packets_title">What to split</string>
+    <string name="settings_frag_length_title">Part length</string>
+    <string name="settings_frag_interval_title">Pause between parts, ms</string>
+    <string name="settings_frag_max_title">Maximum parts</string>
+
+    <string name="settings_core_title">Xray core</string>
+    <string name="settings_core_version">Version %1$s</string>
+    <string name="settings_core_sniff_title">Detect site from traffic</string>
+    <string name="settings_core_sniff_sub">Needed for domain routing rules</string>
+    <string name="settings_core_route_only_title">For rules only</string>
+    <string name="settings_core_route_only_sub">Do not replace destination address</string>
+    <string name="settings_core_log_title">Log detail</string>
+    <string name="settings_core_hop_title">Hysteria2 port hop, s</string>
+
+    <string name="settings_log_error">Errors</string>
+    <string name="settings_log_warning">Warnings</string>
+    <string name="settings_log_info">Detailed</string>
+    <string name="settings_log_debug">Debug</string>
+
+    <string name="settings_tun_title">Tunnel</string>
+    <string name="settings_tun_mtu_title">MTU</string>
+    <string name="settings_tun_addr_title">Address inside VPN</string>
+    <string name="settings_tun_hev_section">HEV</string>
+    <string name="settings_tun_hev_title">Use HEV</string>
+    <string name="settings_tun_hev_sub">Faster than the regular tunnel</string>
+    <string name="settings_tun_hev_log_title">HEV log</string>
+    <string name="settings_tun_hev_timeout_title">TCP and UDP timeout, s</string>
+
+    <string name="settings_obs_title">Policy group selection</string>
+    <string name="settings_obs_note">For leastPing and leastLoad group policies. Does not affect Auto.</string>
+    <string name="settings_obs_interval_title">Check every</string>
+    <string name="settings_obs_method_title">HTTP method</string>
+    <string name="settings_obs_sampling_title">Samples to keep</string>
+    <string name="settings_obs_timeout_title">Wait for reply</string>
+
+    <string name="settings_root_title">Root</string>
+    <string name="settings_root_proxy_title">Transparent proxy via root</string>
+    <string name="settings_root_proxy_sub">Without the VPN icon</string>
+    <string name="settings_root_share_title">Share VPN</string>
+    <string name="settings_root_share_sub">With hotspot and local network devices</string>
+</resources>
