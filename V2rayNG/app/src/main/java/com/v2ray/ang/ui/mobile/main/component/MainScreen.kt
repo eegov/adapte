@@ -26,14 +26,14 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.lerp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -47,7 +47,6 @@ import com.v2ray.ang.ui.mobile.compose.LocalLiveColors
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.Themed
 import com.v2ray.ang.ui.mobile.compose.liveBackground
-import com.v2ray.ang.ui.mobile.compose.ramp
 import com.v2ray.ang.ui.mobile.main.AutoTierMode
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainUiState
@@ -282,29 +281,28 @@ private fun MainScreenContent(
 private fun FlyingCover(player: PlayerState, sheet: ListSheetState, flight: ModeFlight, modifier: Modifier) {
     if (sheet.cover.isEmpty) return
     val side = with(LocalDensity.current) { sheet.cover.width.toDp() }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     FlagCover(
         name = player.name,
         phase = player.phase,
         pinned = player.mode.isPinned,
-        visible = sheet.playerShown,
+        visible = sheet.coverShown,
         atRest = sheet.atPlayer,
-        round = { sheet.value },
+        round = { sheet.fold },
         flagCode = player.flagCode,
         modifier = modifier
-            .placedWhen { sheet.playerShown }
+            .placedWhen { sheet.coverShown }
             .size(side)
             .graphicsLayer {
-                val from = sheet.cover
-                val to = sheet.capsuleFlag.takeUnless { it.isEmpty } ?: from
-                val center = lerp(from.center, to.center, sheet.value)
-                translationX = center.x - size.width / 2
-                translationY = center.y - size.height / 2
-                val zoom = lerp(1f, to.width / from.width, sheet.value).coerceAtLeast(0f) * flight.coverScale
+                val place = sheet.flagPlace(CAPSULE_FLAG_INSET.toPx(), CAPSULE_FLAG_FACE.toPx(), rtl)
+                translationX = place.center.x - size.width / 2
+                translationY = place.center.y - size.height / 2
+                val zoom = place.width / sheet.cover.width * flight.coverScale
                 scaleX = zoom
                 scaleY = zoom
                 rotationZ = flight.coverTurn
                 // Hands over to the exact flag of the capsule.
-                alpha = 1f - ramp(sheet.value, 0.9f, 1f)
+                alpha = sheet.coverAlpha
             }
     )
 }

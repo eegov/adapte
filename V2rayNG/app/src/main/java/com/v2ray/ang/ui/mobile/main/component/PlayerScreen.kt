@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -193,6 +194,7 @@ private fun PlayerControls(
         text = playerTitle(state),
         color = live { onSurface },
         modifier = Modifier
+            .fadeOnFold(sheet)
             .fillMaxWidth()
             .wrapContentWidth(Alignment.Start)
             .then(
@@ -214,13 +216,13 @@ private fun PlayerControls(
     // A long text wraps next to the button, so the button does not jump when the server stops answering.
     // The clock with the latency or a large font may not fit there and moves the button to its own line.
     if (state.phase != PlayerPhase.CONNECTED && LocalDensity.current.fontScale <= 1.15f) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fadeOnFold(sheet).fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             status(Modifier.weight(1f).padding(end = 12.dp))
             pill()
         }
     } else {
         FlowRow(
-            Modifier.fillMaxWidth().padding(top = 4.dp),
+            Modifier.fadeOnFold(sheet).fillMaxWidth().padding(top = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             itemVerticalAlignment = Alignment.CenterVertically
         ) {
@@ -231,7 +233,7 @@ private fun PlayerControls(
     val live = state.phase.isOn
     val enabled = state.phase != PlayerPhase.LOADING
     val radius = animateDpAsState(
-        if (live) 28.dp else 40.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "ButtonShape"
+        mainButtonRadius(live), MaterialTheme.motionScheme.fastSpatialSpec(), label = "ButtonShape"
     )
     Button(
         onClick = {
@@ -247,6 +249,7 @@ private fun PlayerControls(
             .fillMaxWidth()
             .padding(top = 20.dp)
             .track(sheet) { mainButton = it }
+            .moveWithBody(sheet)
             .pressFeedback(enabled)
             .graphicsLayer {
                 shape = RoundedCornerShape(radius.value.coerceAtLeast(0.dp))
@@ -277,12 +280,32 @@ private fun PlayerControls(
     // One place of one height in the middle between the button and the bar, so nothing on the screen moves when the
     // words in it change. It has room for two lines of a hint.
     val place = with(LocalDensity.current) { HINT_LINE.toDp() * 2 } + 18.dp
-    Box(Modifier.fillMaxWidth().heightIn(min = place), Alignment.Center) {
+    Box(Modifier.fadeOnFold(sheet).fillMaxWidth().heightIn(min = place), Alignment.Center) {
         // Without an answer there is no latency to tap, so the check gets its own button instead of the hint.
         if (state.phase.isFailure && state.ping != null) CheckButton(state.ping == PlayerPing.Testing) {
             onAction(MainAction.TestCurrentServer)
         } else PassingHint(hint)
     }
+}
+
+internal fun mainButtonRadius(on: Boolean) = if (on) 28.dp else 40.dp
+
+/** The words of the main screen give way to the same words on the capsule. */
+private fun Modifier.fadeOnFold(sheet: ListSheetState?): Modifier = if (sheet == null) this else graphicsLayer {
+    compositingStrategy = CompositingStrategy.ModulateAlpha
+    alpha = sheet.playerAlpha
+}
+
+/** Keeps the button exactly under the body of the capsule until the body has replaced it. */
+private fun Modifier.moveWithBody(sheet: ListSheetState?): Modifier = if (sheet == null) this else graphicsLayer {
+    val from = sheet.mainButton
+    val to = sheet.body
+    if (sheet.value <= 0f || from.isEmpty || to.isEmpty) return@graphicsLayer
+    translationX = to.center.x - from.center.x
+    translationY = to.center.y - from.center.y
+    scaleX = to.width / from.width
+    scaleY = to.height / from.height
+    alpha = sheet.buttonAlpha
 }
 
 @Composable

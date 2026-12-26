@@ -163,4 +163,48 @@ class ListSheetStateTest {
         sheet.dragBy(-200f)
         assertEquals(0.5f, sheet.value, 0.001f)
     }
+
+    /** A phone upright and lying, in pixels of a screen with a density of 3. */
+    private val screens = listOf(
+        Triple(Rect(100f, 330f, 980f, 1210f), Rect(84f, 1640f, 996f, 1880f), Rect(36f, 1950f, 1044f, 2178f)),
+        Triple(Rect(300f, 200f, 900f, 800f), Rect(1290f, 520f, 2320f, 760f), Rect(516f, 800f, 1884f, 1028f))
+    )
+
+    private fun onTheWay(check: ListSheetState.(flag: Rect) -> Unit) {
+        for ((flag, button, folded) in screens) for (rtl in listOf(false, true)) for (step in 0..100) {
+            val sheet = sheet(open = false).apply {
+                cover = flag
+                mainButton = button
+                capsule = folded
+                dragBy(-10f * step)
+            }
+            sheet.check(sheet.flagPlace(inset = 114f, side = 144f, rtl))
+        }
+    }
+
+    @Test
+    fun bodyLeadsFromTheButtonToTheCapsule() = onTheWay {
+        if (value == 0f) assertEquals(mainButton, body)
+        if (value > 0.41f) assertEquals(capsule, body)
+        // The button leaves only when the body has covered it, and the body is never left without words for long.
+        assertTrue(buttonAlpha == 1f || bodyAlpha == 1f)
+        if (value > 0.1f) assertTrue(capsuleAlpha > 0.5f)
+    }
+
+    @Test
+    fun oneFlagIsAlwaysSeen() = onTheWay { flag ->
+        if (value == 0f) assertEquals(cover, flag)
+        assertTrue(coverAlpha == 1f || capsuleFlagAlpha == 1f)
+        // The second flag may appear only exactly under the first one.
+        if (capsuleFlagAlpha > 0f) {
+            assertEquals(144f, flag.width, 0.5f)
+            assertEquals(capsule.center.y, flag.center.y, 0.5f)
+            assertEquals(capsule.width / 2 - 114f, kotlin.math.abs(flag.center.x - capsule.center.x), 0.5f)
+        }
+    }
+
+    @Test
+    fun rowsWaitUntilTheFlagIsOnTheCapsule() = onTheWay { flag ->
+        if (listAlpha > 0.1f) assertTrue(flag.center.y > body.top, "at $value")
+    }
 }
