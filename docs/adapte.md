@@ -96,6 +96,8 @@ If a selected chain lacks a server, Adapté explains why it cannot start the VPN
 
 Each server shows its protocol, transport and security, for example `VLESS / XHTTP / REALITY`. Plain TCP and transport names that repeat the protocol are omitted. The `insecure` marker means the server certificate isn't verified. Custom JSON profiles show the protocol inside the configuration. Long names wrap to two lines.
 
+**Manual switching.** Choosing another server keeps the VPN tunnel up as long as its settings stay the same. Connections may pause while Xray restarts. If the new server fails to start, Adapté shows an error and tries to restore the previous one. If that fails too, the VPN turns off. Changing tunnel settings such as the VPN DNS list creates a new tunnel. **More → Restart service** restarts the whole service.
+
 **Server card.** The card shows the full name, group, protocol, transport, security and latency. Optional fields include port, SNI, fingerprint, ALPN, flow and XHTTP mode. It hides addresses, keys, passwords and SNI matching the address. Use the buttons below to edit, share or delete. Opening a card leaves the VPN unchanged.
 
 Tap the pencil in the selected group or long press its name to edit it. The All group cannot be edited.

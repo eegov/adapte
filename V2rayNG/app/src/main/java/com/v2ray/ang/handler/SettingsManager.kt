@@ -175,7 +175,7 @@ object SettingsManager {
      * Check if routing rulesets bypass LAN.
      * @return True if bypassing LAN, false otherwise.
      */
-    fun routingRulesetsBypassLan(): Boolean {
+    fun routingRulesetsBypassLan(guid: String? = MmkvManager.getSelectServer()): Boolean {
         val vpnBypassLan = MmkvManager.decodeSettingsString(AppConfig.PREF_VPN_BYPASS_LAN, AppConfig.DEFAULT_VPN_BYPASS_LAN)
         if (vpnBypassLan == "1") {
             return true
@@ -183,7 +183,7 @@ object SettingsManager {
             return false
         }
 
-        val guid = MmkvManager.getSelectServer() ?: return false
+        if (guid == null) return false
         val config = decodeServerConfig(guid) ?: return false
         if (config.configType == EConfigType.CUSTOM) {
             val raw = MmkvManager.decodeServerRaw(guid) ?: return false
@@ -260,12 +260,15 @@ object SettingsManager {
         val port =
             if (IsDynamicSocksPort()) {
                 val savedPort = MmkvManager.decodeSettingsInt(AppConfig.PREF_RUNTIME_SOCKS_PORT, 0)
-                if (savedPort in 10000..65535) savedPort else refreshRuntimeSocksPort()
+                runtimeSocksPort(savedPort, ::refreshRuntimeSocksPort)
             } else {
                 Utils.parseInt(MmkvManager.decodeSettingsString(AppConfig.PREF_SOCKS_PORT), AppConfig.PORT_SOCKS.toInt())
             }
         return port ?: AppConfig.PORT_SOCKS.toInt()
     }
+
+    internal fun runtimeSocksPort(savedPort: Int, refresh: () -> Int?): Int? =
+        if (savedPort in 10000..65535) savedPort else refresh()
 
     @Synchronized
     fun refreshRuntimeSocksPort(): Int? {
@@ -431,6 +434,13 @@ object SettingsManager {
     fun isUsingHevTun(): Boolean {
         return MmkvManager.decodeSettingsBool(AppConfig.PREF_USE_HEV_TUNNEL, true)
     }
+
+    internal fun needsLocalProxy(
+        hev: Boolean = isVpnMode() && isUsingHevTun(),
+        root: Boolean = isRootMode(),
+        sharing: Boolean = MmkvManager.decodeSettingsBool(AppConfig.PREF_ROOT_LAN_SHARING),
+        enabled: Boolean = MmkvManager.decodeSettingsBool(AppConfig.PREF_ENABLE_LOCAL_PROXY, true),
+    ) = hev || root || sharing || enabled
 
     /**
      * Check if VPN mode is enabled.

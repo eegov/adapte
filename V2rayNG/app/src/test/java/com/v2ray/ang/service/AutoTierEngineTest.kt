@@ -91,6 +91,7 @@ internal class FakeAutoTierEnv(
     val profiles = mutableMapOf<String, ProfileItem>()
     var active: String = initialActive
     var runToken: Any = Any()
+    private var manualSelection: Any? = null
     var network: Any? = initialNetwork
     var ready: Boolean = true
     var reloading: Boolean = false
@@ -146,6 +147,7 @@ internal class FakeAutoTierEnv(
     val rollbackTimes = mutableListOf<Long>()
 
     fun selectManually(guid: String) {
+        manualSelection = Any()
         active = guid
         runToken = Any()
     }
@@ -166,7 +168,7 @@ internal class FakeAutoTierEnv(
         val cfg = profiles[active]?.takeIf(AutoTierPolicy::isEligibleProfile) ?: return null
         val activeGroups = groups.filter { it.id in settings.groupIds }
         if (activeGroups.none { g -> g.profiles.any { it != active } }) return null
-        return TierSnapshot(runToken, active, cfg, net, settings, activeGroups, delayTestUrl())
+        return TierSnapshot(runToken, active, cfg, net, settings, activeGroups, delayTestUrl(), manualSelection)
             .takeIf { it.contains(active, cfg) }
     }
 
@@ -1670,6 +1672,44 @@ class AutoTierEngineTest {
         // Stop cleanly
         job.cancelAndJoin()
         assertFalse(job.isActive)
+    }
+
+    @Test
+    fun `manual selection does not inherit the previous automatic switch cooldown`() = runBlocking {
+        val clock = VirtualClock()
+        val groups = listOf(TierGroup("g", listOf("slow", "fast")))
+        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = listOf("g")), groups, "slow")
+        env.probeHandler = { _, guid, _ -> TierSample(if (guid == "slow") 900L else 50L, ProbeOutcome.OK) }
+        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        clock.advanceBy(40_000L)
+        assertEquals("fast", env.active)
+        env.selectManually("slow")
+        clock.advanceBy(40_000L)
+        assertEquals("fast", env.active)
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `returning manually from outside auto groups clears the cooldown even for the same guid`() = runBlocking {
+        val clock = VirtualClock()
+        val groups = listOf(TierGroup("g", listOf("a", "b")))
+        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = listOf("g")), groups, "a")
+        var fastest = "b"
+        env.probeHandler = { _, guid, _ -> TierSample(if (guid == fastest) 50L else 900L, ProbeOutcome.OK) }
+        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        clock.advanceBy(40_000L)
+        assertEquals("b", env.active)
+        fastest = "a"
+        clock.advanceBy(30_000L)
+        assertEquals("b", env.active)
+        env.selectManually("outside")
+        clock.advanceBy(10_000L)
+        env.selectManually("b")
+        clock.advanceBy(35_000L)
+        assertEquals("a", env.active)
+        job.cancelAndJoin()
     }
 
     @Test

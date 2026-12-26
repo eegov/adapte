@@ -114,6 +114,7 @@ object NotificationManager {
         replaced: ProfileItem? = null,
         guid: String? = null,
         exitCountry: String? = null,
+        manualSwitch: Boolean = false,
     ) {
         val service = getService() ?: return
 
@@ -122,10 +123,10 @@ object NotificationManager {
         lastQueryTime = now
         currentGuid = guid
         val replacedName = replaced?.let(::remarksOf)
-        val keepExistingSwitch = replaced == null && status.switchedFrom != null && now < status.switchedUntil
+        val keepExistingSwitch = !manualSwitch && replaced == null && status.switchedFrom != null && now < status.switchedUntil
         status = status.onProfileChange().copy(
             profile = currentConfig?.let(::remarksOf),
-            connected = replaced != null && CoreServiceManager.isRunning(),
+            connected = (manualSwitch || replaced != null) && CoreServiceManager.isRunning(),
             switchedFrom = if (replaced != null) replacedName else if (keepExistingSwitch) status.switchedFrom else null,
             switchedUntil = if (replaced != null) {
                 if (replacedName != null) now + SWITCHED_VISIBLE_MS else 0L

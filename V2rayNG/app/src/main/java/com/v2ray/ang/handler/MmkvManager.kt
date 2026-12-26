@@ -195,6 +195,11 @@ object MmkvManager {
         }
     }
 
+    internal fun restoreSelectionIfCurrent(failed: String, previous: String): Boolean = withProfileIndexLock {
+        getSelectServer() == failed && decodeServerConfig(previous) != null &&
+            mainStorage.encode(KEY_SELECTED_SERVER, previous)
+    }
+
     internal fun replaceSelectionIfCurrent(
         expected: String,
         active: ProfileItem,
