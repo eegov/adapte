@@ -2,4 +2,5 @@
 <resources>
     <string name="adapte_chain_no_servers">প্রক্সি চেইনে আর কোনো উপযুক্ত সার্ভার নেই।</string>
     <string name="adapte_server_invalid">সার্ভারের সেটিংস সঠিক নয়। প্রোফাইলটি পরীক্ষা করুন অথবা অন্য সার্ভার বেছে নিন।</string>
+    <string name="adapte_chain_missing_server">চেইনে একটি সার্ভার নেই।</string>
 </resources>

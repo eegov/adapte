@@ -75,7 +75,7 @@ object CoreConfigContextBuilder {
             )
 
             EConfigType.PROXYCHAIN -> {
-                val chainEntries = resolveProxyChainEntries(entry)
+                val chainEntries = resolveProxyChainEntries(entry, tag == AppConfig.TAG_PROXY)
                 val type = if (chainEntries.size <= 1) CoreResolvedType.NORMAL else CoreResolvedType.PROXYCHAIN
                 Pair(chainEntries, type)
             }
@@ -179,16 +179,25 @@ object CoreConfigContextBuilder {
         }
     }
 
-    private fun resolveProxyChainEntries(entry: ProfileEntry): List<ProfileEntry> {
+    private fun resolveProxyChainEntries(entry: ProfileEntry, primary: Boolean): List<ProfileEntry> {
         val chainRemarks = entry.profile.proxyChainProfileList
         if (chainRemarks.isNullOrEmpty()) {
             return listOf(entry)
         }
 
         try {
+            val profiles = MmkvManager.decodeAllServerList().mapNotNull { guid ->
+                MmkvManager.decodeServerConfig(guid)?.let { ProfileEntry(guid, it) }
+            }
             return chainRemarks
                 .asSequence()
-                .mapNotNull { remark -> SettingsManager.getProfileEntryViaRemarks(remark) }
+                .mapNotNull { remark ->
+                    if (remark.isEmpty()) return@mapNotNull null
+                    profiles.firstOrNull { it.profile.remarks == remark }
+                        ?: if (primary && remark.isNotBlank()) {
+                            profiles.singleOrNull { it.profile.remarks.trim() == remark.trim() }
+                        } else null
+                }
                 .filter { it.profile.server.isNotNullEmpty() }
                 .filter { Utils.isPureIpAddress(it.profile.server!!) || Utils.isValidUrl(it.profile.server!!) }
                 .filter { !it.profile.configType.isComplexType() }

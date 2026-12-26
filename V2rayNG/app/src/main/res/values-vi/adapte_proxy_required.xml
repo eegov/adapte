@@ -2,4 +2,5 @@
 <resources>
     <string name="adapte_chain_no_servers">Không còn máy chủ phù hợp trong chuỗi proxy.</string>
     <string name="adapte_server_invalid">Cài đặt máy chủ không hợp lệ. Hãy kiểm tra cấu hình hoặc chọn máy chủ khác.</string>
+    <string name="adapte_chain_missing_server">Chuỗi proxy thiếu một máy chủ.</string>
 </resources>
