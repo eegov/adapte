@@ -24,10 +24,10 @@
     <string name="settings_root_look_sub">主題、顏色、語言</string>
     <string name="settings_root_check_sub">排序與測試網址</string>
     <string name="settings_root_expert_sub">DNS、代理、核心、root</string>
-    <string name="settings_root_diag_sub">切換原因與檢測</string>
+    <string name="settings_root_diag_sub">切換原因與日誌</string>
     <string name="settings_root_logs">應用程式日誌</string>
     <string name="settings_root_backup">備份</string>
-    <string name="settings_root_about_sub">Adapté %1$s</string>
+    <string name="settings_root_about_sub">版本與更新</string>
 
     <string name="settings_conn_title">連線</string>
     <string name="settings_conn_start_section">啟動</string>

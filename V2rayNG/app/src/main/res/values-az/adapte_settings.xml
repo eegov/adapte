@@ -24,10 +24,10 @@
     <string name="settings_root_look_sub">Mövzu, rənglər, dil</string>
     <string name="settings_root_check_sub">Sıralama və ünvanlar</string>
     <string name="settings_root_expert_sub">DNS, proksi, nüvə, root</string>
-    <string name="settings_root_diag_sub">Serverin niyə dəyişdiyi, yoxlamalar</string>
+    <string name="settings_root_diag_sub">Serverin niyə dəyişdiyi, jurnal</string>
     <string name="settings_root_logs">Tətbiq jurnalı</string>
     <string name="settings_root_backup">Ehtiyat nüsxə</string>
-    <string name="settings_root_about_sub">Adapté %1$s</string>
+    <string name="settings_root_about_sub">Versiya və yeniləmələr</string>
 
     <string name="settings_conn_title">Bağlantı</string>
     <string name="settings_conn_start_section">Başlatma</string>

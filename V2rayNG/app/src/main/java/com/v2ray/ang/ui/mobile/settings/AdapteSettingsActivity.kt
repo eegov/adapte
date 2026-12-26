@@ -12,7 +12,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.ui.mobile.AboutActivity
 import com.v2ray.ang.ui.mobile.BackupActivity
-import com.v2ray.ang.ui.mobile.CheckUpdateActivity
 import com.v2ray.ang.ui.mobile.LogcatActivity
 import com.v2ray.ang.ui.mobile.PerAppProxyActivity
 import com.v2ray.ang.ui.mobile.RoutingSettingActivity
@@ -61,7 +60,12 @@ class AdapteSettingsActivity : BaseComponentActivity() {
                 onOpenDiagnostics = { startActivity(Intent(this, DiagnosticsActivity::class.java)) },
                 onOpenLogcat = { startActivity(Intent(this, LogcatActivity::class.java)) },
                 onOpenBackup = { startActivity(Intent(this, BackupActivity::class.java)) },
-                onOpenCheckUpdate = { startActivity(Intent(this, CheckUpdateActivity::class.java)) },
+                onOpenCheckUpdate = {
+                    startActivity(
+                        Intent(this, AboutActivity::class.java)
+                            .putExtra(AboutActivity.EXTRA_CHECK_UPDATE, true)
+                    )
+                },
                 onOpenAbout = { startActivity(Intent(this, AboutActivity::class.java)) },
                 onOpenSystemVpnSettings = { viewModel.openSystemVpnSettings(this) },
                 onOpenModeHelp = { viewModel.openModeHelp(this) },

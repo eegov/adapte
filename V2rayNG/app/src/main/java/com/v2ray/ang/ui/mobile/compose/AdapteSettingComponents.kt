@@ -94,9 +94,9 @@ import com.v2ray.ang.R
 
 private val ROW_OUTER_RADIUS = 24.dp
 private val ROW_INNER_RADIUS = 6.dp
-private val ROW_GAP = 3.dp
+internal val ROW_GAP = 3.dp
 private val ROW_MIN_HEIGHT = 64.dp
-private val SHEET_TOP_RADIUS = 32.dp
+internal val SHEET_TOP_RADIUS = 32.dp
 private val DISABLED_ALPHA = 0.38f
 
 /** Corner shape for a row inside a grouped list: large outer corners and small adjacent corners. */
@@ -130,32 +130,7 @@ fun AdaptePageScaffold(
                 .background(MaterialTheme.colorScheme.surface)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                IconButton(onClick = onBackClick, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_chevron_left_24dp),
-                        contentDescription = stringResource(R.string.acc_back),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, content = actions)
-            }
-            AnimatedVisibility(
-                visible = isLoading,
-                enter = expandVertically(),
-                exit = shrinkVertically(),
-            ) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+            AdaptePageHeader(onBackClick = onBackClick, isLoading = isLoading, actions = actions)
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -190,9 +165,46 @@ fun AdaptePageScaffold(
     }
 }
 
+/** Back button, page actions and the loading line. Shared by the scrolling and the lazy page. */
+@Composable
+internal fun AdaptePageHeader(
+    onBackClick: () -> Unit,
+    isLoading: Boolean,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            IconButton(onClick = onBackClick, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_left_24dp),
+                    contentDescription = stringResource(R.string.acc_back),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
+        AnimatedVisibility(
+            visible = isLoading,
+            enter = expandVertically(),
+            exit = shrinkVertically(),
+        ) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
 /** Large page title. Shrinks until its longest word fits a line, so a word never breaks in the middle. */
 @Composable
-private fun PageTitle(text: String, modifier: Modifier = Modifier) {
+internal fun PageTitle(text: String, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val style = LocalTextStyle.current.copy(
         fontSize = 34.sp,
@@ -280,6 +292,21 @@ class AdapteGroupScope internal constructor() {
     }
 }
 
+/** Muted header above a group of rows. */
+@Composable
+internal fun AdapteGroupTitle(title: String, modifier: Modifier = Modifier) {
+    Text(
+        text = title,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+            .semantics { heading() },
+    )
+}
+
 /** Section with an optional muted header and grouped rows separated by a 3dp gap. */
 @Composable
 fun AdapteSettingGroup(
@@ -291,16 +318,7 @@ fun AdapteSettingGroup(
     if (scope.rows.isEmpty()) return
     Column(modifier = modifier.padding(top = 24.dp)) {
         if (!title.isNullOrEmpty()) {
-            Text(
-                text = title,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
-                    .semantics { heading() },
-            )
+            AdapteGroupTitle(title)
         }
         Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
             val count = scope.rows.size

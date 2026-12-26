@@ -24,10 +24,10 @@
     <string name="settings_root_look_sub">السمة، الألوان، اللغة</string>
     <string name="settings_root_check_sub">الترتيب وعناوين الفحص</string>
     <string name="settings_root_expert_sub">DNS، الوكيل، النواة، root</string>
-    <string name="settings_root_diag_sub">سبب تبديل الخادم والفحوصات</string>
+    <string name="settings_root_diag_sub">سبب تبديل الخادم والسجل</string>
     <string name="settings_root_logs">سجل التطبيق</string>
     <string name="settings_root_backup">النسخ الاحتياطي</string>
-    <string name="settings_root_about_sub">Adapté %1$s</string>
+    <string name="settings_root_about_sub">الإصدار والتحديثات</string>
 
     <string name="settings_conn_title">الاتصال</string>
     <string name="settings_conn_start_section">البدء</string>

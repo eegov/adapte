@@ -18,8 +18,6 @@ import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.ui.mobile.main.ActiveProfile
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.component.AutoTierState
-import com.v2ray.ang.ui.mobile.main.component.DiagnosticsTab
-import com.v2ray.ang.ui.mobile.main.component.DiagnosticsTabState
 import com.v2ray.ang.ui.mobile.main.component.EventRoute
 import com.v2ray.ang.ui.mobile.main.component.HistoryLine
 import com.v2ray.ang.ui.mobile.main.component.ProfileLabel
@@ -90,9 +88,6 @@ class TierPresentationTest {
             assertFalse(summary.showDetails)
             assertNull(summary.recoveryDelaySeconds)
         }
-        val tab = DiagnosticsTabState().applyInitialAutoTier(AutoTierState.PAUSED)
-        assertEquals(DiagnosticsTab.SERVER_TESTS, tab.selected)
-        assertTrue(tab.initialResolved)
     }
 
     @Test
@@ -583,7 +578,7 @@ class TierPresentationTest {
     }
 
     @Test
-    fun initialTabOpensAutoTiersOnlyWhenReliablyActiveAndPreservesManualChoice() {
+    fun autoTierIsActiveOnlyWithProvenActivityInTheConfiguredGroup() {
         val configured = listOf("tier-1", "tier-2")
         val emptyWithPositiveVersion = TierHistory(events = emptyList(), version = 999L)
         val emptyWithNegativeVersion = TierHistory(events = emptyList(), version = -42L)
@@ -606,7 +601,7 @@ class TierPresentationTest {
         assertTrue(hasAutoTierActivity(TierHistory(nextRecovery = 5_000L)))
         assertTrue(hasAutoTierActivity(TierHistory(confirming = true)))
 
-        // VPN off -> INACTIVE, stays on SERVER_TESTS
+        // VPN off -> INACTIVE
         assertEquals(
             AutoTierState.INACTIVE,
             resolveAutoTierState(isRunning = false, activeGroupId = "tier-1", configuredGroupIds = configured, history = activeHistory)
@@ -659,38 +654,6 @@ class TierPresentationTest {
             AutoTierState.ACTIVE,
             resolveAutoTierState(isRunning = true, activeGroupId = "tier-1", configuredGroupIds = configured, history = TierHistory(confirming = true))
         )
-
-        // First entry opens AUTO_TIERS when ACTIVE
-        val autoOpened = DiagnosticsTabState().applyInitialAutoTier(AutoTierState.ACTIVE)
-        assertEquals(DiagnosticsTab.AUTO_TIERS, autoOpened.selected)
-        assertTrue(autoOpened.initialResolved)
-
-        // Empty journal with non-zero version or Offline without checks does NOT auto-open AUTO_TIERS
-        val offlineState = DiagnosticsTabState().applyInitialAutoTier(
-            resolveAutoTierState(isRunning = true, activeGroupId = "tier-1", configuredGroupIds = configured, history = offlineWithoutChecks)
-        )
-        assertEquals(DiagnosticsTab.SERVER_TESTS, offlineState.selected)
-        assertFalse(offlineState.initialResolved)
-
-        // Manual switch to SERVER_TESTS is never reset on subsequent refreshes
-        val manual = autoOpened.select(DiagnosticsTab.SERVER_TESTS)
-        assertEquals(DiagnosticsTab.SERVER_TESTS, manual.selected)
-        assertEquals(manual, manual.applyInitialAutoTier(AutoTierState.ACTIVE))
-        assertEquals(manual, manual.applyInitialAutoTier(AutoTierState.INACTIVE))
-
-        // Manual choice before ACTIVE arrives is respected
-        val earlyManual = DiagnosticsTabState().select(DiagnosticsTab.SERVER_TESTS)
-        assertEquals(DiagnosticsTab.SERVER_TESTS, earlyManual.applyInitialAutoTier(AutoTierState.ACTIVE).selected)
-
-        // Initial wait timeout prevents late jump while reading SERVER_TESTS
-        val timedOut = DiagnosticsTabState().applyInitialAutoTier(AutoTierState.UNKNOWN).finishInitialWait()
-        assertEquals(DiagnosticsTab.SERVER_TESTS, timedOut.applyInitialAutoTier(AutoTierState.ACTIVE).selected)
-
-        // Manual switch to AUTO_TIERS while VPN is off stays on AUTO_TIERS
-        val vpnOffManual = DiagnosticsTabState()
-            .applyInitialAutoTier(AutoTierState.INACTIVE)
-            .select(DiagnosticsTab.AUTO_TIERS)
-        assertEquals(DiagnosticsTab.AUTO_TIERS, vpnOffManual.applyInitialAutoTier(AutoTierState.INACTIVE).selected)
     }
 
     @Test

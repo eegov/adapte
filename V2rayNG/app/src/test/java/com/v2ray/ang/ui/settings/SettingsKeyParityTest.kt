@@ -64,19 +64,17 @@ class SettingsKeyParityTest {
                 .toSet()
         }
 
-        val baseFile = File(resDir, "values/adapte_settings.xml")
-        assertTrue(baseFile.isFile, "Missing base values/adapte_settings.xml")
-        val baseKeys = extractNames(baseFile)
-        assertTrue(baseKeys.isNotEmpty(), "Base adapte_settings.xml must not be empty")
+        for (name in listOf("adapte_settings.xml", "adapte_screens.xml")) {
+            val baseFile = File(resDir, "values/$name")
+            assertTrue(baseFile.isFile, "Missing base values/$name")
+            val baseKeys = extractNames(baseFile)
+            assertTrue(baseKeys.isNotEmpty(), "Base $name must not be empty")
 
-        for (dir in playerLocaleDirs) {
-            val file = File(dir, "adapte_settings.xml")
-            assertTrue(file.isFile, "Missing ${dir.name}/adapte_settings.xml")
-            assertEquals(
-                baseKeys,
-                extractNames(file),
-                "Key mismatch in ${dir.name}/adapte_settings.xml",
-            )
+            for (dir in playerLocaleDirs) {
+                val file = File(dir, name)
+                assertTrue(file.isFile, "Missing ${dir.name}/$name")
+                assertEquals(baseKeys, extractNames(file), "Key mismatch in ${dir.name}/$name")
+            }
         }
     }
 }

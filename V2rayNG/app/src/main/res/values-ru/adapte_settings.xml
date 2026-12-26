@@ -24,10 +24,10 @@
     <string name="settings_root_look_sub">Тема, цвета, язык</string>
     <string name="settings_root_check_sub">Сортировка и адреса</string>
     <string name="settings_root_expert_sub">DNS, прокси, ядро, root</string>
-    <string name="settings_root_diag_sub">Почему сменился сервер, проверки</string>
+    <string name="settings_root_diag_sub">Почему сменился сервер, журнал</string>
     <string name="settings_root_logs">Журнал приложения</string>
     <string name="settings_root_backup">Резервная копия</string>
-    <string name="settings_root_about_sub">Adapté %1$s</string>
+    <string name="settings_root_about_sub">Версия и обновления</string>
 
     <string name="settings_conn_title">Подключение</string>
     <string name="settings_conn_start_section">Запуск</string>

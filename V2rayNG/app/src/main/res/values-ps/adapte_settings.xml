@@ -24,10 +24,10 @@
     <string name="settings_root_look_sub">بڼه، رنګونه، ژبه</string>
     <string name="settings_root_check_sub">ترتیب او د ازموینې پتې</string>
     <string name="settings_root_expert_sub">DNS، پراکسي، هسته، root</string>
-    <string name="settings_root_diag_sub">ولې سرور بدل شو، ازموینې</string>
+    <string name="settings_root_diag_sub">ولې سرور بدل شو، راپور</string>
     <string name="settings_root_logs">د اپلیکیشن راپور</string>
     <string name="settings_root_backup">بیک اپ</string>
-    <string name="settings_root_about_sub">Adapté %1$s</string>
+    <string name="settings_root_about_sub">نسخه او تازه کول</string>
 
     <string name="settings_conn_title">اړیکه</string>
     <string name="settings_conn_start_section">پیل</string>

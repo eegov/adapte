@@ -15,35 +15,11 @@ import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.vm.ServerReport
 import com.v2ray.ang.vm.TierHistoryState
 
-internal enum class DiagnosticsTab {
-    SERVER_TESTS,
-    AUTO_TIERS
-}
-
 internal enum class AutoTierState {
     ACTIVE,
     INACTIVE,
     PAUSED,
     UNKNOWN
-}
-
-internal data class DiagnosticsTabState(
-    val selected: DiagnosticsTab = DiagnosticsTab.SERVER_TESTS,
-    val userChosen: Boolean = false,
-    val initialResolved: Boolean = false
-) {
-    fun applyInitialAutoTier(state: AutoTierState): DiagnosticsTabState = when {
-        userChosen || initialResolved -> this
-        state == AutoTierState.ACTIVE -> copy(selected = DiagnosticsTab.AUTO_TIERS, initialResolved = true)
-        state == AutoTierState.INACTIVE || state == AutoTierState.PAUSED -> copy(initialResolved = true)
-        else -> this
-    }
-
-    fun select(tab: DiagnosticsTab): DiagnosticsTabState =
-        copy(selected = tab, userChosen = true, initialResolved = true)
-
-    fun finishInitialWait(): DiagnosticsTabState =
-        if (initialResolved) this else copy(initialResolved = true)
 }
 
 internal data class TierSummary(
@@ -259,7 +235,12 @@ internal fun findLatestTierChange(events: List<TierEvent>): PresentedTierEvent? 
         .filter { it.kind.isTierChange() }
         .maxByOrNull { it.time }
         ?: return null
-    val event = if (latest.outcome != ProbeOutcome.OK) latest.copy(kind = TierEventKind.SWITCH_FAILED) else latest
+    return presentTierChange(events, latest)
+}
+
+/** Explains one server change. [events] is the whole journal, newest first. */
+internal fun presentTierChange(events: List<TierEvent>, change: TierEvent): PresentedTierEvent {
+    val event = if (change.outcome != ProbeOutcome.OK) change.copy(kind = TierEventKind.SWITCH_FAILED) else change
     val entry = presentTierEvent(event, latestChange = true)
     val explanation = when (entry.changeKind) {
         TierChangeKind.FAILOVER -> R.string.diag_latest_failover
