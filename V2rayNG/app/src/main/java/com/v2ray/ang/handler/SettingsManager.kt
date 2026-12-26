@@ -360,9 +360,11 @@ object SettingsManager {
      * Get VPN DNS servers from preference.
      * @return A list of VPN DNS servers.
      */
-    fun getVpnDnsServers(): List<String> {
+    fun getVpnDnsServers(ipv6Enabled: Boolean): List<String> {
         val vpnDns = MmkvManager.decodeSettingsString(AppConfig.PREF_VPN_DNS) ?: AppConfig.DNS_VPN
-        return parseDnsServers(vpnDns) { Utils.isPureIpAddress(it) }
+        return parseDnsServers(vpnDns) { address ->
+            (ipv6Enabled || ':' !in address) && Utils.isPureIpAddress(address)
+        }.ifEmpty { listOf(AppConfig.DNS_VPN) }
     }
 
     /**
