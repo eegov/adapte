@@ -125,6 +125,7 @@ private fun TvAboutScreen(viewModel: AboutViewModel, onBack: () -> Unit, onTrans
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(version, style = MaterialTheme.typography.bodySmall)
+                Text("v2rayNG ${viewModel.upstreamVersionText}", style = MaterialTheme.typography.bodySmall)
                 Text(viewModel.appIdText, style = MaterialTheme.typography.bodySmall)
             }
         }

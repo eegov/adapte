@@ -84,7 +84,7 @@ internal fun AdapteAboutScreen(
             row { shape ->
                 AdapteInfoRow(
                     title = stringResource(R.string.about_based),
-                    subtitle = about.coreVersion,
+                    subtitle = "${about.upstreamVersionText} (${about.coreVersion})",
                     shape = shape,
                 )
             }

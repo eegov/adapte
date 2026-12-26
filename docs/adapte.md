@@ -172,6 +172,8 @@ The Play Store variant installs alongside the original client as `io.github.eego
 
 Adapté is based on [v2rayNG](https://github.com/2dust/v2rayNG). [Upstream sync](../.github/workflows/sync-upstream.yml) is scheduled daily at 03:17 UTC. For a manual merge on GitHub use **Sync fork → Update branch**. **Discard commits** removes the fork's own commits from the branch.
 
+Adapté has its own version numbers, starting at 1.0.0. The release tag is `v` plus the number, digits only: the update check cannot read suffixes such as `-beta`. **About** also shows the v2rayNG version the build is based on. To raise the number, change `adapteVersion` in `V2rayNG/app/build.gradle.kts`. The Android version code follows it.
+
 When distributing builds, retain the [license](../LICENSE), copyright notices and access to the corresponding source code.
 
 * [Profile selection](../V2rayNG/app/src/main/java/com/v2ray/ang/service/AutoTierPolicy.kt)
