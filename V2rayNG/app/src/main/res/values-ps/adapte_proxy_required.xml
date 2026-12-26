@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_chain_no_servers">د پراکسي په ځنځیر کې هېڅ مناسب سرور نه دی پاتې.</string>
+    <string name="adapte_server_invalid">د سرور تنظیمات ناسم دي. پروفایل وګورئ یا بل سرور وټاکئ.</string>
+</resources>

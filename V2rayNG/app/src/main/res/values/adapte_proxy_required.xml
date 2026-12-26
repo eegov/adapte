@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_chain_no_servers">No usable servers remain in the chain.</string>
+    <string name="adapte_server_invalid">Invalid server settings. Check the profile or choose another server.</string>
+</resources>

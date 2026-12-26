@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_chain_no_servers">لم يبقَ أي خادم صالح في السلسلة.</string>
+    <string name="adapte_server_invalid">إعدادات الخادم غير صالحة. تحقّق من ملف التعريف أو اختر خادمًا آخر.</string>
+</resources>

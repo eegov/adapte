@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_chain_no_servers">من زنجیره پروکسی سرور موئتبری نمونده.</string>
+    <string name="adapte_server_invalid">کانفیگ سرور نا موئتبر هڌ. ی سرور دیه پسند کۊنین.</string>
+</resources>
