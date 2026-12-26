@@ -24,7 +24,7 @@
     <string name="player_searching">Không phản hồi, đang tìm máy chủ thay thế</string>
     <string name="player_servers">Máy chủ</string>
     <string name="server_actions">Thao tác với máy chủ</string>
-    <string name="server_group_empty">Chưa có gì ở đây. Hãy thêm gói đăng ký bằng nút + trên màn hình chính.</string>
+    <string name="server_group_empty">Chưa có gì ở đây. Hãy thêm gói đăng ký bằng nút + ở phía trên.</string>
     <string name="server_move_down">Chuyển xuống</string>
     <string name="server_move_up">Chuyển lên</string>
     <string name="server_nothing_found">Không tìm thấy gì</string>

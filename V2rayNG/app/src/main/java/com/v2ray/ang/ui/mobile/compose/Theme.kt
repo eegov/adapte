@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.mobile.compose
 
 import android.app.Activity
 import android.os.Build
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,10 +13,12 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -156,21 +159,31 @@ private val adapteDark = DarkColor.adapteDark()
 
 val LocalDarkTheme = compositionLocalOf { false }
 
+/**
+ * @param steady keeps MaterialTheme unchanged when another server brings other colors, because a new scheme recomposes
+ * everything below it in one frame. The screen then draws with [live] colors and wraps ready components in [Themed].
+ */
 @Composable
 fun AppTheme(
     darkTheme: Boolean = resolveDarkTheme(),
+    steady: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val dynamicColor by ThemeManager.dynamicColorEnabled.collectAsState()
     val context = LocalContext.current
+    val source by AppColors.source.collectAsState()
+    val schemes = source as? ColorSource.Schemes
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        (dynamicColor || source == ColorSource.System) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
 
+        schemes != null -> if (darkTheme) schemes.dark else schemes.light
         darkTheme -> adapteDark
         else -> adapteLight
     }
+    val liveColors = remember { LiveColors(colorScheme) }
+    LaunchedEffect(colorScheme) { liveColors.animateTo(colorScheme, tween(600)) }
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -185,13 +198,15 @@ fun AppTheme(
 
     CompositionLocalProvider(
         LocalDarkTheme provides darkTheme,
+        LocalLiveColors provides liveColors,
         LocalAppNotification provides AppNotificationManager
     ) {
         MaterialTheme(
-            colorScheme = colorScheme
+            colorScheme = if (steady) remember(darkTheme, dynamicColor) { colorScheme } else colorScheme,
+            motionScheme = AppMotion
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                AppNotificationBridge()
+                Themed { AppNotificationBridge() }
                 content()
             }
         }

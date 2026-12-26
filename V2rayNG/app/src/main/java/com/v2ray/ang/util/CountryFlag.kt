@@ -110,6 +110,9 @@ object CountryFlag {
         return out
     }
 
+    /** [colors] if they are ready, without drawing the flag. */
+    fun knownColors(code: String): List<Int>? = paletteCache[code]
+
     /** Up to three main colors of the flag, as opaque ARGB, see [inFlagOrder]. Empty when there is no flag. */
     fun colors(code: String): List<Int> {
         paletteCache[code]?.let { return it }

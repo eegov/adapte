@@ -24,7 +24,7 @@
     <string name="player_searching">無回應，正在尋找替代</string>
     <string name="player_servers">伺服器</string>
     <string name="server_actions">伺服器操作</string>
-    <string name="server_group_empty">這裡還是空的。請用主畫面上的 + 按鈕新增訂閱。</string>
+    <string name="server_group_empty">這裡還是空的。請用上方的 + 按鈕新增訂閱。</string>
     <string name="server_move_down">下移</string>
     <string name="server_move_up">上移</string>
     <string name="server_nothing_found">找不到任何內容</string>

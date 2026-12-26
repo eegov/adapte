@@ -24,7 +24,7 @@
     <string name="player_searching">لا يستجيب، نبحث عن بديل</string>
     <string name="player_servers">الخوادم</string>
     <string name="server_actions">إجراءات الخادم</string>
-    <string name="server_group_empty">لا يوجد شيء هنا بعد. أضف اشتراكًا بزر + في الشاشة الرئيسية.</string>
+    <string name="server_group_empty">لا يوجد شيء هنا بعد. أضف اشتراكًا بزر + في الأعلى.</string>
     <string name="server_move_down">نقل لأسفل</string>
     <string name="server_move_up">نقل لأعلى</string>
     <string name="server_nothing_found">لم يتم العثور على شيء</string>

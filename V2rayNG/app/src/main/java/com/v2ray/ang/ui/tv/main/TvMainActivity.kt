@@ -29,6 +29,8 @@ import kotlin.math.roundToInt
 
 /** Owns the TV presentation and destinations; import behavior is shared with the phone. */
 class TvMainActivity : MainActivity() {
+
+    override val drawsLiveColors: Boolean get() = false
     private val qrScanner = registerForActivityResult(TvQrScanContract()) { text ->
         if (text != null) mainViewModel.onAction(MainAction.ImportBatchConfig(text))
     }

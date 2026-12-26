@@ -1,10 +1,8 @@
 package com.v2ray.ang.ui.mobile.main.component
 
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,9 +19,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -43,11 +44,11 @@ import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.vm.showsTarget
+import kotlin.math.abs
+import kotlinx.coroutines.flow.first
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import kotlinx.coroutines.flow.first
-import kotlin.math.abs
 
 internal data class ServerRowUiModel(
     val guid: String,
@@ -128,7 +129,7 @@ private class ProfileFlash(val guid: String)
 private val LocalProfileFlash = compositionLocalOf<ProfileFlash?> { null }
 
 @Composable
-fun GroupPagerPage(
+internal fun GroupPagerPage(
     groupId: String,
     mainViewModel: MainViewModel,
     byLatency: Boolean,
@@ -142,7 +143,9 @@ fun GroupPagerPage(
     reordering: Boolean,
     onSelectServer: (String) -> Unit,
     onMoreServer: (String, ProfileItem) -> Unit,
-    contentPadding: PaddingValues
+    contentPadding: PaddingValues,
+    warmup: RowWarmup?,
+    animateLocate: Boolean
 ) {
     val groupStateFlow = remember(groupId) {
         mainViewModel.serverGroupState(groupId)
@@ -195,7 +198,9 @@ fun GroupPagerPage(
             onMoveServer = { from, to ->
                 mainViewModel.onAction(MainAction.MoveServer(groupId, from, to))
             },
-            contentPadding = contentPadding
+            contentPadding = contentPadding,
+            warmup = warmup,
+            animateLocate = animateLocate
         )
     }
 }
@@ -214,7 +219,9 @@ private fun ServerListPage(
     onMoreServer: (String, ProfileItem) -> Unit,
     onLocateHandled: () -> Unit,
     onMoveServer: (String, String) -> Unit,
-    contentPadding: PaddingValues
+    contentPadding: PaddingValues,
+    warmup: RowWarmup?,
+    animateLocate: Boolean
 ) {
     fun move(from: Any?, to: Any?) {
         if (from is String && to is String) onMoveServer(from, to)
@@ -222,7 +229,7 @@ private fun ServerListPage(
 
     val flash = LocalProfileFlash.current
     val row: @Composable (Int, ServerRowUiModel, Modifier?, Boolean) -> Unit = { index, row, handle, dragging ->
-        ServerRow(
+        if (!warmup.rowReady()) Spacer(Modifier.height(ROW_MIN_HEIGHT)) else ServerRow(
             row = row,
             isSelected = row.guid == selectedGuid,
             narrow = doubleColumnDisplay,
@@ -247,7 +254,7 @@ private fun ServerListPage(
             }
         } else null
 
-        key(locateVersion) { LocateTargetEffect(locateTarget, rows, gridState, onLocateHandled) }
+        key(locateVersion) { LocateTargetEffect(locateTarget, rows, gridState, animateLocate, onLocateHandled) }
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
@@ -274,7 +281,7 @@ private fun ServerListPage(
             }
         } else null
 
-        key(locateVersion) { LocateTargetEffect(locateTarget, rows, listState, onLocateHandled) }
+        key(locateVersion) { LocateTargetEffect(locateTarget, rows, listState, animateLocate, onLocateHandled) }
 
         LazyColumn(
             state = listState,
@@ -318,9 +325,10 @@ private fun LocateTargetEffect(
     target: LocateTarget?,
     rows: List<ServerRowUiModel>,
     state: LazyListState,
+    animate: Boolean,
     onHandled: () -> Unit,
 ) {
-    LocateRow(target, rows, onHandled, ready = {
+    LocateRow(target, rows, animate, onHandled, ready = {
         state.layoutInfo.totalItemsCount == rows.size && state.layoutInfo.viewportSize.height > 0 &&
             !state.isScrollInProgress
     }, visible = { guid ->
@@ -328,8 +336,8 @@ private fun LocateTargetEffect(
         layout.visibleItemsInfo.any {
             showsServer(it.key, guid, it.offset, it.size, layout.viewportEndOffset - layout.afterContentPadding)
         }
-    }) { index, animate ->
-        if (animate) state.animateScrollToItem(index) else state.scrollToItem(index)
+    }) { index, smooth ->
+        if (smooth) state.animateScrollToItem(index) else state.scrollToItem(index)
     }
 }
 
@@ -338,9 +346,10 @@ private fun LocateTargetEffect(
     target: LocateTarget?,
     rows: List<ServerRowUiModel>,
     state: LazyGridState,
+    animate: Boolean,
     onHandled: () -> Unit,
 ) {
-    LocateRow(target, rows, onHandled, ready = {
+    LocateRow(target, rows, animate, onHandled, ready = {
         state.layoutInfo.totalItemsCount == rows.size && state.layoutInfo.viewportSize.height > 0 &&
             !state.isScrollInProgress
     }, visible = { guid ->
@@ -348,8 +357,8 @@ private fun LocateTargetEffect(
         layout.visibleItemsInfo.any {
             showsServer(it.key, guid, it.offset.y, it.size.height, layout.viewportEndOffset - layout.afterContentPadding)
         }
-    }) { index, animate ->
-        if (animate) state.animateScrollToItem(index) else state.scrollToItem(index)
+    }) { index, smooth ->
+        if (smooth) state.animateScrollToItem(index) else state.scrollToItem(index)
     }
 }
 
@@ -357,6 +366,7 @@ private fun LocateTargetEffect(
 private fun LocateRow(
     target: LocateTarget?,
     rows: List<ServerRowUiModel>,
+    animate: Boolean,
     onHandled: () -> Unit,
     ready: () -> Boolean,
     visible: (String) -> Boolean,
@@ -368,7 +378,7 @@ private fun LocateRow(
     val handled by rememberUpdatedState(onHandled)
     LaunchedEffect(target, index, rows.size) {
         snapshotFlow { ready() }.first { it }
-        if (!visible(target.serverGuid)) scroll(index, true)
+        if (!visible(target.serverGuid)) scroll(index, animate)
         // Recheck the actual key after remeasurement, including a same-size replacement.
         withFrameNanos { }
         if (!visible(target.serverGuid)) scroll(index, false)

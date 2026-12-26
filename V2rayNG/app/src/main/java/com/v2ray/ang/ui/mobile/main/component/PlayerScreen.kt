@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,43 +15,51 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -61,8 +70,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
+import com.v2ray.ang.ui.mobile.compose.LocalLiveColors
 import com.v2ray.ang.ui.mobile.compose.PingLevel
+import com.v2ray.ang.ui.mobile.compose.Themed
 import com.v2ray.ang.ui.mobile.compose.color
+import com.v2ray.ang.ui.mobile.compose.live
+import com.v2ray.ang.ui.mobile.compose.liveBackground
+import com.v2ray.ang.ui.mobile.compose.pressFeedback
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.ModeButton
 import com.v2ray.ang.ui.mobile.main.PlayerPhase
@@ -77,7 +91,11 @@ private val COVER_MAX = 348.dp
 private val COVER_MIN = 96.dp
 private val CONTENT_MAX = 480.dp
 
-/** The main screen: one server, its state and one big button. It knows nothing about the ViewModel. */
+/**
+ * The main screen: one server, its state and one big button. It knows nothing about the ViewModel.
+ *
+ * With a [sheet] it only leaves a place for the flag. The flag itself lies above both screens and flies between them.
+ */
 @Composable
 internal fun PlayerScreen(
     state: PlayerState,
@@ -87,7 +105,9 @@ internal fun PlayerScreen(
     onMenu: () -> Unit,
     onAdd: () -> Unit,
     onOpenList: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sheet: ListSheetState? = null,
+    flight: ModeFlight? = null
 ) {
     Column(
         modifier
@@ -96,59 +116,62 @@ internal fun PlayerScreen(
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.SpaceBetween) {
             IconButton(onClick = onMenu, Modifier.size(48.dp)) {
-                Icon(painterResource(R.drawable.ic_tune_24dp), stringResource(R.string.acc_open_menu))
+                Icon(painterResource(R.drawable.ic_tune_24dp), live { onSurface }, stringResource(R.string.acc_open_menu))
             }
-            IconButton(onClick = onAdd, Modifier.size(48.dp)) {
-                Icon(painterResource(R.drawable.ic_add_24dp), stringResource(R.string.acc_add))
+            // With servers it stands next to the groups in the list.
+            if (state.phase == PlayerPhase.NO_SERVERS) IconButton(onClick = onAdd, Modifier.size(48.dp)) {
+                Icon(painterResource(R.drawable.ic_add_24dp), live { onSurface }, stringResource(R.string.acc_add))
             }
         }
         LoadingLine(isLoading)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val controls: @Composable ColumnScope.() -> Unit = {
-                PlayerControls(state, hint, onAction, onAdd, onOpenList)
+                PlayerControls(state, hint, sheet, flight, onAction, onAdd, onOpenList)
             }
             if (maxWidth > maxHeight) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    PlayerCover(state, Modifier.weight(1f).fillMaxHeight())
+                    PlayerCover(state, sheet, Modifier.weight(1f).fillMaxHeight())
                     Column(
-                        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
+                        Modifier.weight(1f).scrollWhenTall().padding(horizontal = 28.dp),
                         content = controls
                     )
                 }
             } else {
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    PlayerCover(state, Modifier.weight(1f).fillMaxWidth())
+                    PlayerCover(state, sheet, Modifier.weight(1f).fillMaxWidth())
                     // Scrolls only when a large font makes the text taller than the screen.
                     Column(
-                        Modifier.widthIn(max = CONTENT_MAX).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
+                        Modifier.widthIn(max = CONTENT_MAX).scrollWhenTall().padding(horizontal = 28.dp),
                         content = controls
                     )
                 }
             }
         }
-        ServersBar(onOpenList)
+        ServersBar(onOpenList, Modifier.track(sheet) { travelPx = it.top })
     }
+}
+
+/** An enabled scroll takes every vertical drag, even with nothing to scroll, and the list could not be pulled up. */
+@Composable
+private fun Modifier.scrollWhenTall(): Modifier {
+    val state = rememberScrollState()
+    val tall by remember { derivedStateOf { state.maxValue in 1 until Int.MAX_VALUE } }
+    return verticalScroll(state, enabled = tall)
 }
 
 @Composable
 internal fun LoadingLine(visible: Boolean) {
-    AnimatedVisibility(visible) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+    AnimatedVisibility(visible) { Themed { LinearProgressIndicator(Modifier.fillMaxWidth()) } }
 }
 
 @Composable
-private fun PlayerCover(state: PlayerState, modifier: Modifier) {
+private fun PlayerCover(state: PlayerState, sheet: ListSheetState?, modifier: Modifier) {
     BoxWithConstraints(modifier.padding(horizontal = 32.dp, vertical = 12.dp), Alignment.Center) {
         val side = minOf(maxWidth, maxHeight, COVER_MAX)
         // With a huge font on a small screen the text matters more than the picture.
-        if (side >= COVER_MIN) {
-            FlagCover(
-                name = state.name,
-                on = state.phase.isOn,
-                pinned = state.mode == ModeButton.PINNED || state.mode == ModeButton.FIND_REPLACEMENT,
-                dimmed = state.phase == PlayerPhase.NO_REPLY || state.phase == PlayerPhase.OFFLINE,
-                modifier = Modifier.size(side)
-            )
-        }
+        val place = Modifier.size(if (side >= COVER_MIN) side else 0.dp)
+        if (sheet != null) Box(place.track(sheet) { cover = it })
+        else FlagCover(state.name, state.phase, state.mode.isPinned, place)
     }
 }
 
@@ -156,12 +179,16 @@ private fun PlayerCover(state: PlayerState, modifier: Modifier) {
 private fun PlayerControls(
     state: PlayerState,
     hint: ModeHint?,
+    sheet: ListSheetState?,
+    flight: ModeFlight?,
     onAction: (MainAction) -> Unit,
     onAdd: () -> Unit,
     onOpenList: () -> Unit
 ) {
+    val colors = LocalLiveColors.current
     Text(
         text = playerTitle(state),
+        color = live { onSurface },
         modifier = Modifier.fillMaxWidth().semantics { heading() },
         fontSize = 28.sp,
         lineHeight = 34.sp,
@@ -172,7 +199,7 @@ private fun PlayerControls(
     val status: @Composable (Modifier) -> Unit = {
         PlayerStatus(state, onPing = { onAction(MainAction.TestCurrentServer) }, it)
     }
-    val pill: @Composable () -> Unit = { state.mode?.let { ModePill(it, onAction) } }
+    val pill: @Composable () -> Unit = { state.mode?.let { ModePill(it, sheet, flight, onAction) } }
     // A long text wraps next to the button, so the button does not jump when the server stops answering.
     // The clock with the latency or a large font may not fit there and moves the button to its own line.
     if (state.phase != PlayerPhase.CONNECTED && LocalDensity.current.fontScale <= 1.15f) {
@@ -191,7 +218,10 @@ private fun PlayerControls(
         }
     }
     val live = state.phase.isOn
-    val radius by animateDpAsState(if (live) 28.dp else 40.dp, label = "ButtonShape")
+    val enabled = state.phase != PlayerPhase.LOADING
+    val radius = animateDpAsState(
+        if (live) 28.dp else 40.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "ButtonShape"
+    )
     Button(
         onClick = {
             when (state.phase) {
@@ -201,9 +231,22 @@ private fun PlayerControls(
                 else -> onAction(MainAction.ToggleService)
             }
         },
-        enabled = state.phase != PlayerPhase.LOADING,
-        modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 80.dp),
-        shape = RoundedCornerShape(radius)
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 20.dp)
+            .track(sheet) { mainButton = it }
+            .pressFeedback(enabled)
+            .graphicsLayer {
+                shape = RoundedCornerShape(radius.value.coerceAtLeast(0.dp))
+                clip = true
+            }
+            .drawBehind { drawRect(if (enabled) colors[{ primary }] else colors[{ surfaceContainerHigh }]) }
+            .heightIn(min = 80.dp),
+        shape = RectangleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent, disabledContainerColor = Color.Transparent
+        )
     ) {
         Text(
             stringResource(
@@ -214,6 +257,7 @@ private fun PlayerControls(
                     else -> if (live) R.string.player_disconnect else R.string.player_connect
                 }
             ),
+            color = if (enabled) live { onPrimary } else live { onSurfaceVariant },
             fontSize = 20.sp,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center
@@ -230,6 +274,7 @@ private fun PlayerControls(
                 stringResource(
                     if (state.ping == PlayerPing.Testing) R.string.connection_test_testing else R.string.player_check_connection
                 ),
+                color = if (state.ping == PlayerPing.Testing) live { onSurfaceVariant } else live { primary },
                 fontSize = 15.sp
             )
         }
@@ -253,7 +298,7 @@ private fun HintText(text: String) = Text(
     fontSize = 15.sp,
     lineHeight = 21.sp,
     textAlign = TextAlign.Center,
-    color = MaterialTheme.colorScheme.onSurfaceVariant
+    color = live { onSurfaceVariant }
 )
 
 @Composable
@@ -305,18 +350,17 @@ private fun PlayerStatus(state: PlayerState, onPing: () -> Unit, modifier: Modif
             Text(
                 text = if (state.startedAt > 0) uptimeText(state.startedAt) else phase,
                 style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
-                color = if (state.phase == PlayerPhase.NO_REPLY) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (state.phase == PlayerPhase.NO_REPLY) live { error } else live { onSurfaceVariant }
             )
         }
         state.ping?.takeIf { state.phase == PlayerPhase.CONNECTED }?.let { ping ->
             val label = stringResource(R.string.player_check_ping)
             TextButton(onClick = onPing, Modifier.heightIn(min = 48.dp)) {
                 when (ping) {
-                    PlayerPing.Unknown -> Text(label)
+                    PlayerPing.Unknown -> Text(label, live { primary })
                     PlayerPing.Testing -> {
                         val testing = stringResource(R.string.connection_test_testing)
-                        Text("…", Modifier.semantics { contentDescription = testing }, fontSize = 16.sp)
+                        Text("…", live { primary }, Modifier.semantics { contentDescription = testing }, fontSize = 16.sp)
                     }
                     is PlayerPing.Measured -> Text(
                         stringResource(R.string.server_test_delay_value, ping.millis),
@@ -331,65 +375,75 @@ private fun PlayerStatus(state: PlayerState, onPing: () -> Unit, modifier: Modif
 
 /** Pins the server or gives it back to auto failover. Opens its settings when failover is off or does not act. */
 @Composable
-private fun ModePill(mode: ModeButton, onAction: (MainAction) -> Unit) {
-    Surface(
-        onClick = {
-            onAction(
-                when (mode) {
-                    ModeButton.AUTO -> MainAction.SetAutoTiersPaused(true)
-                    ModeButton.PINNED, ModeButton.FIND_REPLACEMENT -> MainAction.SetAutoTiersPaused(false)
-                    ModeButton.ENABLE, ModeButton.INACTIVE -> MainAction.ConfigureAutoTiers
-                }
-            )
-        },
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        Row(
-            Modifier.heightIn(min = 48.dp).padding(start = 14.dp, end = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painterResource(if (mode == ModeButton.PINNED) R.drawable.ic_lock_24dp else R.drawable.ic_refresh_24dp),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                stringResource(
+private fun ModePill(mode: ModeButton, sheet: ListSheetState?, flight: ModeFlight?, onAction: (MainAction) -> Unit) {
+    Row(
+        Modifier
+            .track(sheet) { modeButton = it }
+            .pressFeedback(pressedScale = 0.94f)
+            .clip(CircleShape)
+            .liveBackground(LocalLiveColors.current) { secondaryContainer }
+            .clickable(role = Role.Button) {
+                onAction(
                     when (mode) {
-                        ModeButton.ENABLE -> R.string.player_mode_enable
-                        ModeButton.INACTIVE -> R.string.player_mode_inactive
-                        ModeButton.AUTO -> R.string.auto_tier_mode_auto
-                        ModeButton.PINNED -> R.string.auto_tier_mode_pinned
-                        ModeButton.FIND_REPLACEMENT -> R.string.player_mode_find
+                        ModeButton.AUTO -> MainAction.SetAutoTiersPaused(true)
+                        ModeButton.PINNED, ModeButton.FIND_REPLACEMENT -> MainAction.SetAutoTiersPaused(false)
+                        ModeButton.ENABLE, ModeButton.INACTIVE -> MainAction.ConfigureAutoTiers
                     }
-                ),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium
+                )
+            }
+            .heightIn(min = 48.dp)
+            .padding(start = 14.dp, end = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val icon = if (mode == ModeButton.PINNED) R.drawable.ic_lock_24dp else R.drawable.ic_refresh_24dp
+        // An Icon with a ColorProducer keeps drawing its first picture, so another picture needs a new Icon.
+        key(icon) {
+            Icon(
+                painterResource(icon),
+                tint = live { onSecondaryContainer },
+                contentDescription = null,
+                modifier = Modifier.size(18.dp).graphicsLayer { alpha = flight?.buttonIconAlpha ?: 1f }
             )
         }
+        Text(
+            stringResource(
+                when (mode) {
+                    ModeButton.ENABLE -> R.string.player_mode_enable
+                    ModeButton.INACTIVE -> R.string.player_mode_inactive
+                    ModeButton.AUTO -> R.string.auto_tier_mode_auto
+                    ModeButton.PINNED -> R.string.auto_tier_mode_pinned
+                    ModeButton.FIND_REPLACEMENT -> R.string.player_mode_find
+                }
+            ),
+            color = live { onSecondaryContainer },
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 
+internal val BAR_RADIUS = 32.dp
+
 @Composable
-private fun ServersBar(onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
+private fun ServersBar(onClick: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = BAR_RADIUS, topEnd = BAR_RADIUS))
+            .liveBackground(LocalLiveColors.current) { surfaceContainer }
+            .clickable(role = Role.Button, onClick = onClick)
     ) {
-        Column {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 28.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(stringResource(R.string.player_servers), fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                Icon(painterResource(R.drawable.ic_expand_less_24dp), contentDescription = null)
-            }
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 28.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.player_servers), live { onSurface }, fontSize = 17.sp, fontWeight = FontWeight.Medium
+            )
+            Icon(painterResource(R.drawable.ic_expand_less_24dp), live { onSurface }, contentDescription = null)
         }
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }

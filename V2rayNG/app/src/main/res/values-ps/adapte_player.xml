@@ -24,7 +24,7 @@
     <string name="player_searching">ځواب نه ورکوي، بدیل لټوو</string>
     <string name="player_servers">سرورونه</string>
     <string name="server_actions">د سرور کړنې</string>
-    <string name="server_group_empty">دلته لا څه نشته. په اصلي سکرین کې د + تڼۍ سره ګډون ور زیات کړئ.</string>
+    <string name="server_group_empty">دلته لا څه نشته. پورته د + تڼۍ سره ګډون ور زیات کړئ.</string>
     <string name="server_move_down">ښکته یې کړئ</string>
     <string name="server_move_up">پورته یې کړئ</string>
     <string name="server_nothing_found">هېڅ ونه موندل شول</string>

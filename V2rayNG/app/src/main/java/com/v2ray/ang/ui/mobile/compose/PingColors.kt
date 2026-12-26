@@ -23,7 +23,10 @@ enum class PingLevel {
 
 // The color scheme has no green or yellow role, and dynamic color may turn any role into any hue.
 val PingLevel.color: Color
-    @Composable @ReadOnlyComposable get() = if (LocalDarkTheme.current) when (this) {
+    @Composable @ReadOnlyComposable get() = color(LocalDarkTheme.current)
+
+internal fun PingLevel.color(dark: Boolean): Color =
+    if (dark) when (this) {
         PingLevel.GOOD -> Color(0xFF8FD694)
         PingLevel.FAIR -> Color(0xFFF0CF65)
         PingLevel.POOR -> Color(0xFFFF9B8F)
