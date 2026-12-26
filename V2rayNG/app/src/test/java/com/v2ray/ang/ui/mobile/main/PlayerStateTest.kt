@@ -148,4 +148,33 @@ class PlayerStateTest {
         assertEquals(listOf(1, 2, 1), threeBands(listOf(1, 2)))
         assertEquals(listOf(1, 2, 3), threeBands(listOf(1, 2, 3, 4)))
     }
+
+    @Test
+    fun flagCodeUsesNameFirstThenExitCountryWithoutLeakingAcrossServers() {
+        val de = "\uD83C\uDDE9\uD83C\uDDEA"
+        val offWithExit = resolve(MainUiState(), profile = PlayerProfile("No flag", true, exitCountry = "NL"))
+        assertEquals("NL", offWithExit.flagCode)
+
+        val offNamed = resolve(MainUiState(), profile = PlayerProfile("$de Berlin", true, exitCountry = "NL"))
+        assertEquals("DE", offNamed.flagCode)
+
+        val activeDetected = resolve(
+            running.copy(activeProfile = ActiveProfile("srv-2", "No flag", "grp-a", exitCountry = "FI")),
+            profile = PlayerProfile("Selected", true, exitCountry = "NL"),
+        )
+        assertEquals("FI", activeDetected.flagCode)
+
+        // Selected server's exit country must never leak to a different running server.
+        val otherRunning = resolve(
+            running.copy(selectedGuid = "srv-1", activeProfile = ActiveProfile("srv-2", "No flag", "grp-a")),
+            profile = PlayerProfile("Selected", true, exitCountry = "NL"),
+        )
+        assertNull(otherRunning.flagCode)
+
+        val removed = resolve(
+            running.copy(selectedGuid = "srv-2", activeProfile = ActiveProfile("srv-2", missing = true)),
+            profile = PlayerProfile("Selected", true, exitCountry = "NL"),
+        )
+        assertNull(removed.flagCode)
+    }
 }

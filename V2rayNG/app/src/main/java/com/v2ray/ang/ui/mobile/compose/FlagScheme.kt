@@ -45,12 +45,13 @@ object AppColors {
         _source.value = off
     }
 
-    /** The colors of the flag in the name of the running server. */
-    suspend fun showServer(name: String) {
+    /** The colors of the flag of the running server (from the name, or detected exit country). */
+    suspend fun showServer(name: String, flagCode: String? = CountryFlag.countryCode(name)) {
         val current = _source.value
+        val code = CountryFlag.countryCode(name) ?: flagCode
         // Published only by a caller that is still active, so a slow answer never colors a stopped VPN.
         _source.value = withContext(Dispatchers.Default) {
-            val accent = flagAccent(CountryFlag.countryCode(name)?.let(CountryFlag::colors).orEmpty())
+            val accent = flagAccent(code?.let(CountryFlag::colors).orEmpty())
             when {
                 accent == null -> ColorSource.System
                 current is ColorSource.Schemes && current.accent == accent -> current

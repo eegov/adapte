@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.v2ray.ang.AngApplication
 import com.v2ray.ang.dto.TierStatus
+import com.v2ray.ang.handler.ExitCountryStore
 import com.v2ray.ang.ui.mobile.compose.AppColors
 import com.v2ray.ang.ui.mobile.compose.LocalLiveColors
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
@@ -284,6 +285,7 @@ private fun FlyingCover(player: PlayerState, sheet: ListSheetState, flight: Mode
         visible = sheet.playerShown,
         atRest = sheet.atPlayer,
         round = { sheet.value },
+        flagCode = player.flagCode,
         modifier = modifier
             .placedWhen { sheet.playerShown }
             .size(side)
@@ -312,12 +314,19 @@ private fun ServerColors(mainViewModel: MainViewModel) {
     LaunchedEffect(mainViewModel) {
         var settled = false
         mainViewModel.uiState
-            .map { Triple(it.isRunning, it.isConnecting, it.activeProfile?.name.orEmpty()) }
+            .map { state ->
+                val active = state.activeProfile
+                Triple(
+                    state.isRunning,
+                    state.isConnecting,
+                    active?.let { it.name to ExitCountryStore.resolveFlagCode(it.name, it.exitCountry) }
+                )
+            }
             .distinctUntilChanged()
-            .collectLatest { (running, connecting, name) ->
+            .collectLatest { (running, connecting, active) ->
                 if (connecting) return@collectLatest
                 if (running) {
-                    if (name.isNotEmpty()) AppColors.showServer(name)
+                    if (active != null && active.first.isNotEmpty()) AppColors.showServer(active.first, active.second)
                 } else {
                     // A new screen knows nothing until the service answers. Do not flash gray in between.
                     if (!settled) delay(SERVICE_ANSWER_MS)

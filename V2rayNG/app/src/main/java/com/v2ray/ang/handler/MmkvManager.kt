@@ -47,6 +47,7 @@ object MmkvManager {
     private const val ID_SUB = "SUB"
     private const val ID_ASSET = "ASSET"
     private const val ID_SETTING = "SETTING"
+    private const val ID_EXIT_COUNTRY = "EXIT_COUNTRY"
     private const val KEY_SELECTED_SERVER = "SELECTED_SERVER"
     private const val KEY_ANG_CONFIGS = "ANG_CONFIGS"
     private const val KEY_SUB_SERVER_PREFIX = "SUB_SERVERS_"
@@ -78,6 +79,7 @@ object MmkvManager {
     private val subStorage by lazy { MMKV.mmkvWithID(ID_SUB, MMKV.MULTI_PROCESS_MODE) }
     private val assetStorage by lazy { MMKV.mmkvWithID(ID_ASSET, MMKV.MULTI_PROCESS_MODE) }
     private val settingsStorage by lazy { MMKV.mmkvWithID(ID_SETTING, MMKV.MULTI_PROCESS_MODE) }
+    private val exitCountryStorage by lazy { MMKV.mmkvWithID(ID_EXIT_COUNTRY, MMKV.MULTI_PROCESS_MODE) }
 
     private inline fun <T> withProfileIndexLock(block: () -> T): T {
         return synchronized(mainStorage) {
@@ -550,6 +552,7 @@ object MmkvManager {
         profileFullStorage.clearAll()
         serverAffStorage.clearAll()
         serverRawStorage.clearAll()
+        exitCountryStorage.clearAll()
 
         decodeSubscriptions().forEach { sub ->
             encodeServerList(mutableListOf(), sub.guid)
@@ -603,6 +606,24 @@ object MmkvManager {
      */
     fun decodeServerRaw(guid: String): String? {
         return serverRawStorage.decodeString(guid)
+    }
+
+    internal fun decodeExitCountry(serverKey: String): String? {
+        if (serverKey.isBlank()) return null
+        return exitCountryStorage.decodeString(serverKey)
+    }
+
+    internal fun encodeExitCountry(serverKey: String, json: String) {
+        if (serverKey.isBlank()) return
+        exitCountryStorage.encode(serverKey, json)
+    }
+
+    internal fun allExitCountryKeys(): List<String> =
+        exitCountryStorage.allKeys()?.toList().orEmpty()
+
+    internal fun removeExitCountries(keys: Collection<String>) {
+        if (keys.isEmpty()) return
+        exitCountryStorage.removeValuesForKeys(keys.toTypedArray())
     }
 
     /**

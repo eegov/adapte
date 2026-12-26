@@ -18,7 +18,13 @@ sealed interface MainStatus {
     data class ConnectionTest(val result: ConnectionTestResult) : MainStatus
 }
 
-data class ActiveProfile(val guid: String, val name: String = "", val groupId: String = "", val missing: Boolean = false)
+data class ActiveProfile(
+    val guid: String,
+    val name: String = "",
+    val groupId: String = "",
+    val missing: Boolean = false,
+    val exitCountry: String? = null,
+)
 
 /** What the auto tier toggle shows. OFF means that no existing group is selected. */
 enum class AutoTierMode { OFF, AUTO, PINNED, INACTIVE_FOR_SERVER, INACTIVE_IN_MODE }
@@ -110,6 +116,7 @@ sealed class MainServiceEvent {
     data class MeasureConfigNotify(val progress: String, val requestId: String) : MainServiceEvent()
     data class MeasureConfigFinish(val requestId: String) : MainServiceEvent()
     data class MeasureConfigCancelled(val requestId: String) : MainServiceEvent()
+    data class ExitCountryUpdated(val guid: String, val countryCode: String) : MainServiceEvent()
     data object SubUpdateFinish : MainServiceEvent()
 }
 

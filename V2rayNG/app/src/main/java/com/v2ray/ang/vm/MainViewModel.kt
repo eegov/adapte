@@ -18,6 +18,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.DelayRequest
+import com.v2ray.ang.dto.ExitCountryUpdate
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
@@ -35,6 +36,8 @@ import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.AutoTierSettings
+import com.v2ray.ang.handler.ExitCountryBatchResolver
+import com.v2ray.ang.handler.ExitCountryStore
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
@@ -49,6 +52,7 @@ import com.v2ray.ang.ui.mobile.main.PlayerProfile
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
+import com.v2ray.ang.util.CountryFlag
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CancellationException
@@ -154,6 +158,87 @@ private fun applyTestDelayResultsToRows(
     }
 }
 
+private fun applyExitCountries(
+    servers: List<ServersCache>,
+    updates: Map<String, String>,
+): List<ServersCache> {
+    if (updates.isEmpty()) return servers
+    if (servers.none { server -> updates[server.guid]?.let { it != server.exitCountry } == true }) return servers
+    return servers.map { server ->
+        val code = updates[server.guid]
+        if (code != null && code != server.exitCountry) server.copy(exitCountry = code)
+        else server
+    }
+}
+
+private fun applyExitCountry(
+    servers: List<ServersCache>,
+    guid: String,
+    countryCode: String,
+): List<ServersCache> = applyExitCountries(servers, mapOf(guid to countryCode))
+
+/**
+ * Tracks live exit-country broadcasts received during in-flight storage loads so a slower read
+ * cannot overwrite a newer broadcast with an older or null snapshot.
+ */
+internal class LiveExitCountryTracker {
+    private var revision = 0L
+    private val updates = LinkedHashMap<String, Pair<Long, String>>()
+
+    @Synchronized
+    fun snapshotRevision(): Long = revision
+
+    @Synchronized
+    fun record(guid: String, countryCode: String): Long {
+        val rev = ++revision
+        updates[guid] = rev to countryCode
+        if (updates.size > 64) {
+            val oldest = updates.keys.first()
+            updates.remove(oldest)
+        }
+        return rev
+    }
+
+    @Synchronized
+    fun mergeSingle(guid: String, loaded: String?, sinceRevision: Long): String? {
+        val entry = updates[guid]
+        return if (entry != null && entry.first > sinceRevision) entry.second else loaded
+    }
+
+    @Synchronized
+    fun updatesSince(sinceRevision: Long): Map<String, String> {
+        if (revision <= sinceRevision) return emptyMap()
+        val result = HashMap<String, String>()
+        for ((guid, pair) in updates) {
+            if (pair.first > sinceRevision) result[guid] = pair.second
+        }
+        return result
+    }
+}
+
+private fun applyExitCountryToRows(
+    rows: List<ServerRowUiModel>,
+    guid: String,
+    countryCode: String,
+): List<ServerRowUiModel> {
+    if (rows.none { it.guid == guid }) return rows
+    var changed = false
+    val mapped = rows.map { row ->
+        if (row.guid == guid) {
+            val nextFlag = ExitCountryStore.resolveFlagCode(row.remarks, countryCode)
+            if (nextFlag != row.flagCode) {
+                changed = true
+                row.copy(flagCode = nextFlag)
+            } else {
+                row
+            }
+        } else {
+            row
+        }
+    }
+    return if (changed) mapped else rows
+}
+
 class MainViewModel(
     application: Application,
     private val savedStateHandle: SavedStateHandle
@@ -199,6 +284,10 @@ class MainViewModel(
                 )
 
                 AppConfig.MSG_MEASURE_CONFIG_CANCEL -> MainServiceEvent.MeasureConfigCancelled(requestId)
+
+                AppConfig.MSG_EXIT_COUNTRY_UPDATED -> safeIntent
+                    .serializable<ExitCountryUpdate>("content")
+                    ?.let { MainServiceEvent.ExitCountryUpdated(it.guid, it.countryCode) }
 
                 AppConfig.MSG_SUB_UPDATE_FINISH -> MainServiceEvent.SubUpdateFinish
 
@@ -391,6 +480,8 @@ class MainViewModel(
 
             is MainServiceEvent.MeasureConfigCancelled -> onTestsFinished(event.requestId, cancelled = true)
 
+            is MainServiceEvent.ExitCountryUpdated -> onExitCountryUpdated(event.guid, event.countryCode)
+
             MainServiceEvent.SubUpdateFinish -> {
                 setupGroupTab(forceRefresh = true)
             }
@@ -562,17 +653,64 @@ class MainViewModel(
     }
 
     // ---------- Group & server loading ----------
-    private suspend fun buildServersCache(guids: List<String>): List<ServersCache> =
-        guids.mapNotNull { guid ->
+    private suspend fun buildServersCache(guids: List<String>): List<ServersCache> {
+        val resolver = ExitCountryBatchResolver(
+            decodeSub = { subId -> decodeSubscription(subId)?.nextProfile },
+        )
+        return guids.mapNotNull { guid ->
             currentCoroutineContext().ensureActive()
             val profile = decodeServerConfig(guid) ?: return@mapNotNull null
             val affiliation = decodeAffiliationInfo(guid)
+            val exitCountry = if (CountryFlag.countryCode(profile.remarks) == null) {
+                ExitCountryStore.loadCountry(guid, profile, resolver)
+            } else {
+                null
+            }
             ServersCache(
                 guid = guid,
                 profile = profile.copy(),
-                testDelayMillis = affiliation?.testDelayMillis ?: 0L
+                testDelayMillis = affiliation?.testDelayMillis ?: 0L,
+                exitCountry = exitCountry,
             )
         }
+    }
+
+    private val exitCountryTracker = LiveExitCountryTracker()
+
+    private fun onExitCountryUpdated(guid: String, countryCode: String) {
+        val normalized = ExitCountryStore.normalizeCountryCode(countryCode) ?: return
+        exitCountryTracker.record(guid, normalized)
+        _uiState.update { state ->
+            val active = state.activeProfile
+            if (active == null || active.guid != guid || active.exitCountry == normalized) {
+                state
+            } else {
+                state.copy(activeProfile = active.copy(exitCountry = normalized))
+            }
+        }
+        if (uiState.value.selectedGuid == guid) {
+            _playerProfile.update { current ->
+                if (current == null || current.exitCountry == normalized) current
+                else current.copy(exitCountry = normalized)
+            }
+        }
+        viewModelScope.launch(ioDispatcher) {
+            cacheMutex.withLock {
+                groupDataCache.entries.forEach { (groupId, servers) ->
+                    val updated = applyExitCountry(servers, guid, normalized)
+                    if (updated !== servers) groupDataCache[groupId] = updated
+                }
+                groupUiFlows.values.forEach { flow ->
+                    flow.update { current ->
+                        val nextServers = applyExitCountry(current.servers, guid, normalized)
+                        val nextRows = applyExitCountryToRows(current.rows, guid, normalized)
+                        if (nextServers === current.servers && nextRows === current.rows) current
+                        else current.copy(servers = nextServers, rows = nextRows)
+                    }
+                }
+            }
+        }
+    }
 
     private suspend fun loadGroup(
         groupId: String,
@@ -584,10 +722,14 @@ class MainViewModel(
                 val cached = cacheMutex.withLock { groupDataCache[groupId] }
                 if (cached != null) return@withLock cached
             }
+            val revBeforeLoad = exitCountryTracker.snapshotRevision()
             val servers = buildServersCache(getServerGuidList(groupId))
             currentCoroutineContext().ensureActive()
-            cacheMutex.withLock { groupDataCache[groupId] = servers }
-            servers
+            cacheMutex.withLock {
+                val merged = applyExitCountries(servers, exitCountryTracker.updatesSince(revBeforeLoad))
+                groupDataCache[groupId] = merged
+                merged
+            }
         }
     }
 
@@ -607,14 +749,17 @@ class MainViewModel(
         }
     }
 
-    private fun updateGroupUi(groupId: String, servers: List<ServersCache>) {
+    private suspend fun updateGroupUi(groupId: String, servers: List<ServersCache>) {
         val keyword = uiState.value.searchQuery.trim()
-        val filteredServers = applyKeywordFilter(servers, keyword)
-        mutableServerGroupState(groupId).value = ServerGroupUiState(
-            servers = filteredServers,
-            rows = buildServerRows(groupId, filteredServers),
-            isFiltered = keyword.isNotEmpty()
-        )
+        cacheMutex.withLock {
+            val current = groupDataCache[groupId] ?: servers
+            val filteredServers = applyKeywordFilter(current, keyword)
+            mutableServerGroupState(groupId).value = ServerGroupUiState(
+                servers = filteredServers,
+                rows = buildServerRows(groupId, filteredServers),
+                isFiltered = keyword.isNotEmpty()
+            )
+        }
     }
 
     private fun buildServerRows(groupId: String, servers: List<ServersCache>): List<ServerRowUiModel> {
@@ -1272,12 +1417,21 @@ class MainViewModel(
     internal val playerProfile = _playerProfile.asStateFlow()
 
     internal suspend fun loadPlayerProfile(guid: String?) {
-        _playerProfile.value = withContext(ioDispatcher) {
+        val revBeforeRead = exitCountryTracker.snapshotRevision()
+        val loaded = withContext(ioDispatcher) {
+            val config = guid?.let(::decodeServerConfig)
             PlayerProfile(
-                name = guid?.let(::decodeServerConfig)?.remarks,
-                hasServers = getServerGuidList("").isNotEmpty()
+                name = config?.remarks,
+                hasServers = getServerGuidList("").isNotEmpty(),
+                exitCountry = if (guid != null && config != null) ExitCountryStore.loadCountry(guid, config) else null,
             )
         }
+        val mergedExit = if (guid != null && loaded.name != null) {
+            exitCountryTracker.mergeSingle(guid, loaded.exitCountry, revBeforeRead)
+        } else {
+            loaded.exitCountry
+        }
+        _playerProfile.value = if (mergedExit == loaded.exitCountry) loaded else loaded.copy(exitCountry = mergedExit)
     }
 
     private var profileJob: Job? = null
@@ -1362,19 +1516,27 @@ class MainViewModel(
         profileJob?.cancel()
         profileJob = viewModelScope.launch {
             val selectionBeforeRead = uiState.value.selectedGuid
-            val (profile, selected) = withContext(ioDispatcher) {
-                decodeServerConfig(guid) to getSelectServer()
+            val exitRevBeforeRead = exitCountryTracker.snapshotRevision()
+            val (profile, selected, exitCountry) = withContext(ioDispatcher) {
+                val decoded = decodeServerConfig(guid)
+                Triple(decoded, getSelectServer(), decoded?.let { ExitCountryStore.loadCountry(guid, it) })
             }
             _uiState.update { state ->
                 if (state.activeProfile?.guid != guid) state
-                else state.copy(
-                    activeProfile = ActiveProfile(
-                        guid, profile?.remarks.orEmpty(),
-                        profile?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }.orEmpty(),
-                        missing = profile == null
-                    ),
-                    selectedGuid = if (selectionBeforeRead == state.selectedGuid) selected else state.selectedGuid
-                )
+                else {
+                    val resolvedExit = if (profile == null) null else {
+                        exitCountryTracker.mergeSingle(guid, exitCountry, exitRevBeforeRead)
+                    }
+                    state.copy(
+                        activeProfile = ActiveProfile(
+                            guid, profile?.remarks.orEmpty(),
+                            profile?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }.orEmpty(),
+                            missing = profile == null,
+                            exitCountry = resolvedExit
+                        ),
+                        selectedGuid = if (selectionBeforeRead == state.selectedGuid) selected else state.selectedGuid
+                    )
+                }
             }
             tryRevealActiveProfile()
         }

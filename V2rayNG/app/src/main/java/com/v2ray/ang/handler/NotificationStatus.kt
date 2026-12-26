@@ -30,12 +30,14 @@ internal data class NotificationStatus(
     val connected: Boolean = false,
     val switchedFrom: String? = null,
     val switchedUntil: Long = 0L,
+    val exitCountry: String? = null,
 ) {
     /** The server name for the title: no flag, because the flag is drawn as a picture. */
     val displayName: String?
         get() = profile?.let(CountryFlag::withoutFlag)?.takeIf { it.isNotEmpty() } ?: profile
 
-    val flagCode: String? get() = profile?.let(CountryFlag::countryCode)
+    val flagCode: String?
+        get() = profile?.let(CountryFlag::countryCode) ?: ExitCountryStore.normalizeCountryCode(exitCountry)
 
     fun lines(now: Long, texts: NotificationTexts): NotificationLines {
         val name = displayName ?: texts.appName

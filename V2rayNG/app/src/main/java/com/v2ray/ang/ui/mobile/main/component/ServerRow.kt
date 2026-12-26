@@ -102,7 +102,7 @@ internal fun ServerRow(
             horizontalArrangement = Arrangement.spacedBy(if (narrow) 10.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RoundFlag(row.remarks, 32.dp)
+            RoundFlag(row.remarks, 32.dp, flagCode = row.flagCode)
             Column(Modifier.weight(1f)) {
                 Text(
                     remember(row.remarks) { nameWithoutFlagIfDrawn(row.remarks) },

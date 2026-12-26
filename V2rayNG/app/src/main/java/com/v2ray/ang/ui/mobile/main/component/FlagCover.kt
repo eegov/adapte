@@ -158,12 +158,12 @@ private class MovingWaves(val side: Float) {
 private fun bands(colors: List<Int>): List<Color>? = threeBands(colors.map(::Color))
 
 @Composable
-private fun bandColors(name: String, on: Boolean): List<Color> {
+private fun bandColors(flagCode: String?, on: Boolean): List<Color> {
     val scheme = LocalLiveColors.current.scheme
     // Known colors are there at once, so a turned screen does not repaint the flag from the colors of the theme.
-    val known = remember(name) { CountryFlag.countryCode(name)?.let(CountryFlag::knownColors)?.let(::bands) }
-    val flag by produceState(known, name) {
-        value = withContext(Dispatchers.Default) { CountryFlag.countryCode(name)?.let(CountryFlag::colors)?.let(::bands) }
+    val known = remember(flagCode) { flagCode?.let(CountryFlag::knownColors)?.let(::bands) }
+    val flag by produceState(known, flagCode) {
+        value = withContext(Dispatchers.Default) { flagCode?.let(CountryFlag::colors)?.let(::bands) }
     }
     if (!on) return listOf(scheme.surfaceContainerHigh, scheme.surfaceContainerHighest, scheme.outlineVariant)
     return flag ?: listOf(scheme.primaryContainer, scheme.primary, scheme.secondaryContainer)
@@ -205,7 +205,8 @@ internal fun FlagCover(
     modifier: Modifier = Modifier,
     visible: Boolean = true,
     atRest: Boolean = true,
-    round: () -> Float = { 0f }
+    round: () -> Float = { 0f },
+    flagCode: String? = CountryFlag.countryCode(name)
 ) {
     val firmness = animateFloatAsState(
         if (pinned) 1f else 0f,
@@ -214,7 +215,8 @@ internal fun FlagCover(
     )
     val dimmed = phase == PlayerPhase.NO_REPLY || phase == PlayerPhase.OFFLINE
     val opacity = animateFloatAsState(if (dimmed) 0.45f else 1f, label = "CoverOpacity")
-    val bands = bandColors(name, phase.isOn).map { animateColorAsState(it, tween(600), label = "CoverBand") }
+    val code = remember(name, flagCode) { CountryFlag.countryCode(name) ?: flagCode }
+    val bands = bandColors(code, phase.isOn).map { animateColorAsState(it, tween(600), label = "CoverBand") }
     val powerSave = rememberPowerSave()
     val shift = waveShift(
         when {
@@ -251,9 +253,14 @@ private val flagCache = LruCache<Pair<String, Int>, ImageBitmap>(96)
 
 /** A round flag, or neutral waves for a name without a flag. Decorative: the name stands next to it. */
 @Composable
-internal fun RoundFlag(name: String, size: Dp, modifier: Modifier = Modifier) {
+internal fun RoundFlag(
+    name: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    flagCode: String? = CountryFlag.countryCode(name)
+) {
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    val code = remember(name) { CountryFlag.countryCode(name) }
+    val code = remember(name, flagCode) { CountryFlag.countryCode(name) ?: flagCode }
     val key = code?.let { it to sizePx }
     val image by produceState(key?.let(flagCache::get), key) {
         value = key?.let { wanted ->
