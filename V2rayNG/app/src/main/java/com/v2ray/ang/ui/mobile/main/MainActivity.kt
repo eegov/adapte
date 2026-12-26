@@ -32,6 +32,7 @@ import com.v2ray.ang.ui.mobile.SettingsActivity
 import com.v2ray.ang.ui.mobile.SubSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
+import com.v2ray.ang.ui.mobile.compose.AppColors
 import com.v2ray.ang.ui.mobile.main.component.MainDestination
 import com.v2ray.ang.ui.mobile.main.component.MainScreen
 import com.v2ray.ang.ui.mobile.server.ProfileEditorResult
@@ -97,7 +98,10 @@ open class MainActivity : HelperBaseComponentActivity() {
             if (restartService) restartRunningService()
         }
 
+    override val drawsLiveColors: Boolean get() = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (drawsLiveColors) AppColors.start()
         super.onCreate(savedInstanceState)
         mainViewModel.onAction(MainAction.Initialize)
 

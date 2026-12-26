@@ -2,22 +2,19 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import android.os.SystemClock
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,11 +24,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -39,7 +41,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.v2ray.ang.AngApplication
 import com.v2ray.ang.dto.TierStatus
+import com.v2ray.ang.ui.mobile.compose.AppColors
+import com.v2ray.ang.ui.mobile.compose.LocalLiveColors
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
+import com.v2ray.ang.ui.mobile.compose.Themed
+import com.v2ray.ang.ui.mobile.compose.liveBackground
+import com.v2ray.ang.ui.mobile.compose.ramp
 import com.v2ray.ang.ui.mobile.main.AutoTierMode
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainUiState
@@ -48,9 +55,14 @@ import com.v2ray.ang.ui.mobile.main.PlayerState
 import com.v2ray.ang.ui.mobile.main.resolvePlayerState
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private const val TIER_POLL_MS = 2_000L
+private const val LIST_DELAY_MS = 300L
+private const val SERVICE_ANSWER_MS = 700L
 
 @Composable
 fun MainScreen(
@@ -101,8 +113,9 @@ fun MainScreen(
         if (started) mainViewModel.setMainVisible(!diagnostics)
     }
 
+    ServerColors(mainViewModel)
     if (diagnostics) {
-        DiagnosticsScreen(mainViewModel, uiState) { diagnostics = false }
+        Themed { DiagnosticsScreen(mainViewModel, uiState) { diagnostics = false } }
     } else {
         screens.SaveableStateProvider("main") {
             MainScreenContent(
@@ -155,8 +168,27 @@ private fun MainScreenContent(
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val sheet = rememberListSheetState(showList)
+    LaunchedEffect(showList) { sheet.follow(showList) }
+    val setList: (Boolean) -> Unit = { open ->
+        if (!open && showSearch) {
+            onAction(MainAction.Search(""))
+            onShowSearchChange(false)
+        }
+        if (open != showList) onShowListChange(open)
+    }
+    // The gesture outlives many recompositions, so it must not keep the first version of this.
+    val latestSetList by rememberUpdatedState(setList)
+    val flight = rememberModeFlight(player.mode, player.name, enabled = !showList && !sheet.cover.isEmpty)
+    // Composing the list takes long, so it is ready before the first tap but after the first frames.
+    var listWanted by remember { mutableStateOf(showList) }
+    LaunchedEffect(uiState.serversVersion > 0) {
+        if (uiState.serversVersion == 0L || listWanted) return@LaunchedEffect
+        delay(LIST_DELAY_MS)
+        listWanted = true
+    }
     var showAdd by rememberSaveable { mutableStateOf(false) }
-    if (showAdd) {
+    if (showAdd) Themed {
         SelectListDialog(
             options = ImportMenuAction.entries,
             optionText = { stringResource(it.labelRes) },
@@ -180,59 +212,119 @@ private fun MainScreenContent(
             }
         },
         drawerContent = {
-            MainDrawerContent(
-                drawerState = drawerState,
-                onNavigate = { route ->
-                    scope.launch { drawerState.close() }
-                    onNavigate(route)
-                }
-            )
-        }
-    ) {
-        Surface(color = MaterialTheme.colorScheme.surface) {
-            ProvideTextStyle(LocalTextStyle.current.copy(letterSpacing = 0.sp)) {
-                AnimatedContent(
-                    targetState = showList,
-                    transitionSpec = {
-                        if (targetState) (slideInVertically { it / 3 } + fadeIn()) togetherWith fadeOut()
-                        else fadeIn() togetherWith (slideOutVertically { it / 3 } + fadeOut())
-                    },
-                    label = "MainScreen"
-                ) { list ->
-                    screens.SaveableStateProvider(list) {
-                        if (list) {
-                            ServerListScreen(
-                                mainViewModel = mainViewModel,
-                                uiState = uiState,
-                                player = player,
-                                isLoading = isLoading,
-                                showSearch = showSearch,
-                                onShowSearchChange = onShowSearchChange,
-                                onClose = {
-                                    if (showSearch) {
-                                        onAction(MainAction.Search(""))
-                                        onShowSearchChange(false)
-                                    }
-                                    onShowListChange(false)
-                                },
-                                onDiagnostics = onDiagnostics,
-                                onAction = onAction
-                            )
-                        } else {
-                            PlayerScreen(
-                                state = player,
-                                hint = hint,
-                                isLoading = isLoading,
-                                onAction = onAction,
-                                onMenu = { scope.launch { drawerState.open() } },
-                                onAdd = { showAdd = true },
-                                onOpenList = { onShowListChange(true) }
-                            )
-                        }
+            Themed(afterFrames = 2) {
+                MainDrawerContent(
+                    drawerState = drawerState,
+                    onNavigate = { route ->
+                        scope.launch { drawerState.close() }
+                        onNavigate(route)
                     }
-                }
+                )
             }
         }
+    ) {
+        val colors = LocalLiveColors.current
+        CompositionLocalProvider(
+            LocalTextStyle provides LocalTextStyle.current.copy(letterSpacing = 0.sp),
+            LocalContentColor provides MaterialTheme.colorScheme.onSurface
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .liveBackground(colors) { surface }
+                    .sheetRoot(sheet)
+                    .sheetDrag(sheet, enabled = listWanted && !drawerState.isOpen, onReleased = { latestSetList(it) })
+            ) {
+                PlayerScreen(
+                    state = player,
+                    hint = hint,
+                    isLoading = isLoading,
+                    onAction = onAction,
+                    onMenu = { scope.launch { drawerState.open() } },
+                    onAdd = { showAdd = true },
+                    onOpenList = { setList(true) },
+                    modifier = Modifier.placedWhen { sheet.playerShown },
+                    sheet = sheet,
+                    flight = flight
+                )
+                if (listWanted || showList) screens.SaveableStateProvider("list") {
+                    ServerListScreen(
+                        mainViewModel = mainViewModel,
+                        uiState = uiState,
+                        player = player,
+                        isLoading = isLoading,
+                        open = showList,
+                        sheet = sheet,
+                        showSearch = showSearch,
+                        onShowSearchChange = onShowSearchChange,
+                        onAdd = { showAdd = true },
+                        onClose = { setList(false) },
+                        onDiagnostics = onDiagnostics,
+                        onAction = onAction,
+                        modifier = Modifier.placedWhen { sheet.listShown }
+                    )
+                }
+                // Both move in root coordinates, which start at the left in every language.
+                FlyingCover(player, sheet, flight, Modifier.align(AbsoluteAlignment.TopLeft))
+                ModeBadge(flight, sheet, Modifier.align(AbsoluteAlignment.TopLeft))
+            }
+        }
+    }
+}
+
+/** The flag of the main screen on its way to the flag of the capsule. Lies above both and never takes touches. */
+@Composable
+private fun FlyingCover(player: PlayerState, sheet: ListSheetState, flight: ModeFlight, modifier: Modifier) {
+    if (sheet.cover.isEmpty) return
+    val side = with(LocalDensity.current) { sheet.cover.width.toDp() }
+    FlagCover(
+        name = player.name,
+        phase = player.phase,
+        pinned = player.mode.isPinned,
+        visible = sheet.playerShown,
+        atRest = sheet.atPlayer,
+        round = { sheet.value },
+        modifier = modifier
+            .placedWhen { sheet.playerShown }
+            .size(side)
+            .graphicsLayer {
+                val from = sheet.cover
+                val to = sheet.capsuleFlag.takeUnless { it.isEmpty } ?: from
+                val center = lerp(from.center, to.center, sheet.value)
+                translationX = center.x - size.width / 2
+                translationY = center.y - size.height / 2
+                val zoom = lerp(1f, to.width / from.width, sheet.value).coerceAtLeast(0f) * flight.coverScale
+                scaleX = zoom
+                scaleY = zoom
+                rotationZ = flight.coverTurn
+                // Hands over to the exact flag of the capsule.
+                alpha = 1f - ramp(sheet.value, 0.9f, 1f)
+            }
+    )
+}
+
+/**
+ * Gray while the VPN is off, then the flag of the running server. A connection attempt keeps the colors.
+ * Also follows the service while another screen of the app covers this one, because that screen has the same colors.
+ */
+@Composable
+private fun ServerColors(mainViewModel: MainViewModel) {
+    LaunchedEffect(mainViewModel) {
+        var settled = false
+        mainViewModel.uiState
+            .map { Triple(it.isRunning, it.isConnecting, it.activeProfile?.name.orEmpty()) }
+            .distinctUntilChanged()
+            .collectLatest { (running, connecting, name) ->
+                if (connecting) return@collectLatest
+                if (running) {
+                    if (name.isNotEmpty()) AppColors.showServer(name)
+                } else {
+                    // A new screen knows nothing until the service answers. Do not flash gray in between.
+                    if (!settled) delay(SERVICE_ANSWER_MS)
+                    AppColors.showOff()
+                }
+                settled = true
+            }
     }
 }
 

@@ -24,7 +24,7 @@
     <string name="player_searching">সাড়া নেই, বিকল্প খোঁজা হচ্ছে</string>
     <string name="player_servers">সার্ভার</string>
     <string name="server_actions">সার্ভারের কাজ</string>
-    <string name="server_group_empty">এখানে এখনো কিছু নেই। প্রধান স্ক্রিনের + বোতাম দিয়ে সাবস্ক্রিপশন যোগ করুন।</string>
+    <string name="server_group_empty">এখানে এখনো কিছু নেই। উপরের + বোতাম দিয়ে সাবস্ক্রিপশন যোগ করুন।</string>
     <string name="server_move_down">নিচে সরান</string>
     <string name="server_move_up">উপরে সরান</string>
     <string name="server_nothing_found">কিছু পাওয়া যায়নি</string>

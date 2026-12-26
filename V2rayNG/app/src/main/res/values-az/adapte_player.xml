@@ -24,7 +24,7 @@
     <string name="player_searching">Cavab vermir, əvəzi axtarılır</string>
     <string name="player_servers">Serverlər</string>
     <string name="server_actions">Server əməliyyatları</string>
-    <string name="server_group_empty">Hələ boşdur. Əsas ekrandakı + düyməsi ilə abunəlik əlavə et.</string>
+    <string name="server_group_empty">Hələ boşdur. Yuxarıdakı + düyməsi ilə abunəlik əlavə et.</string>
     <string name="server_move_down">Aşağı köçür</string>
     <string name="server_move_up">Yuxarı köçür</string>
     <string name="server_nothing_found">Heç nə tapılmadı</string>

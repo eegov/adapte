@@ -15,11 +15,14 @@ abstract class BaseComponentActivity : AppCompatActivity() {
         AppLocaleManager.onActivityCreated(this)
         enableEdgeToEdge()
         setContent {
-            AppTheme {
+            AppTheme(steady = drawsLiveColors) {
                 ScreenContent()
             }
         }
     }
+
+    /** The screen animates its colors by itself, see [AppTheme]. */
+    protected open val drawsLiveColors: Boolean get() = false
 
     @Composable
     protected abstract fun ScreenContent()

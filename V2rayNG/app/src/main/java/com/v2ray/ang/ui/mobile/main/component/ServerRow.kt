@@ -2,9 +2,9 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,13 +14,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -32,11 +34,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
+import com.v2ray.ang.ui.mobile.compose.LocalLiveColors
 import com.v2ray.ang.ui.mobile.compose.PingLevel
 import com.v2ray.ang.ui.mobile.compose.color
+import com.v2ray.ang.ui.mobile.compose.live
+import com.v2ray.ang.ui.mobile.compose.pressFeedback
 
 /** What a row needs while the user changes the order. TalkBack cannot drag, so it gets the two moves as actions. */
 internal class RowReorder(val handle: Modifier, val dragging: Boolean, val moveUp: (() -> Unit)?, val moveDown: (() -> Unit)?)
+
+internal val ROW_MIN_HEIGHT = 60.dp
+private val ROW_SHAPE = RoundedCornerShape(20.dp)
 
 /** One server: flag, name, latency. A tap selects it, a long press opens its actions. */
 @Composable
@@ -49,7 +57,7 @@ internal fun ServerRow(
     onSelect: () -> Unit,
     onMore: () -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val colors = LocalLiveColors.current
     val highlight = remember(row.guid) { Animatable(0f) }
     LaunchedEffect(flash) {
         if (flash != null) {
@@ -59,15 +67,21 @@ internal fun ServerRow(
     }
     val up = stringResource(R.string.server_move_up)
     val down = stringResource(R.string.server_move_down)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = if (isSelected) scheme.surfaceContainerHighest else scheme.surface,
-        shadowElevation = if (reorder?.dragging == true) 4.dp else 0.dp
+    val dragging = reorder?.dragging == true
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .pressFeedback(enabled = reorder == null)
+            .then(if (dragging) Modifier.shadow(4.dp, ROW_SHAPE) else Modifier)
+            .clip(ROW_SHAPE)
+            .drawBehind {
+                if (isSelected) drawRect(colors[{ surfaceContainerHighest }])
+                else if (dragging) drawRect(colors[{ surface }])
+                if (highlight.value > 0f) drawRect(colors[{ primary }], alpha = highlight.value)
+            }
     ) {
         Row(
             Modifier
-                .background(scheme.primary.copy(alpha = highlight.value))
                 .then(
                     // While the order changes, a miss next to the handle must not start the VPN.
                     if (reorder != null) Modifier.semantics(mergeDescendants = true) {} else Modifier.combinedClickable(
@@ -83,7 +97,7 @@ internal fun ServerRow(
                         reorder.moveDown?.let { CustomAccessibilityAction(down) { it(); true } }
                     )
                 }
-                .heightIn(min = 60.dp)
+                .heightIn(min = ROW_MIN_HEIGHT)
                 .padding(start = if (narrow) 10.dp else 16.dp, end = if (narrow) 10.dp else 16.dp),
             horizontalArrangement = Arrangement.spacedBy(if (narrow) 10.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -92,6 +106,7 @@ internal fun ServerRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     remember(row.remarks) { nameWithoutFlagIfDrawn(row.remarks) },
+                    color = live { onSurface },
                     fontSize = if (narrow) 15.sp else 17.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
@@ -102,6 +117,7 @@ internal fun ServerRow(
             if (reorder != null) {
                 Icon(
                     painterResource(R.drawable.ic_drag_handle_24dp),
+                    tint = live { onSurfaceVariant },
                     contentDescription = null,
                     modifier = reorder.handle.size(48.dp).padding(12.dp)
                 )

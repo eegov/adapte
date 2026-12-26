@@ -24,7 +24,7 @@
     <string name="player_searching">Not responding, looking for a replacement</string>
     <string name="player_servers">Servers</string>
     <string name="server_actions">Server actions</string>
-    <string name="server_group_empty">Nothing here yet. Add a subscription with the + button on the main screen.</string>
+    <string name="server_group_empty">Nothing here yet. Add a subscription with the + button above.</string>
     <string name="server_move_down">Move down</string>
     <string name="server_move_up">Move up</string>
     <string name="server_nothing_found">Nothing found</string>

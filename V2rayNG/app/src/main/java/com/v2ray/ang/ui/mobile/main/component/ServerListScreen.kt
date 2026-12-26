@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -37,7 +38,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -54,13 +54,24 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -78,8 +89,14 @@ import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.ui.mobile.compose.LiveColors
+import com.v2ray.ang.ui.mobile.compose.LocalLiveColors
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
+import com.v2ray.ang.ui.mobile.compose.Themed
+import com.v2ray.ang.ui.mobile.compose.live
+import com.v2ray.ang.ui.mobile.compose.pressFeedback
+import com.v2ray.ang.ui.mobile.compose.ramp
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainUiState
@@ -87,24 +104,45 @@ import com.v2ray.ang.ui.mobile.main.PlayerState
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val CAPSULE_MAX = 480.dp
 
-/** All servers by group. The list moves by itself only for a locate request, see [MainUiState.locateTarget]. */
+/** Neighbour groups are composed when the first one is ready, so a swipe finds them. */
+private const val NEIGHBOURS_DELAY_MS = 500L
+
+/**
+ * All servers by group. It is composed before it is opened, in small steps, and stays composed behind the main screen.
+ *
+ * The list moves by itself only for a locate request, see [MainUiState.locateTarget]. */
 @Composable
 internal fun ServerListScreen(
     mainViewModel: MainViewModel,
     uiState: MainUiState,
     player: PlayerState,
     isLoading: Boolean,
+    open: Boolean,
+    sheet: ListSheetState,
     showSearch: Boolean,
     onShowSearchChange: (Boolean) -> Unit,
+    onAdd: () -> Unit,
     onClose: () -> Unit,
     onDiagnostics: () -> Unit,
-    onAction: (MainAction) -> Unit
+    onAction: (MainAction) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val groups = uiState.groups
+    val colors = LocalLiveColors.current
+    val warmup = remember { RowWarmup() }
+    var pagesReady by remember { mutableStateOf(false) }
+    var neighboursReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        pagesReady = true
+        delay(NEIGHBOURS_DELAY_MS)
+        neighboursReady = true
+    }
     val scope = rememberCoroutineScope()
     var reordering by rememberSaveable { mutableStateOf(false) }
     var showDelAllConfirm by remember { mutableStateOf(false) }
@@ -127,7 +165,8 @@ internal fun ServerListScreen(
         onAction(MainAction.Search(""))
         onShowSearchChange(false)
     }
-    BackHandler {
+    LaunchedEffect(open) { if (!open) reordering = false }
+    BackHandler(enabled = open) {
         when {
             reordering -> reordering = false
             showSearch -> closeSearch()
@@ -150,7 +189,7 @@ internal fun ServerListScreen(
             val index = groupIds.indexOf(target.groupId)
             if (index < 0) return@LaunchedEffect
             // A previous programmatic scroll may still be unwinding. Only user input opts out.
-            pagerState.animateScrollToPage(index)
+            if (open) pagerState.animateScrollToPage(index) else pagerState.scrollToPage(index)
             if (mainViewModel.uiState.value.locateTarget === target && pagerState.settledPage == index &&
                 mainViewModel.uiState.value.selectedGroupId != target.groupId) {
                 onAction(MainAction.SelectGroup(target.groupId))
@@ -173,120 +212,143 @@ internal fun ServerListScreen(
             }
     }
 
-    MainDialogs(
-        showDelAllConfirm = showDelAllConfirm,
-        onDismissDelAll = { showDelAllConfirm = false },
-        onConfirmDelAll = { showDelAllConfirm = false; onAction(MainAction.RemoveAllServers) },
-        showDelDuplicateConfirm = showDelDuplicateConfirm,
-        onDismissDelDuplicate = { showDelDuplicateConfirm = false },
-        onConfirmDelDuplicate = { showDelDuplicateConfirm = false; onAction(MainAction.RemoveDuplicateServers) },
-        showDelInvalidConfirm = showDelInvalidConfirm,
-        onDismissDelInvalid = { showDelInvalidConfirm = false },
-        onConfirmDelInvalid = { showDelInvalidConfirm = false; onAction(MainAction.RemoveInvalidServers) },
-        showRemoveConfirm = showRemoveConfirm,
-        onDismissRemove = { showRemoveConfirm = null },
-        onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) }
-    )
-    actionsTarget?.let { (guid, profile) ->
-        ShareMethodDialog(
-            guid = guid,
-            profile = profile,
-            more = true,
-            onDismiss = { actionsTarget = null },
-            onAction = onAction,
-            onRemove = { removed, name ->
-                if (uiState.confirmRemove) showRemoveConfirm = ServerDeleteTarget(removed, name)
-                else onAction(MainAction.RemoveServer(removed))
-            }
+    Themed(afterFrames = 3) {
+        MainDialogs(
+            showDelAllConfirm = showDelAllConfirm,
+            onDismissDelAll = { showDelAllConfirm = false },
+            onConfirmDelAll = { showDelAllConfirm = false; onAction(MainAction.RemoveAllServers) },
+            showDelDuplicateConfirm = showDelDuplicateConfirm,
+            onDismissDelDuplicate = { showDelDuplicateConfirm = false },
+            onConfirmDelDuplicate = { showDelDuplicateConfirm = false; onAction(MainAction.RemoveDuplicateServers) },
+            showDelInvalidConfirm = showDelInvalidConfirm,
+            onDismissDelInvalid = { showDelInvalidConfirm = false },
+            onConfirmDelInvalid = { showDelInvalidConfirm = false; onAction(MainAction.RemoveInvalidServers) },
+            showRemoveConfirm = showRemoveConfirm,
+            onDismissRemove = { showRemoveConfirm = null },
+            onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) }
         )
-    }
-    uiState.shareQRCodeBitmap?.let {
-        QRCodeDialog(bitmap = it, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
-    }
-    if (showSubscriptionUpdateDialog) {
-        SubscriptionUpdateDialog(
-            onLoadingStateChanged = { loading -> mainViewModel.setLoading(loading) },
-            onUpdated = {
-                onAction(MainAction.RefreshGroups)
-                mainViewModel.refreshSelectedGuid()
-            },
-            onDismiss = { showSubscriptionUpdateDialog = false }
-        )
+        actionsTarget?.let { (guid, profile) ->
+            ShareMethodDialog(
+                guid = guid,
+                profile = profile,
+                more = true,
+                onDismiss = { actionsTarget = null },
+                onAction = onAction,
+                onRemove = { removed, name ->
+                    if (uiState.confirmRemove) showRemoveConfirm = ServerDeleteTarget(removed, name)
+                    else onAction(MainAction.RemoveServer(removed))
+                }
+            )
+        }
+        uiState.shareQRCodeBitmap?.let {
+            QRCodeDialog(bitmap = it, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
+        }
+        if (showSubscriptionUpdateDialog) {
+            SubscriptionUpdateDialog(
+                onLoadingStateChanged = { loading -> mainViewModel.setLoading(loading) },
+                onUpdated = {
+                    onAction(MainAction.RefreshGroups)
+                    mainViewModel.refreshSelectedGuid()
+                },
+                onDismiss = { showSubscriptionUpdateDialog = false }
+            )
+        }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // Stable, so a new UI state does not recompose every visible row.
+    val latestState by rememberUpdatedState(uiState)
+    val latestAction by rememberUpdatedState(onAction)
+    val onSelectServer: (String) -> Unit = remember {
+        { guid ->
+            mainViewModel.cancelPendingLocate()
+            latestAction(MainAction.SelectServer(guid))
+            // Choosing a server means wanting to use it, like tapping a song.
+            if (!latestState.isRunning && !latestState.isConnecting) latestAction(MainAction.ToggleService)
+        }
+    }
+    val onMoreServer: (String, ProfileItem) -> Unit = remember { { guid, profile -> actionsTarget = guid to profile } }
+
+    Box(modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+                .listSurface(sheet, colors)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                if (reordering) {
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { reordering = false }, Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.server_reorder_done), fontSize = 16.sp)
-                    }
-                } else {
-                    HeaderButton(R.drawable.ic_expand_more_24dp, R.string.player_collapse_list, onClick = onClose)
-                    Spacer(Modifier.weight(1f))
-                    HeaderButton(R.drawable.ic_gauge_24dp, R.string.player_ping_group, uiState.status !is MainStatus.TestProgress) {
-                        onAction(MainAction.TestRealAllServers)
-                    }
-                    HeaderButton(R.drawable.ic_search_24dp, R.string.acc_search) {
-                        if (showSearch) closeSearch() else {
-                            mainViewModel.cancelPendingLocate()
-                            onShowSearchChange(true)
+            Column(
+              Modifier
+                  .onSizeChanged { sheet.headerPx = it.height }
+                  .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    if (reordering) {
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { reordering = false }, Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.server_reorder_done), live { primary }, fontSize = 16.sp)
                         }
-                    }
-                    ServerListMenu(
-                        byLatency = uiState.byLatency,
-                        canTestGroup = !uiState.isTesting && uiState.selectedGroupId.isNotEmpty(),
-                        canReorder = !uiState.byLatency && !showSearch && uiState.selectedGroupId.isNotEmpty(),
-                        onDiagnostics = onDiagnostics,
-                        onTestGroup = { tcp -> mainViewModel.testReport(uiState.selectedGroupId, tcp) },
-                        onToggleLatency = mainViewModel::toggleLatencyOrder,
-                        onReorder = { reordering = true }
-                    ) { action ->
-                        when (action) {
-                            MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
-                            MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
-                            MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
-                            MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
-                            MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                            MainMoreMenuAction.LocateSelected -> {
-                                onShowSearchChange(false)
-                                onAction(MainAction.LocateSelectedServer)
+                    } else {
+                        HeaderButton(R.drawable.ic_expand_more_24dp, R.string.player_collapse_list, onClick = onClose)
+                        Spacer(Modifier.weight(1f))
+                        HeaderButton(R.drawable.ic_gauge_24dp, R.string.player_ping_group, uiState.status !is MainStatus.TestProgress) {
+                            onAction(MainAction.TestRealAllServers)
+                        }
+                        HeaderButton(R.drawable.ic_search_24dp, R.string.acc_search) {
+                            if (showSearch) closeSearch() else {
+                                mainViewModel.cancelPendingLocate()
+                                onShowSearchChange(true)
                             }
-                            MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
-                            MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
-                            MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
-                            MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
-                            MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
+                        }
+                        ServerListMenu(
+                            byLatency = uiState.byLatency,
+                            canTestGroup = !uiState.isTesting && uiState.selectedGroupId.isNotEmpty(),
+                            canReorder = !uiState.byLatency && !showSearch && uiState.selectedGroupId.isNotEmpty(),
+                            onDiagnostics = onDiagnostics,
+                            onTestGroup = { tcp -> mainViewModel.testReport(uiState.selectedGroupId, tcp) },
+                            onToggleLatency = mainViewModel::toggleLatencyOrder,
+                            onReorder = { reordering = true }
+                        ) { action ->
+                            when (action) {
+                                MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
+                                MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
+                                MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
+                                MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
+                                MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
+                                MainMoreMenuAction.LocateSelected -> {
+                                    onShowSearchChange(false)
+                                    onAction(MainAction.LocateSelectedServer)
+                                }
+                                MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
+                                MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
+                                MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
+                                MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
+                                MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
+                            }
                         }
                     }
                 }
-            }
-            LoadingLine(isLoading)
-            if (showSearch) {
-                ServerSearchField(uiState.searchQuery) { onAction(MainAction.Search(it)) }
-            } else if (groups.size > 1) {
-                GroupChips(groups, pagerState.currentPage.coerceIn(0, groups.lastIndex)) { page ->
-                    mainViewModel.cancelPendingLocate()
-                    scope.launch { pagerState.navigateToPageOptimized(targetPage = page) }
+                LoadingLine(isLoading)
+                if (showSearch) {
+                    ServerSearchField(uiState.searchQuery) { onAction(MainAction.Search(it)) }
+                } else {
+                    GroupChips(groups, pagerState.currentPage.coerceIn(0, groups.lastIndex.coerceAtLeast(0)), open, onAdd) { page ->
+                        mainViewModel.cancelPendingLocate()
+                        scope.launch { pagerState.navigateToPageOptimized(targetPage = page) }
+                    }
                 }
-            }
-            (uiState.status as? MainStatus.TestProgress)?.let {
-                Text(
-                    mainViewModel.formatStatus(it),
-                    Modifier.padding(start = 28.dp, end = 28.dp, top = 8.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                (uiState.status as? MainStatus.TestProgress)?.let {
+                    Text(
+                        mainViewModel.formatStatus(it),
+                        modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = live { onSurfaceVariant }
+                    )
+                }
             }
             if (groups.isEmpty()) {
                 EmptyGroupText(searching = false)
                 return@Column
             }
+            if (!pagesReady) return@Column
             val capsuleHeight = with(LocalDensity.current) { capsuleHeightPx.toDp() }
             HorizontalPager(
                 state = pagerState,
@@ -305,7 +367,7 @@ internal fun ServerListScreen(
                     }
                 },
                 userScrollEnabled = !reordering,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = if (neighboursReady) 1 else 0,
                 key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
             ) { page ->
                 val group = groups.getOrNull(page) ?: return@HorizontalPager
@@ -324,19 +386,17 @@ internal fun ServerListScreen(
                     doubleColumnDisplay = uiState.doubleColumnDisplay,
                     searchQuery = uiState.searchQuery,
                     reordering = reordering,
-                    onSelectServer = { guid ->
-                        mainViewModel.cancelPendingLocate()
-                        onAction(MainAction.SelectServer(guid))
-                        // Choosing a server means wanting to use it, like tapping a song.
-                        if (!uiState.isRunning && !uiState.isConnecting) onAction(MainAction.ToggleService)
-                    },
-                    onMoreServer = { guid, profile -> actionsTarget = guid to profile },
-                    contentPadding = PaddingValues(bottom = capsuleHeight + 8.dp)
+                    onSelectServer = onSelectServer,
+                    onMoreServer = onMoreServer,
+                    contentPadding = remember(capsuleHeight) { PaddingValues(bottom = capsuleHeight + 8.dp) },
+                    warmup = warmup.takeUnless { open && page == pagerState.settledPage },
+                    animateLocate = open
                 )
             }
         }
         ConnectionCapsule(
             state = player,
+            sheet = sheet,
             onAction = { action ->
                 if (action == MainAction.LocateSelectedServer) {
                     reordering = false
@@ -361,7 +421,9 @@ internal fun ServerListScreen(
 @Composable
 private fun HeaderButton(icon: Int, label: Int, enabled: Boolean = true, onClick: () -> Unit) {
     IconButton(onClick = onClick, Modifier.size(48.dp), enabled = enabled) {
-        Icon(painterResource(icon), stringResource(label))
+        Icon(
+            painterResource(icon), live { onSurface }, stringResource(label), Modifier.alpha(if (enabled) 1f else 0.38f)
+        )
     }
 }
 
@@ -370,54 +432,97 @@ private fun ServerSearchField(query: String, onChange: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
-    TextField(
-        value = query,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).focusRequester(focus),
-        placeholder = { Text(stringResource(R.string.server_search)) },
-        singleLine = true,
-        shape = CircleShape,
-        colors = TextFieldDefaults.colors(
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent
-        ),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
-    )
+    Themed {
+        TextField(
+            value = query,
+            onValueChange = onChange,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).focusRequester(focus),
+            placeholder = { Text(stringResource(R.string.server_search)) },
+            singleLine = true,
+            shape = CircleShape,
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
+        )
+    }
+}
+
+/** The groups and, always in reach at the end, the button that adds a subscription. */
+@Composable
+private fun GroupChips(groups: List<GroupMapItem>, selectedIndex: Int, open: Boolean, onAdd: () -> Unit, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            groups.forEachIndexed { index, group ->
+                key(group.id) { GroupChip(group.remarks, index == selectedIndex, open) { onSelect(index) } }
+            }
+        }
+        HeaderButton(R.drawable.ic_add_24dp, R.string.acc_add, onClick = onAdd)
+    }
 }
 
 @Composable
-private fun GroupChips(groups: List<GroupMapItem>, selectedIndex: Int, onSelect: (Int) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+private fun GroupChip(name: String, selected: Boolean, open: Boolean, onClick: () -> Unit) {
+    val colors = LocalLiveColors.current
+    val chosen = animateFloatAsState(
+        if (selected) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec(), label = "Chip"
+    )
+    val bringIntoView = remember { BringIntoViewRequester() }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(selected, open) {
+        if (!selected || !open) return@LaunchedEffect
+        // Until its first opening the list has no place at all, and a chip without a place cannot be scrolled to.
+        snapshotFlow { placed }.first { it }
+        // A list that has just been opened gets its place in this frame.
+        withFrameNanos { }
+        bringIntoView.bringIntoView()
+    }
+    Box(
+        Modifier
+            .onPlaced { placed = true }
+            .bringIntoViewRequester(bringIntoView)
+            .pressFeedback(pressedScale = 0.94f)
+            .clip(CircleShape)
+            .drawBehind { drawRect(lerp(colors[{ surfaceContainer }], colors[{ primary }], chosen.value)) }
+            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 22.dp),
+        Alignment.Center
     ) {
-        groups.forEachIndexed { index, group ->
-            key(group.id) {
-                val selected = index == selectedIndex
-                val bringIntoView = remember { BringIntoViewRequester() }
-                LaunchedEffect(selected) { if (selected) bringIntoView.bringIntoView() }
-                Surface(
-                    modifier = Modifier
-                        .bringIntoViewRequester(bringIntoView),
-                    shape = CircleShape,
-                    color = if (selected) scheme.primary else scheme.surfaceContainer
-                ) {
-                    Box(
-                        Modifier
-                            .selectable(selected, role = Role.Tab, onClick = { onSelect(index) })
-                            .heightIn(min = 48.dp)
-                            .padding(horizontal = 22.dp),
-                        Alignment.Center
-                    ) {
-                        Text(group.remarks, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    }
-                }
-            }
-        }
+        Text(
+            name,
+            color = remember(colors) { ColorProducer { lerp(colors[{ onSurface }], colors[{ onPrimary }], chosen.value) } },
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
     }
 }
+
+/** The list rises out of the "Servers" bar: same color, same corners, and the finger holds its upper edge. */
+private fun Modifier.listSurface(sheet: ListSheetState, colors: LiveColors): Modifier = this
+    .graphicsLayer { translationY = ((1f - sheet.value) * sheet.travelPx).coerceAtLeast(0f) }
+    .drawBehind {
+        val part = sheet.value.coerceIn(0f, 1f)
+        val radius = (1f - part) * BAR_RADIUS.toPx()
+        drawRoundRect(
+            lerp(colors[{ surfaceContainer }], colors[{ surface }], part),
+            size = Size(size.width, size.height + radius),
+            cornerRadius = CornerRadius(radius),
+            alpha = ramp(part, 0f, 0.06f)
+        )
+    }
+    // Touches must not fall through to the main screen underneath.
+    .pointerInput(Unit) { }
+    .graphicsLayer {
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+        alpha = ramp(sheet.value, 0.02f, 0.25f)
+    }
 
 /** Waits a moment, because a group that is still loading looks empty too. */
 @Composable
@@ -430,9 +535,9 @@ internal fun EmptyGroupText(searching: Boolean) {
     Box(Modifier.fillMaxSize()) {
         if (settled) Text(
             stringResource(if (searching) R.string.server_nothing_found else R.string.server_group_empty),
-            Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+            modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = live { onSurfaceVariant }
         )
     }
 }
@@ -452,43 +557,45 @@ private fun ServerListMenu(
     var chooseMethod by remember { mutableStateOf(false) }
     Box {
         HeaderButton(R.drawable.ic_more_vert_24dp, R.string.acc_more) { chooseMethod = false; expanded = true }
-        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.by_latency)) },
-                trailingIcon = { Checkbox(checked = byLatency, onCheckedChange = null) },
-                modifier = Modifier.semantics {
-                    role = Role.Checkbox
-                    toggleableState = ToggleableState(byLatency)
-                },
-                onClick = { expanded = false; onToggleLatency() }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.server_reorder)) },
-                enabled = canReorder,
-                onClick = { expanded = false; onReorder() }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.diag_title)) },
-                onClick = { expanded = false; onDiagnostics() }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.diag_full_group)) },
-                enabled = canTestGroup,
-                onClick = { chooseMethod = !chooseMethod }
-            )
-            if (chooseMethod) {
-                listOf(false, true).forEach { tcp ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(stringResource(if (tcp) R.string.title_ping_all_server else R.string.title_real_ping_all_server))
-                        },
-                        enabled = canTestGroup,
-                        onClick = { expanded = false; onTestGroup(tcp) }
-                    )
+        if (expanded) Themed {
+            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.by_latency)) },
+                    trailingIcon = { Checkbox(checked = byLatency, onCheckedChange = null) },
+                    modifier = Modifier.semantics {
+                        role = Role.Checkbox
+                        toggleableState = ToggleableState(byLatency)
+                    },
+                    onClick = { expanded = false; onToggleLatency() }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.server_reorder)) },
+                    enabled = canReorder,
+                    onClick = { expanded = false; onReorder() }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.diag_title)) },
+                    onClick = { expanded = false; onDiagnostics() }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.diag_full_group)) },
+                    enabled = canTestGroup,
+                    onClick = { chooseMethod = !chooseMethod }
+                )
+                if (chooseMethod) {
+                    listOf(false, true).forEach { tcp ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(stringResource(if (tcp) R.string.title_ping_all_server else R.string.title_real_ping_all_server))
+                            },
+                            enabled = canTestGroup,
+                            onClick = { expanded = false; onTestGroup(tcp) }
+                        )
+                    }
+                } else MoreMenuContent(byLatency) { action ->
+                    expanded = false
+                    onAction(action)
                 }
-            } else MoreMenuContent(byLatency) { action ->
-                expanded = false
-                onAction(action)
             }
         }
     }

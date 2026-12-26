@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -66,7 +65,7 @@ private fun <T> rememberScrollbarAlpha(
 
 @Composable
 private fun scrollbarThumbColor(config: ScrollbarConfig): Color =
-    if (config.thumbColor == Color.Unspecified) MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f)
+    if (config.thumbColor == Color.Unspecified) LocalLiveColors.current.scheme.secondary.copy(alpha = 0.7f)
     else config.thumbColor
 
 private fun calculateThumb(

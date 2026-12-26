@@ -24,7 +24,7 @@
     <string name="player_searching">Не отвечает, ищем замену</string>
     <string name="player_servers">Серверы</string>
     <string name="server_actions">Действия с сервером</string>
-    <string name="server_group_empty">Здесь пока пусто. Добавь подписку кнопкой + на главном экране.</string>
+    <string name="server_group_empty">Здесь пока пусто. Добавь подписку кнопкой + вверху.</string>
     <string name="server_move_down">Переместить ниже</string>
     <string name="server_move_up">Переместить выше</string>
     <string name="server_nothing_found">Ничего не нашлось</string>

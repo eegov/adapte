@@ -1,0 +1,11 @@
+# Compiled at install time, so the first launch and the first opening of the server list do not run interpreted.
+HSPLcom/v2ray/ang/AngApplication;->**(**)**
+HSPLcom/v2ray/ang/ui/mobile/base/**->**(**)**
+HSPLcom/v2ray/ang/ui/mobile/compose/**->**(**)**
+HSPLcom/v2ray/ang/ui/mobile/main/**->**(**)**
+HSPLcom/v2ray/ang/vm/**->**(**)**
+HSPLcom/v2ray/ang/util/CountryFlag**->**(**)**
+HSPLcom/v2ray/ang/dto/**->**(**)**
+Lcom/v2ray/ang/ui/mobile/compose/**;
+Lcom/v2ray/ang/ui/mobile/main/**;
+Lcom/v2ray/ang/vm/**;

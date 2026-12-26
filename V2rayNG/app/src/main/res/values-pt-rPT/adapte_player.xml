@@ -24,7 +24,7 @@
     <string name="player_searching">Não responde, a procurar substituto</string>
     <string name="player_servers">Servidores</string>
     <string name="server_actions">Ações do servidor</string>
-    <string name="server_group_empty">Ainda não há nada aqui. Adicione uma subscrição com o botão + no ecrã principal.</string>
+    <string name="server_group_empty">Ainda não há nada aqui. Adicione uma subscrição com o botão + acima.</string>
     <string name="server_move_down">Mover para baixo</string>
     <string name="server_move_up">Mover para cima</string>
     <string name="server_nothing_found">Nada encontrado</string>

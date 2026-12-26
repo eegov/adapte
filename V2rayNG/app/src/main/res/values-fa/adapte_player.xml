@@ -24,7 +24,7 @@
     <string name="player_searching">پاسخ نمی‌دهد، در جستجوی جایگزین</string>
     <string name="player_servers">سرورها</string>
     <string name="server_actions">کارهای سرور</string>
-    <string name="server_group_empty">هنوز چیزی اینجا نیست. با دکمه + در صفحه اصلی اشتراک اضافه کنید.</string>
+    <string name="server_group_empty">هنوز چیزی اینجا نیست. با دکمه + در بالا اشتراک اضافه کنید.</string>
     <string name="server_move_down">انتقال به پایین</string>
     <string name="server_move_up">انتقال به بالا</string>
     <string name="server_nothing_found">چیزی پیدا نشد</string>
