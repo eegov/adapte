@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_dav_invalid">Nhập địa chỉ WebDAV hợp lệ không chứa tên người dùng hoặc mật khẩu.</string>
+    <string name="adapte_dav_https">Cần có HTTPS để dùng WebDAV ngoài mạng gia đình.</string>
+    <string name="adapte_dav_warning">HTTP không mã hóa bản sao lưu. Bất kỳ ai trên mạng này cũng có thể thấy mật khẩu và thông tin máy chủ. Khi bạn ra ngoài, dữ liệu này có thể được gửi tới mạng của người khác.</string>
+    <string name="adapte_dav_continue">Tiếp tục</string>
+    <string name="adapte_dav_save_failed">Không thể lưu cài đặt WebDAV. Hãy thử lại.</string>
+</resources>

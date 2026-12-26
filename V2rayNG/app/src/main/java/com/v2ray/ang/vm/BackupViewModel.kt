@@ -6,10 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.tencent.mmkv.MMKV
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.entities.WebDavApproval
 import com.v2ray.ang.dto.entities.WebDavConfig
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.WebDavManager
+import com.v2ray.ang.handler.WebDavManager.Access
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.ZipUtil
 import kotlinx.coroutines.CancellationException
@@ -34,22 +36,49 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         object RestoreSuccess : BackupViewModelEvent
     }
 
-    fun saveWebDavConfig(config: WebDavConfig) {
-        viewModelScope.launch {
+    private val approval by lazy { WebDavApproval(app.noBackupFilesDir) }
+    private val _confirmHttp = MutableStateFlow(false)
+    val confirmHttp = _confirmHttp.asStateFlow()
+    private var pendingWebDav: (() -> Unit)? = null
+
+    fun answerHttpWarning(accepted: Boolean) {
+        val pending = pendingWebDav
+        pendingWebDav = null
+        _confirmHttp.value = false
+        if (accepted) pending?.invoke()
+    }
+
+    private fun addressError(access: Access): Int? = when (access) {
+        Access.INVALID -> R.string.adapte_dav_invalid
+        Access.HTTPS_REQUIRED -> R.string.adapte_dav_https
+        else -> null
+    }
+
+    fun saveWebDavConfig(config: WebDavConfig, onResult: (Int?) -> Unit) {
+        // An empty address turns WebDAV off.
+        if (config.baseUrl.isNotEmpty()) {
+            addressError(WebDavManager.access(config))?.let { return onResult(it) }
+        }
+        if (isLoading.value) return onResult(R.string.adapte_dav_save_failed)
+        launchLoading {
             try {
-                val saved = withContext(Dispatchers.IO) { MmkvManager.encodeWebDavConfig(config) }
+                val saved = withContext(Dispatchers.IO) {
+                    if (config.baseUrl != _webDavConfig.value?.baseUrl) approval.clear()
+                    MmkvManager.encodeWebDavConfig(config)
+                }
                 if (saved) {
                     _webDavConfig.value = config
+                    onResult(null)
                     toastSuccess(R.string.toast_success)
                 } else {
                     LogUtil.e(AppConfig.TAG, "WebDAV configuration write rejected")
-                    toastError(R.string.toast_failure)
+                    onResult(R.string.adapte_dav_save_failed)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to save WebDAV configuration", e)
-                toastError(R.string.toast_failure)
+                onResult(R.string.adapte_dav_save_failed)
             }
         }
     }
@@ -151,18 +180,40 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    fun backupViaWebDav(cacheDir: File, appName: String) {
-        val config = _webDavConfig.value
-        if (config == null || (config.baseUrl.isEmpty())) {
-            toastError(R.string.title_webdav_config_setting_unknown)
-            return
+    private fun withWebDav(action: (WebDavConfig) -> Unit) {
+        val config = _webDavConfig.value?.takeIf { it.baseUrl.isNotEmpty() }
+            ?: return toastError(R.string.title_webdav_config_setting_unknown)
+        val access = WebDavManager.access(config)
+        addressError(access)?.let { return toastError(it) }
+        if (isLoading.value) return
+        if (access == Access.ALLOWED) return action(config)
+        fun proceed(remember: Boolean) {
+            viewModelScope.launch {
+                try {
+                    val allowed = withContext(Dispatchers.IO) {
+                        if (remember) approval.approve(config.baseUrl)
+                        approval.matches(config.baseUrl)
+                    }
+                    if (config != _webDavConfig.value || isLoading.value) return@launch
+                    if (allowed) {
+                        action(config.copy(approvedHttpUrl = config.baseUrl))
+                    } else {
+                        pendingWebDav = { proceed(true) }
+                        _confirmHttp.value = true
+                    }
+                } catch (_: IOException) {
+                    toastError(R.string.toast_failure)
+                }
+            }
         }
+        proceed(false)
+    }
 
+    fun backupViaWebDav(cacheDir: File, appName: String) = withWebDav { config ->
         launchFileOperation("upload WebDAV backup") {
             val archive = backupConfigurationToCache(cacheDir, appName) ?: return@launchFileOperation
             try {
-                WebDavManager.init(config)
-                if (WebDavManager.uploadFile(archive, AppConfig.WEBDAV_BACKUP_FILE_NAME)) {
+                if (WebDavManager.create(config)?.uploadFile(archive, AppConfig.WEBDAV_BACKUP_FILE_NAME) == true) {
                     toastSuccess(R.string.toast_success)
                 } else {
                     toastError(R.string.toast_failure)
@@ -173,18 +224,11 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    fun restoreViaWebDav(cacheDir: File) {
-        val config = _webDavConfig.value
-        if (config == null || (config.baseUrl.isEmpty())) {
-            toastError(R.string.title_webdav_config_setting_unknown)
-            return
-        }
-
+    fun restoreViaWebDav(cacheDir: File) = withWebDav { config ->
         launchFileOperation("download WebDAV backup") {
             val target = File.createTempFile("download_", ".zip", cacheDir)
             try {
-                WebDavManager.init(config)
-                val ok = WebDavManager.downloadFile(AppConfig.WEBDAV_BACKUP_FILE_NAME, target)
+                val ok = WebDavManager.create(config)?.downloadFile(AppConfig.WEBDAV_BACKUP_FILE_NAME, target) == true
                 if (ok && performRestore(cacheDir, target)) {
                     toastSuccess(R.string.toast_success)
                     _viewModelEvent.send(BackupViewModelEvent.RestoreSuccess)
@@ -242,7 +286,15 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                     return@withContext false
                 }
 
-                _webDavConfig.value = MmkvManager.decodeWebDavConfig()
+                val restored = MmkvManager.decodeWebDavConfig()
+                if (restored?.baseUrl != _webDavConfig.value?.baseUrl) {
+                    try {
+                        approval.clear()
+                    } catch (_: IOException) {
+                        LogUtil.w(AppConfig.TAG, "Failed to clear WebDAV approval after restore")
+                    }
+                }
+                _webDavConfig.value = restored
                 SettingsChangeManager.makeSetupGroupTab()
                 SettingsChangeManager.makeRestartService()
                 true

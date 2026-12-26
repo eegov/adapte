@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_dav_invalid">أدخل عنوان WebDAV صالحًا من دون اسم مستخدم أو كلمة مرور.</string>
+    <string name="adapte_dav_https">يتطلب WebDAV استخدام HTTPS خارج الشبكة المنزلية.</string>
+    <string name="adapte_dav_warning">لا يشفّر HTTP النسخة الاحتياطية. يمكن لأي شخص على هذه الشبكة رؤية كلمة المرور وبيانات الخوادم. خارج المنزل قد تُرسل هذه البيانات إلى شبكة شخص آخر.</string>
+    <string name="adapte_dav_continue">متابعة</string>
+    <string name="adapte_dav_save_failed">تعذّر حفظ إعدادات WebDAV. حاول مرة أخرى.</string>
+</resources>

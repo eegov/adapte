@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_dav_invalid">請輸入有效的 WebDAV 位址，不要包含使用者名稱和密碼。</string>
+    <string name="adapte_dav_https">在家用網路以外使用 WebDAV 需要 HTTPS。</string>
+    <string name="adapte_dav_warning">HTTP 不會加密備份。此網路上的任何人都可能看到你的密碼和伺服器資訊。離家後，這些資訊可能會傳送到他人的網路。</string>
+    <string name="adapte_dav_continue">繼續</string>
+    <string name="adapte_dav_save_failed">無法儲存 WebDAV 設定，請再試一次。</string>
+</resources>
