@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -27,13 +28,24 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.v2ray.ang.ui.mobile.compose.AppMotion
 import com.v2ray.ang.ui.mobile.compose.fine
+import com.v2ray.ang.ui.mobile.compose.ramp
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+/** On this part of the way the main screen folds into the capsule. The rest belongs to the list alone. */
+private const val FOLDED = 0.4f
+
+/** Here the moving main button has turned into the body of the capsule, before the list can reach the button. */
+private const val BODY_TAKES_OVER = 0.06f
+
+/** The flying flag lies on the flag of the capsule and is no longer needed. */
+private const val FLAG_LANDED = 0.54f
 
 /**
  * One value moves the main screen into the capsule and back: 0 is the main screen, 1 is the server list.
@@ -48,6 +60,7 @@ internal class ListSheetState(open: Boolean, private val scope: CoroutineScope) 
     val atPlayer by derivedStateOf { value <= 0f }
     val playerShown by derivedStateOf { value < 1f }
     val listShown by derivedStateOf { value > 0f }
+    val coverShown by derivedStateOf { value < FLAG_LANDED }
 
     /** The top of the "Servers" bar, where the list starts to rise. */
     var travelPx by mutableFloatStateOf(0f)
@@ -61,7 +74,50 @@ internal class ListSheetState(open: Boolean, private val scope: CoroutineScope) 
     var modeButton by mutableStateOf(Rect.Zero)
     var mainButton by mutableStateOf(Rect.Zero)
     var capsule by mutableStateOf(Rect.Zero)
-    var capsuleFlag by mutableStateOf(Rect.Zero)
+
+    /** How far the main screen has folded. Goes a little below 0 with the spring, so the flag still bounces. */
+    val fold: Float
+        get() = if (value <= 0f) value / 2 else ramp(value, 0f, FOLDED).let { it * it * (3 - 2 * it) }
+
+    /** The one body that is the main button at first and the capsule at the end. */
+    val body: Rect
+        get() = if (mainButton.isEmpty || capsule.isEmpty) capsule else lerp(mainButton, capsule, fold.coerceIn(0f, 1f))
+
+    /** The size of what is written on the [body], compared to the open capsule. */
+    val bodyZoom: Float
+        get() = if (capsule.isEmpty) 1f else body.let { minOf(it.width / capsule.width, it.height / capsule.height) }
+
+    /**
+     * The only flag on screen, on its way from [cover] to its place in the moving [body]. It gets small before it gets
+     * down, so it does not cover the name in the capsule.
+     *
+     * @param inset from the start edge of the capsule to the middle of its flag.
+     */
+    fun flagPlace(inset: Float, side: Float, rtl: Boolean): Rect {
+        if (capsule.isEmpty) return cover
+        val zoom = bodyZoom
+        val aside = (capsule.width / 2 - inset) * zoom
+        val body = body
+        val down = fold
+        val shrink = 1f - (1f - down) * (1f - down)
+        return Rect(
+            Offset(
+                lerp(cover.center.x, if (rtl) body.center.x + aside else body.center.x - aside, shrink),
+                lerp(cover.center.y, body.center.y, down)
+            ),
+            lerp(cover.width, side * zoom, shrink).coerceAtLeast(0f) / 2
+        )
+    }
+
+    // What is seen at which part of the way. The words change on the body while it moves, the rows wait for the flag.
+    val playerAlpha: Float get() = 1f - ramp(value, 0f, 0.12f)
+    val buttonAlpha: Float get() = if (value < BODY_TAKES_OVER) 1f else 0f
+    val bodyAlpha: Float get() = ramp(value, 0f, BODY_TAKES_OVER)
+    val capsuleAlpha: Float get() = ramp(value, 0.04f, 0.14f)
+    val listAlpha: Float get() = ramp(value, 0.32f, 0.45f)
+    /** The flag of the capsule appears under the flying one, which leaves only after that. */
+    val capsuleFlagAlpha: Float get() = ramp(value, FOLDED, 0.46f)
+    val coverAlpha: Float get() = 1f - ramp(value, 0.46f, FLAG_LANDED)
 
     /** How [value] follows a finger that moves up: 1 grows, -1 falls. */
     private var upward = 1f

@@ -567,7 +567,7 @@ private fun Modifier.listSurface(sheet: ListSheetState, colors: LiveColors): Mod
     .pointerInput(Unit) { }
     .graphicsLayer {
         compositingStrategy = CompositingStrategy.ModulateAlpha
-        alpha = ramp(sheet.value, 0.02f, 0.25f)
+        alpha = sheet.listAlpha
     }
 
 /** Waits a moment, because a group that is still loading looks empty too. */
