@@ -35,6 +35,7 @@ data class RootSummaries(
 class AdapteSettingsState(
     private val viewModel: SettingsViewModel,
     val dynamicColorSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    private val onSpeedSettingChanged: (Boolean) -> Unit = viewModel::notifySpeedSettingChanged,
 ) {
     // Appearance
     var uiModeNight by mutableStateOf(readString(AppConfig.PREF_UI_MODE_NIGHT, "0"))
@@ -358,6 +359,7 @@ class AdapteSettingsState(
         if (speedEnabled == value) return
         speedEnabled = value
         persistBool(AppConfig.PREF_SPEED_ENABLED, value)
+        onSpeedSettingChanged(value)
     }
 
     fun updateConfirmRemove(value: Boolean) {

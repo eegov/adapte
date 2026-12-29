@@ -120,7 +120,7 @@ The report shows faster servers first after a test. Sorting the view by latency 
 
 If the log stops at Offline after a network change, check network availability. For timeouts, check the backup and test endpoint. An emergency switch may have only a 64 KiB result for the candidate.
 
-In settings, open **Appearance** and enable **Speed in notification**. The line under the server name shows VPN traffic only. With speed hidden it reads Connected. Elapsed VPN time beside the app name continues through server changes. The notification offers Disconnect and Servers. Restart the service from the app. Counter polling pauses when the screen is off. Backup searches remain visible even with speed hidden.
+In settings, open **Appearance** and enable **Speed in notification**. Collapsed, the notification shows download rates for **Proxy** and **Direct** on one line; expanded, it shows separate download and upload lines for both. Direct counts traffic routed through Xray's direct outbound and excludes apps bypassed around the VPN. Turning speed display on or off takes effect without restarting the VPN. With speed hidden it reads Connected. Elapsed VPN time beside the app name continues through server changes. The notification offers Disconnect and Servers. Restart the service from the app. Counter polling pauses when the screen is off. Backup searches remain visible even with speed hidden.
 
 With IPv6 disabled, Adapté skips IPv6 entries in the **For Android VPN** field of the DNS section when connecting. If none are usable, it uses 1.1.1.1. The saved list stays intact. Enable IPv6 and reconnect to use IPv6 addresses again.
 

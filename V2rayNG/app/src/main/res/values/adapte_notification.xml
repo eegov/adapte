@@ -6,4 +6,6 @@
     <string name="notification_searching">Looking for another server</string>
     <string name="notification_unresponsive">%1$s is not responding</string>
     <string name="notification_switched">Switched from %1$s</string>
+    <string name="notification_speed_collapsed" translatable="false">Proxy ↓ %1$s · Direct ↓ %2$s</string>
+    <string name="notification_speed_expanded" translatable="false">"Proxy  ↓ %1$s   ↑ %2$s\nDirect  ↓ %3$s   ↑ %4$s"</string>
 </resources>

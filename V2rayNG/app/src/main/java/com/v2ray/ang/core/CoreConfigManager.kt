@@ -102,29 +102,9 @@ object CoreConfigManager {
 
         val json = JsonUtil.parseString(raw)?.takeIf { it.isJsonObject }?.asJsonObject ?: return result
 
-        // Inject or remove traffic statistics configuration based on user preference
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) == true) {
-            if (!json.has("stats")) {
-                json.add("stats", JsonObject())
-            }
-            if (!json.has("policy")) {
-                val policyObj = JsonObject()
-                val systemObj = JsonObject()
-                systemObj.addProperty("statsOutboundUplink", true)
-                systemObj.addProperty("statsOutboundDownlink", true)
-                policyObj.add("system", systemObj)
-                json.add("policy", policyObj)
-            }
-        } else {
-            json.remove("stats")
-            // Keep user-defined policy levels, only strip the stats-related system block
-            json.get("policy")?.takeIf { it.isJsonObject }?.asJsonObject?.let { policy ->
-                policy.remove("system")
-                if (policy.entrySet().isEmpty()) {
-                    json.remove("policy")
-                }
-            }
-        }
+        // Always keep outbound traffic stats enabled for the Traffic tab and notification;
+        // PREF_SPEED_ENABLED only controls notification display and background polling.
+        ensureCustomConfigStats(json)
 
         if (!needTun()) {
             return JsonUtil.toJsonPretty(json)?.let { ConfigResult(true, configContext.guid, it) } ?: result
@@ -262,7 +242,7 @@ object CoreConfigManager {
         }
 
         applyObservability(v2rayConfig, balancerStrategies)
-        applySpeedDisabled(v2rayConfig)
+        ensureStatsEnabled(v2rayConfig)
         resolveOutboundDomainsToHosts(v2rayConfig)
 
         if (forSpeedtest) postProcessForSpeedtest(v2rayConfig)
@@ -535,7 +515,7 @@ object CoreConfigManager {
     /**
      * Trim runtime sections that are not needed for latency testing.
      */
-    private fun postProcessForSpeedtest(v2rayConfig: V2rayConfig) {
+    internal fun postProcessForSpeedtest(v2rayConfig: V2rayConfig) {
         v2rayConfig.log.loglevel = MmkvManager.decodeSettingsString(AppConfig.PREF_LOGLEVEL) ?: "warning"
         v2rayConfig.inbounds.clear()
         v2rayConfig.routing.rules.clear()
@@ -805,13 +785,35 @@ object CoreConfigManager {
     }
 
     /**
-     * Remove speed-test runtime sections when the feature is disabled.
+     * Keep outbound traffic stats enabled for live sessions; [postProcessForSpeedtest] strips them for probes.
      */
-    private fun applySpeedDisabled(v2rayConfig: V2rayConfig) {
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) != true) {
-            v2rayConfig.stats = null
-            v2rayConfig.policy?.system = null
+    internal fun ensureStatsEnabled(v2rayConfig: V2rayConfig) {
+        if (v2rayConfig.stats == null) {
+            v2rayConfig.stats = emptyMap<String, Any>()
         }
+        val policy = v2rayConfig.policy ?: V2rayConfig.PolicyBean(
+            levels = emptyMap(),
+            system = null,
+        ).also { v2rayConfig.policy = it }
+        val existing = (policy.system as? Map<*, *>)?.entries
+            ?.mapNotNull { (k, v) -> (k as? String)?.let { it to v } }
+            ?.toMap(LinkedHashMap())
+            ?: LinkedHashMap()
+        existing["statsOutboundUplink"] = true
+        existing["statsOutboundDownlink"] = true
+        policy.system = existing
+    }
+
+    internal fun ensureCustomConfigStats(json: JsonObject) {
+        if (!json.has("stats") || !json.get("stats").isJsonObject) {
+            json.add("stats", JsonObject())
+        }
+        val policy = json.get("policy")?.takeIf { it.isJsonObject }?.asJsonObject
+            ?: JsonObject().also { json.add("policy", it) }
+        val system = policy.get("system")?.takeIf { it.isJsonObject }?.asJsonObject
+            ?: JsonObject().also { policy.add("system", it) }
+        system.addProperty("statsOutboundUplink", true)
+        system.addProperty("statsOutboundDownlink", true)
     }
 
     /*

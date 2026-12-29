@@ -75,6 +75,11 @@ internal class SessionClock(private val restartGraceMs: Long = RESTART_GRACE_MS)
         startedAt = 0L
     }
 
+    /** True while a full service restart carries the current session timestamp. */
+    @Synchronized
+    fun hasRestartCarry(now: Long): Boolean =
+        carriedStartedAt > 0L && now in carriedStartedAt..carriedUntil
+
     companion object {
         internal const val RESTART_GRACE_MS = 10_000L
     }

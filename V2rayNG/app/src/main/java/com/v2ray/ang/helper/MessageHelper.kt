@@ -13,6 +13,7 @@ import com.v2ray.ang.dto.SubscriptionUpdateMessage
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.dto.TierCursor
 import com.v2ray.ang.dto.TierHistoryReply
+import com.v2ray.ang.dto.TrafficStatsSnapshot
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.service.CoreTestService
 import com.v2ray.ang.service.SubscriptionUpdateService
@@ -58,6 +59,24 @@ object MessageHelper {
 
     internal fun replyTierHistory(receiver: BroadcastReceiver, reply: TierHistoryReply) {
         receiver.setResult(Activity.RESULT_OK, null, Bundle().apply { putSerializable("content", reply) })
+    }
+
+    internal fun requestTrafficStats(ctx: Context, onResult: (TrafficStatsSnapshot?) -> Unit) {
+        sendOrdered(ctx, AppConfig.MSG_TRAFFIC_STATS, "") { handled, extras ->
+            val snapshot = if (handled && extras != null) {
+                extras.classLoader = TrafficStatsSnapshot::class.java.classLoader
+                extras.serializable<TrafficStatsSnapshot>("content")
+            } else null
+            onResult(snapshot)
+        }
+    }
+
+    internal fun replyTrafficStats(receiver: BroadcastReceiver, snapshot: TrafficStatsSnapshot) {
+        receiver.setResult(Activity.RESULT_OK, null, Bundle().apply { putSerializable("content", snapshot) })
+    }
+
+    internal fun sendSpeedSettingChanged(ctx: Context, enabled: Boolean) {
+        sendMsg2Service(ctx, AppConfig.MSG_SPEED_SETTING_CHANGED, enabled)
     }
 
     private fun sendOrdered(

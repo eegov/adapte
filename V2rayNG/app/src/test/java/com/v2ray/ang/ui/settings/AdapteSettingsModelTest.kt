@@ -105,6 +105,27 @@ class AdapteSettingsModelTest {
     }
 
     @Test
+    fun togglingSpeedInNotificationNotifiesDaemonWithoutRestartingVpn() {
+        val viewModel = SettingsViewModel(mock<Application>())
+        val notified = mutableListOf<Boolean>()
+        val state = AdapteSettingsState(
+            viewModel,
+            dynamicColorSupported = true,
+            onSpeedSettingChanged = { notified.add(it) },
+        )
+
+        state.updateSpeedEnabled(true)
+        assertEquals(true, settingsBools[AppConfig.PREF_SPEED_ENABLED])
+        assertFalse(SettingsChangeManager.consumeRestartService())
+        assertEquals(listOf(true), notified)
+
+        state.updateSpeedEnabled(false)
+        assertEquals(false, settingsBools[AppConfig.PREF_SPEED_ENABLED])
+        assertFalse(SettingsChangeManager.consumeRestartService())
+        assertEquals(listOf(true, false), notified)
+    }
+
+    @Test
     fun hevAndLocalProxySideEffectsMatchLegacySettings() {
         val viewModel = SettingsViewModel(mock<Application>())
         val state = AdapteSettingsState(viewModel, dynamicColorSupported = true)
