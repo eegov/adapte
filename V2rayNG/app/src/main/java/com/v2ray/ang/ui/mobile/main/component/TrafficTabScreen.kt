@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,10 +42,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -197,20 +200,7 @@ internal fun TrafficTabScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (onServerCard != null) {
-                                    Modifier
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .clickable(
-                                            onClickLabel = stringResource(R.string.server_details),
-                                            onClick = onServerCard,
-                                        )
-                                } else {
-                                    Modifier
-                                }
-                            ),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
@@ -227,42 +217,59 @@ internal fun TrafficTabScreen(
                             ringColor = scheme.primary,
                         )
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = playerTitle(state),
-                                fontSize = 19.sp,
-                                lineHeight = 24.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = scheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (state.groupName != null || state.tech != null) {
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    state.groupName?.let { groupName ->
-                                        Text(
-                                            text = groupName,
-                                            fontSize = 12.sp,
-                                            lineHeight = 16.sp,
-                                            color = scheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false),
-                                        )
-                                        if (state.tech != null) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (onServerCard != null) {
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable(
+                                                    onClickLabel = stringResource(R.string.server_details),
+                                                    onClick = onServerCard,
+                                                )
+                                        } else {
+                                            Modifier
+                                        }
+                                    ),
+                            ) {
+                                Text(
+                                    text = playerTitle(state),
+                                    fontSize = 19.sp,
+                                    lineHeight = 24.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = scheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (state.groupName != null || state.tech != null) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        state.groupName?.let { groupName ->
                                             Text(
-                                                text = "\u00B7",
+                                                text = groupName,
                                                 fontSize = 12.sp,
                                                 lineHeight = 16.sp,
                                                 color = scheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false),
                                             )
+                                            if (state.tech != null) {
+                                                Text(
+                                                    text = "\u00B7",
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 16.sp,
+                                                    color = scheme.onSurfaceVariant,
+                                                )
+                                            }
                                         }
-                                    }
-                                    state.tech?.let { tech ->
-                                        ServerTechLine(tech = tech, narrow = false)
+                                        state.tech?.let { tech ->
+                                            ServerTechLine(tech = tech, narrow = false)
+                                        }
                                     }
                                 }
                             }
@@ -273,8 +280,9 @@ internal fun TrafficTabScreen(
                                 PlayerPhase.SEARCHING -> scheme.primary
                                 else -> scheme.onSurfaceVariant
                             }
+                            // Only the phase is announced as a live region; the ticking uptime stays silent.
                             Box(
-                                modifier = Modifier.semantics {
+                                modifier = Modifier.clearAndSetSemantics {
                                     liveRegion = LiveRegionMode.Polite
                                     contentDescription = phaseLabel
                                 },
@@ -303,11 +311,8 @@ internal fun TrafficTabScreen(
                         label = "TrafficPrimaryRadius",
                     )
                     val primaryEnabled = state.phase != PlayerPhase.LOADING
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    val stackButtons = LocalDensity.current.fontScale > 1.15f
+                    val primaryButton: @Composable (Modifier) -> Unit = { btnModifier ->
                         Button(
                             onClick = {
                                 when (state.phase) {
@@ -323,8 +328,7 @@ internal fun TrafficTabScreen(
                                 containerColor = scheme.primary,
                                 contentColor = scheme.onPrimary,
                             ),
-                            modifier = Modifier
-                                .weight(1f)
+                            modifier = btnModifier
                                 .heightIn(min = 50.dp)
                                 .pressFeedback(primaryEnabled),
                         ) {
@@ -349,41 +353,61 @@ internal fun TrafficTabScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-
-                        if (!isEmpty) {
-                            state.mode?.let { mode ->
-                                Surface(
-                                    color = scheme.secondaryContainer,
-                                    contentColor = scheme.onSecondaryContainer,
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .heightIn(min = 50.dp)
-                                        .pressFeedback(pressedScale = 0.94f)
-                                        .clip(CircleShape)
-                                        .clickable(role = Role.Button) { onAction(modeActionFor(mode)) },
+                    }
+                    val modePill: (@Composable (Modifier) -> Unit)? = if (!isEmpty && state.mode != null) {
+                        val mode = state.mode
+                        { pillModifier ->
+                            Surface(
+                                color = scheme.secondaryContainer,
+                                contentColor = scheme.onSecondaryContainer,
+                                shape = CircleShape,
+                                modifier = pillModifier
+                                    .heightIn(min = 50.dp)
+                                    .pressFeedback(pressedScale = 0.94f)
+                                    .clip(CircleShape)
+                                    .clickable(role = Role.Button) { onAction(modeActionFor(mode)) },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(
-                                                if (mode == ModeButton.PINNED) R.drawable.ic_lock_24dp
-                                                else R.drawable.ic_refresh_24dp
-                                            ),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(17.dp),
-                                        )
-                                        Text(
-                                            text = stringResource(modeLabelRes(mode)),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                        )
-                                    }
+                                    Icon(
+                                        painter = painterResource(
+                                            if (mode == ModeButton.PINNED) R.drawable.ic_lock_24dp
+                                            else R.drawable.ic_refresh_24dp
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(17.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(modeLabelRes(mode)),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                             }
+                        }
+                    } else null
+
+                    if (stackButtons && modePill != null) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            primaryButton(Modifier.fillMaxWidth())
+                            modePill(Modifier.fillMaxWidth())
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            primaryButton(Modifier.weight(1f))
+                            modePill?.invoke(Modifier.widthIn(max = 156.dp))
                         }
                     }
                 }
@@ -420,32 +444,33 @@ internal fun TrafficTabScreen(
                     color = scheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
+                    val hintRes = when (state.phase) {
+                        PlayerPhase.NO_REPLY, PlayerPhase.OFFLINE ->
+                            if (state.mode == ModeButton.FIND_REPLACEMENT) R.string.traffic_no_data_hint else null
+                        PlayerPhase.SEARCHING, PlayerPhase.CONNECTING -> null
+                        else -> R.string.traffic_turn_on_hint
+                    }
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                         Text(
-                            text = stringResource(
-                                when (state.phase) {
-                                    PlayerPhase.SEARCHING -> R.string.traffic_searching_hint
-                                    PlayerPhase.NO_REPLY, PlayerPhase.OFFLINE -> R.string.traffic_no_data
-                                    else -> R.string.traffic_speed_unavailable
-                                }
-                            ),
+                            text = when (state.phase) {
+                                PlayerPhase.SEARCHING -> stringResource(R.string.traffic_searching_hint)
+                                PlayerPhase.CONNECTING -> phaseText(PlayerPhase.CONNECTING)
+                                PlayerPhase.NO_REPLY, PlayerPhase.OFFLINE -> stringResource(R.string.traffic_no_data)
+                                else -> stringResource(R.string.traffic_speed_unavailable)
+                            },
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             color = scheme.onSurface,
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(
-                                if (state.phase == PlayerPhase.NO_REPLY || state.phase == PlayerPhase.OFFLINE) {
-                                    R.string.traffic_no_data_hint
-                                } else {
-                                    R.string.traffic_turn_on_hint
-                                }
-                            ),
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            color = scheme.onSurfaceVariant,
-                        )
+                        hintRes?.let { resId ->
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(resId),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }

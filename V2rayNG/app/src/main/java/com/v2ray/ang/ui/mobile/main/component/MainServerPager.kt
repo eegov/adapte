@@ -186,7 +186,7 @@ internal fun GroupPagerPage(
     val gridState = rememberLazyGridState()
     val frozen by rememberUpdatedState(freezeOrder || flash.value != null)
     val locale = currentUiLocale()
-    val order = remember(groupId, sortMode, sortReversed) { mutableStateOf(emptyList<String>()) }
+    val order = remember(groupId) { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(groupState.rows, sortMode, sortReversed, latencyRevision, locale) {
         if (sortMode == ServerSortMode.DEFAULT) {
             order.value = emptyList()

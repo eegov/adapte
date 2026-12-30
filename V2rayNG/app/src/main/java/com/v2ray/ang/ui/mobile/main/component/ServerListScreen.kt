@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -38,6 +39,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -160,6 +162,7 @@ internal fun ServerListScreen(
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
     var showDelInvalidConfirm by remember { mutableStateOf(false) }
     var infoGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+    var readAnnouncements by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val formatStrings = rememberSubscriptionFormatStrings()
     val locale = currentUiLocale()
     val nowMillis = remember(groups) { System.currentTimeMillis() }
@@ -173,8 +176,8 @@ internal fun ServerListScreen(
         onAction(MainAction.Search(""))
         onShowSearchChange(false)
     }
-    LaunchedEffect(open, uiState.sortMode, showSearch) {
-        if (!open || uiState.sortMode != ServerSortMode.DEFAULT || showSearch) {
+    LaunchedEffect(open, uiState.sortMode, showSearch, uiState.selectedGroupId) {
+        if (!open || uiState.sortMode != ServerSortMode.DEFAULT || showSearch || uiState.selectedGroupId.isEmpty()) {
             reordering = false
         }
     }
@@ -319,30 +322,56 @@ internal fun ServerListScreen(
                     ) {
                         BrandTitle()
                         Spacer(Modifier.weight(1f))
-                        HeaderButton(
-                            R.drawable.ic_gauge_24dp,
-                            R.string.player_ping_group,
-                            enabled = uiState.status !is MainStatus.TestProgress,
-                        ) {
-                            onAction(MainAction.TestRealAllServers)
-                        }
-                        HeaderButton(R.drawable.ic_search_24dp, R.string.acc_search) {
-                            mainViewModel.cancelPendingLocate()
-                            onShowSearchChange(true)
-                        }
-                        ServerListMenu { action ->
-                            when (action) {
-                                MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
-                                MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
-                                MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
-                                MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
-                                MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                                MainMoreMenuAction.LocateSelected -> {
-                                    onShowSearchChange(false)
-                                    onAction(MainAction.LocateSelectedServer)
+                        if (reordering) {
+                            Themed {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    shape = CircleShape,
+                                    modifier = Modifier
+                                        .padding(end = 4.dp)
+                                        .heightIn(min = 38.dp)
+                                        .clip(CircleShape)
+                                        .clickable(role = Role.Button) { reordering = false },
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.server_reorder_done),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
                                 }
-                                MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
-                                else -> Unit
+                            }
+                        } else {
+                            HeaderButton(
+                                R.drawable.ic_gauge_24dp,
+                                R.string.player_ping_group,
+                                enabled = uiState.status !is MainStatus.TestProgress,
+                            ) {
+                                onAction(MainAction.TestRealAllServers)
+                            }
+                            HeaderButton(R.drawable.ic_search_24dp, R.string.acc_search) {
+                                mainViewModel.cancelPendingLocate()
+                                onShowSearchChange(true)
+                            }
+                            ServerListMenu { action ->
+                                when (action) {
+                                    MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
+                                    MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
+                                    MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
+                                    MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
+                                    MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
+                                    MainMoreMenuAction.LocateSelected -> {
+                                        onShowSearchChange(false)
+                                        onAction(MainAction.LocateSelectedServer)
+                                    }
+                                    MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
+                                    else -> Unit
+                                }
                             }
                         }
                     }
@@ -356,6 +385,7 @@ internal fun ServerListScreen(
                         onAdd = onAdd,
                         onEdit = { onAction(MainAction.EditGroup(it)) },
                     ) { page ->
+                        reordering = false
                         mainViewModel.cancelPendingLocate()
                         scope.launch { pagerState.navigateToPageOptimized(targetPage = page) }
                     }
@@ -406,12 +436,29 @@ internal fun ServerListScreen(
                 formatSubscriptionInfo(group.usageInfo, nowMillis, locale, formatStrings)
             }
             val headerContent: @Composable (rowCount: Int) -> Unit = { rowCount ->
+                val groupCanReorder = uiState.sortMode == ServerSortMode.DEFAULT &&
+                    uiState.searchQuery.isEmpty() &&
+                    group.id.isNotEmpty() &&
+                    rowCount > 1
+                LaunchedEffect(group.id, uiState.selectedGroupId, groupCanReorder, reordering) {
+                    if (reordering && group.id == uiState.selectedGroupId && !groupCanReorder) {
+                        reordering = false
+                    }
+                }
                 Themed {
                     Column {
                         if (groupInfo != null && uiState.searchQuery.isEmpty()) {
+                            val announcement = groupInfo.announcement
+                            val unread = announcement != null && readAnnouncements[group.id] != announcement
                             SubscriptionCompactStrip(
                                 info = groupInfo,
-                                onOpenInfo = { infoGroupId = group.id },
+                                hasUnreadAnnouncement = unread,
+                                onOpenInfo = {
+                                    if (announcement != null) {
+                                        readAnnouncements = readAnnouncements + (group.id to announcement)
+                                    }
+                                    infoGroupId = group.id
+                                },
                                 onRefresh = {
                                     mainViewModel.updateSubscriptionsOnly(group.id.ifEmpty { null })
                                 },
@@ -423,10 +470,7 @@ internal fun ServerListScreen(
                             sortMode = uiState.sortMode,
                             sortReversed = uiState.sortReversed,
                             reordering = reordering,
-                            canReorder = uiState.sortMode == ServerSortMode.DEFAULT &&
-                                uiState.searchQuery.isEmpty() &&
-                                group.id.isNotEmpty() &&
-                                rowCount > 1,
+                            canReorder = groupCanReorder,
                             onSelectSortMode = { mode ->
                                 if (mode != ServerSortMode.DEFAULT) reordering = false
                                 onAction(MainAction.SetSortMode(mode))
@@ -443,7 +487,10 @@ internal fun ServerListScreen(
                 sortMode = uiState.sortMode,
                 sortReversed = uiState.sortReversed,
                 latencyRevision = uiState.latencyRevision,
-                freezeOrder = touchingRows || pagerState.isScrollInProgress || uiState.isTesting || target != null,
+                freezeOrder = touchingRows ||
+                    pagerState.isScrollInProgress ||
+                    (uiState.sortMode == ServerSortMode.LATENCY && uiState.testingGuids.isNotEmpty()) ||
+                    target != null,
                 locateVersion = uiState.locateVersion,
                 selectedGuid = uiState.selectedGuid,
                 activeGuid = uiState.activeProfile?.guid,

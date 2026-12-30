@@ -240,5 +240,17 @@ class PlayerStateTest {
         )
         assertNull(missingActive.groupName)
         assertNull(missingActive.tech)
+
+        // Stale profile from previous selection must not leak metadata even after selectedGuid updates to active.
+        val staleProfileSameSelected = resolve(
+            running.copy(
+                selectedGuid = "srv-2",
+                activeProfile = ActiveProfile("srv-2", "No flag", "grp-a"),
+            ),
+            profile = PlayerProfile("Old Server", hasServers = true, exitCountry = "DE", guid = "srv-1", groupName = "Primary", tech = vless),
+        )
+        assertNull(staleProfileSameSelected.flagCode)
+        assertNull(staleProfileSameSelected.groupName)
+        assertNull(staleProfileSameSelected.tech)
     }
 }

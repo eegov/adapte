@@ -100,11 +100,13 @@ internal fun resolvePlayerState(
         AutoTierMode.PINNED ->
             if (phase == PlayerPhase.NO_REPLY && canReplacePinned) ModeButton.FIND_REPLACEMENT else ModeButton.PINNED
     }.takeUnless { phase == PlayerPhase.LOADING || phase == PlayerPhase.NO_SERVERS || phase == PlayerPhase.NOT_SELECTED }
-    val sameSelected = active == null || !active.missing && active.guid == state.selectedGuid
+    val profileMatchesSelected = profile?.guid == null || profile.guid == state.selectedGuid
+    val sameSelected = profileMatchesSelected &&
+        (active == null || (!active.missing && active.guid == state.selectedGuid))
     val connectingTarget = state.isConnecting &&
         !state.selectedGuid.isNullOrEmpty() &&
         profile?.name != null &&
-        (profile.guid == null || profile.guid == state.selectedGuid)
+        profileMatchesSelected
     val resolvedName = if (connectingTarget) {
         profile.name.orEmpty()
     } else {

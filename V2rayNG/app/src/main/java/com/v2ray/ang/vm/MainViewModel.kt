@@ -1435,8 +1435,6 @@ class MainViewModel(
         cancelAllPing()
         val groupId = uiState.value.selectedGroupId
         val request = testRequests.beginBulk(groupId, filtered = true, singleServer = true)
-        reportResults.clear()
-        lastReport.value = request
         _uiState.update {
             it.copy(
                 isTesting = true,

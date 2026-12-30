@@ -201,8 +201,9 @@ class AdapteSettingsState(
         }
     }
 
-    /** Reloads root summaries, core version, and persisted settings off the main thread. */
+    /** Reloads root summaries and persisted settings off the main thread without loading native Go libs. */
     suspend fun refreshFromStorage() {
+        val currentCoreVersion = summaries.coreVersion
         val loaded = withContext(Dispatchers.IO) {
             val subs = MmkvManager.decodeSubscriptions()
             val subsById = subs.associateBy { it.guid }
@@ -213,20 +214,26 @@ class AdapteSettingsState(
             }
             val perApp = MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY, false)
             val bypass = MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS, false)
-            val version = summaries.coreVersion.ifEmpty { CoreNativeManager.getLibVersion() }
             RootSummaries(
                 subscriptionNames = subNames,
                 autoTierGroupNames = autoNames,
                 autoTierPaused = autoTier.paused,
                 perAppProxyEnabled = perApp,
                 bypassAppsEnabled = bypass,
-                coreVersion = version,
+                coreVersion = currentCoreVersion,
             )
         }
         summaries = loaded
         syncAllValuesFromMmkv()
         // A restored backup writes the theme past ThemeManager.
         ThemeManager.refresh()
+    }
+
+    /** Loads the Xray core version on demand (only when the Core settings page is opened). */
+    suspend fun loadCoreVersion() {
+        if (summaries.coreVersion.isNotEmpty()) return
+        val version = withContext(Dispatchers.IO) { CoreNativeManager.getLibVersion() }
+        summaries = summaries.copy(coreVersion = version)
     }
 
     private fun syncAllValuesFromMmkv() {

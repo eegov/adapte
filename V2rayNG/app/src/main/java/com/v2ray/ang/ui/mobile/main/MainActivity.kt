@@ -13,10 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
@@ -66,7 +63,6 @@ import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.vm.SettingsViewModel
-import kotlinx.coroutines.launch
 
 open class MainActivity : HelperBaseComponentActivity() {
 
@@ -130,15 +126,6 @@ open class MainActivity : HelperBaseComponentActivity() {
         MainDiagnosticsHost.attach(mainViewModel)
         mainViewModel.onAction(MainAction.Initialize)
 
-        if (drawsLiveColors) {
-            lifecycleScope.launch {
-                repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                    launch { settingsViewModel.refreshSystemVpnSettingsAvailability() }
-                    launch { adapteSettingsState.refreshFromStorage() }
-                }
-            }
-        }
-
         checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
         handleRefreshIntent(intent)
         // A recreated activity gets its old intent again, while the screen restores its own state.
@@ -187,7 +174,7 @@ open class MainActivity : HelperBaseComponentActivity() {
         val systemVpnSettingsAvailable by settingsViewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
         val settingsHost = remember(settingsLoading, systemVpnSettingsAvailable) {
             EmbeddedSettingsHost(
-                state = adapteSettingsState,
+                stateProvider = { adapteSettingsState },
                 isLoading = settingsLoading,
                 systemVpnSettingsAvailable = systemVpnSettingsAvailable,
                 external = SettingsExternalActions(
@@ -210,8 +197,9 @@ open class MainActivity : HelperBaseComponentActivity() {
                     onOpenSystemVpnSettings = { settingsViewModel.openSystemVpnSettings(this) },
                     onOpenModeHelp = { settingsViewModel.openModeHelp(this) },
                 ),
-                onSettingsTabOpened = {
-                    lifecycleScope.launch { adapteSettingsState.refreshFromStorage() }
+                onSettingsResumed = {
+                    settingsViewModel.refreshSystemVpnSettingsAvailability()
+                    adapteSettingsState.refreshFromStorage()
                 },
                 onApplyPendingChanges = ::applyPendingSettingsChanges,
             )
@@ -283,6 +271,7 @@ open class MainActivity : HelperBaseComponentActivity() {
 
     private fun handleFabAction() {
         if (mainViewModel.uiState.value.isRunning) {
+            SettingsChangeManager.consumeRestartService()
             LauncherManager.stopService(this)
         } else {
             requestServiceStart()

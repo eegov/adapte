@@ -69,6 +69,8 @@ internal data class ServerFact(@param:StringRes val label: Int, val value: Strin
  */
 internal fun MainUiState.playerServer(phase: PlayerPhase): String? = when {
     phase == PlayerPhase.LOADING || phase == PlayerPhase.NO_SERVERS || phase == PlayerPhase.NOT_SELECTED -> null
+    phase == PlayerPhase.CONNECTING -> selectedGuid?.ifEmpty { null }
+        ?: activeProfile?.guid?.takeUnless { activeProfile.missing || it.isEmpty() }
     activeProfile != null -> activeProfile.guid.takeUnless { activeProfile.missing || it.isEmpty() }
     isRunning -> null
     else -> selectedGuid?.ifEmpty { null }

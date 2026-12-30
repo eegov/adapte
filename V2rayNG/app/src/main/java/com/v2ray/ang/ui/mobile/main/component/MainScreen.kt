@@ -102,11 +102,11 @@ internal fun shouldShowFloatingCapsule(tab: MainTab, phase: PlayerPhase): Boolea
     tab != MainTab.TRAFFIC && phase != PlayerPhase.NO_SERVERS && phase != PlayerPhase.LOADING
 
 internal data class EmbeddedSettingsHost(
-    val state: AdapteSettingsState,
+    val stateProvider: () -> AdapteSettingsState,
     val isLoading: Boolean,
     val systemVpnSettingsAvailable: Boolean,
     val external: SettingsExternalActions,
-    val onSettingsTabOpened: () -> Unit,
+    val onSettingsResumed: suspend () -> Unit,
     val onApplyPendingChanges: () -> Unit,
 )
 
@@ -141,8 +141,6 @@ internal fun MainScreen(
         if (next == MainTab.SERVERS && revealOnServers) {
             mainViewModel.onAppOpened()
             revealOnServers = false
-        } else if (next == MainTab.SETTINGS) {
-            settingsHost?.onSettingsTabOpened?.invoke()
         }
     }
 
@@ -157,7 +155,12 @@ internal fun MainScreen(
         mainViewModel.setMainVisible(visible)
         onStopOrDispose {
             started = false
-            if (activity?.isChangingConfigurations != true) mainViewModel.setMainVisible(false)
+            if (activity?.isChangingConfigurations != true) {
+                if (currentTab == MainTab.SETTINGS) {
+                    settingsHost?.onApplyPendingChanges?.invoke()
+                }
+                mainViewModel.setMainVisible(false)
+            }
         }
     }
 
@@ -232,6 +235,13 @@ private fun MainScreenContent(
         }
     }
 
+    LaunchedEffect(lifecycle, selectedTab, settingsHost) {
+        if (selectedTab != MainTab.SETTINGS || settingsHost == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            settingsHost.onSettingsResumed()
+        }
+    }
+
     val player = rememberPlayerState(
         mainViewModel = mainViewModel,
         uiState = uiState,
@@ -245,8 +255,6 @@ private fun MainScreenContent(
     } else {
         0.dp
     }
-
-    NotificationBottomInsetEffect(if (capsuleVisible) 164.dp else 88.dp)
 
     val scope = rememberCoroutineScope()
     val tabStates = rememberSaveableStateHolder()
@@ -297,6 +305,8 @@ private fun MainScreenContent(
         }
         return
     }
+
+    NotificationBottomInsetEffect(if (capsuleVisible) 88.dp + capsuleBottomPadding else 88.dp)
 
     Themed {
         if (showAdd) {
@@ -431,9 +441,10 @@ private fun MainScreenContent(
 
                             MainTab.SETTINGS -> {
                                 if (settingsHost != null) {
+                                    val settingsState = remember(settingsHost) { settingsHost.stateProvider() }
                                     Themed {
                                         AdapteSettingsScreen(
-                                            state = settingsHost.state,
+                                            state = settingsState,
                                             isLoading = settingsHost.isLoading,
                                             systemVpnSettingsAvailable = settingsHost.systemVpnSettingsAvailable,
                                             external = settingsHost.external,

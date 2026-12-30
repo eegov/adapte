@@ -96,7 +96,7 @@ If a selected chain lacks a server, Adapté explains why it cannot start the VPN
 
 **Server list.** The **Servers** tab opens directly with a branded header (`Test latencies`, `Search`, `More`), compact subscription chips with server counts and a **+** button to add a subscription or server from the clipboard, a QR code, a file or **Create manually**. Above the list, a sort bar offers **Default**, **Latency**, **Name** and **Country** sorting with direction toggle plus a **Reorder / Save** toggle for manual drag-and-drop order. Non-default sort modes reorder the view without altering saved group order. Each server row shows a round flag, name, color-coded protocol/transport/security and latency (with a three-dot wave indicator while testing). Tap a server when the VPN is off to select it without starting the tunnel; tap another server while the VPN is on to switch directly without a toast banner. Tapping the running server selects it without restarting the VPN. Tap **⋮** on a row or long press it to open its card (test single server, share, edit or delete).
 
-Each server shows its protocol, transport and security, for example `VLESS / XHTTP / REALITY`. Plain TCP and transport names that repeat the protocol are omitted. The `insecure` marker means the server certificate isn't verified. Custom JSON profiles show the protocol inside the configuration. Long names wrap to two lines.
+Each server shows its protocol, transport and security, for example `VLESS / XHTTP / REALITY`. Plain TCP and transport names that repeat the protocol are omitted. The `insecure` marker means the server certificate isn't verified. Custom JSON profiles show the protocol inside the configuration. Long names truncate with an ellipsis.
 
 **Manual switching.** Choosing another server keeps the VPN tunnel up as long as its settings stay the same. Connections may pause while Xray restarts. If the new server fails to start, Adapté shows an error and tries to restore the previous one. If that fails too, the VPN turns off. Changing tunnel settings such as the VPN DNS list creates a new tunnel. **More → Restart service** restarts the whole service.
 
@@ -108,7 +108,7 @@ While the app is open, starting the VPN or switching automatically leaves the li
 
 **Diagnostics** opens from **Settings** or from the **Traffic** tab's **Journal** row. The top of the screen explains why the server changed during the current VPN session: the time, the new server and the reason. Tap a change to see its measurements and the log entries before it. Auto checks, Server tests and the app log are below.
 
-Select a subscription in **Server tests**. The latency test on the **Servers** tab respects search filters, and the report flags partial samples. A separate whole-group test preserves saved latencies and keeps results in memory until the next test. Tap a category to filter rows.
+Select a subscription in **Server tests**. The latency test on the **Servers** tab respects search filters, and the report flags partial samples. Tap a category to filter rows.
 
 The report shows faster servers first after a test. In the server list, switching the sort bar back to **Default** restores the saved group order.
 

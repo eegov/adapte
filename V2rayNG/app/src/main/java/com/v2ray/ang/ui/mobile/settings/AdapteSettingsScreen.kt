@@ -8,6 +8,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -222,6 +223,11 @@ fun AdapteSettingsScreen(
             ?.let { stringResource(R.string.settings_core_version, it) }
         SettingsPageId.Observatory -> stringResource(R.string.settings_obs_note)
         else -> null
+    }
+    LaunchedEffect(currentPage) {
+        if (currentPage == SettingsPageId.Core) {
+            state.loadCoreVersion()
+        }
     }
 
     pageStates.SaveableStateProvider(currentPage.name) {

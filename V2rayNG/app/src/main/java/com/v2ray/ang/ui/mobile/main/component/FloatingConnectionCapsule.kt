@@ -189,7 +189,7 @@ internal fun FloatingConnectionCapsule(
                         onClick = onOpenTraffic,
                         onLongClick = onLocateServer,
                     )
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                    .padding(horizontal = 5.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -251,7 +251,7 @@ internal fun FloatingConnectionCapsule(
                             .size(44.dp)
                             .pressFeedback(pressedScale = 0.92f)
                             .clip(CircleShape)
-                            .clickable(role = Role.Button, onClickLabel = modeDesc) {
+                            .clickable(role = Role.Button) {
                                 onAction(modeActionFor(mode))
                             }
                             .semantics { contentDescription = modeDesc },
@@ -287,7 +287,7 @@ internal fun FloatingConnectionCapsule(
                         .size(44.dp)
                         .pressFeedback(pressedScale = 0.92f)
                         .clip(powerShape)
-                        .clickable(role = Role.Button, onClickLabel = powerDesc) {
+                        .clickable(role = Role.Button) {
                             when (state.phase) {
                                 PlayerPhase.CONNECTING -> onAction(MainAction.CancelConnecting)
                                 PlayerPhase.NOT_SELECTED -> onChooseServer()

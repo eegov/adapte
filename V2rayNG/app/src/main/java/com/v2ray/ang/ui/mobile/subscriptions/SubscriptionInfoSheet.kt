@@ -104,11 +104,11 @@ internal fun SubscriptionCompactStrip(
     info: FormattedSubscriptionInfo,
     onOpenInfo: () -> Unit,
     onRefresh: () -> Unit,
-    refreshEnabled: Boolean = true,
     modifier: Modifier = Modifier,
+    hasUnreadAnnouncement: Boolean = info.announcement != null,
+    refreshEnabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val hasAnnouncement = info.announcement != null
     val summaryLeft = info.trafficText ?: if (info.expiryText == null) stringResource(R.string.sub_from_provider) else null
 
     Surface(
@@ -142,6 +142,7 @@ internal fun SubscriptionCompactStrip(
                             color = scheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         )
                     }
@@ -167,21 +168,21 @@ internal fun SubscriptionCompactStrip(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = onOpenInfo,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_info_24dp),
                             contentDescription = stringResource(
-                                if (hasAnnouncement) R.string.sub_new_announcement else R.string.sub_info_details
+                                if (hasUnreadAnnouncement) R.string.sub_new_announcement else R.string.sub_info_details
                             ),
-                            tint = if (hasAnnouncement) scheme.primary else scheme.onSurfaceVariant,
+                            tint = if (hasUnreadAnnouncement) scheme.primary else scheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
                         )
                     }
                     IconButton(
                         onClick = onRefresh,
                         enabled = refreshEnabled,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_refresh_24dp),
