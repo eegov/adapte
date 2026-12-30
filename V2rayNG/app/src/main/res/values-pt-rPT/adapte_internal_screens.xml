@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_enable_toggle">Escolher aplicações</string>
+    <string name="apps_mode_bypass">Ignorar VPN</string>
+    <string name="apps_mode_proxy">Via VPN</string>
+    <string name="apps_changed_banner">Lista de aplicações alterada</string>
+    <string name="apps_empty_search">Nenhuma aplicação encontrada</string>
+    <string name="vpn_apply_now">Aplicar</string>
+    <string name="routing_changed_banner">Regras alteradas</string>
+    <string name="routing_everything_else">Todo o resto</string>
+    <string name="routing_outbound_proxy">Via VPN</string>
+    <string name="routing_outbound_direct">Direto</string>
+    <string name="routing_outbound_block">Bloquear</string>
+    <string name="routing_presets_title">Predefinições</string>
+    <string name="routing_rule_direction">Ação</string>
+    <string name="routing_rule_domains">Domínios</string>
+    <string name="routing_rule_ips">Endereços IP</string>
+    <string name="routing_rule_ports">Portas</string>
+    <string name="routing_rule_network">Rede</string>
+    <string name="routing_rule_protocols">Protocolos</string>
+    <string name="routing_rule_apps">Aplicações</string>
+    <string name="routing_rule_locked_short">Manter ao importar</string>
+    <string name="routing_rule_delete">Eliminar regra</string>
+    <string name="routing_rule_custom_server">Escolher servidor…</string>
+    <string name="routing_rule_any">Qualquer</string>
+    <string name="routing_network_any">Qualquer</string>
+    <string name="assets_update_files">Atualizar ficheiros</string>
+    <string name="assets_updating">A atualizar…</string>
+    <string name="assets_add_url">Adicionar por ligação</string>
+    <string name="assets_choose_file">Escolher ficheiro</string>
+    <string name="assets_scan_qr">Ler código QR</string>
+    <string name="assets_source_title">Fonte dos ficheiros geo</string>
+    <string name="assets_delete_source">Eliminar fonte</string>
+</resources>

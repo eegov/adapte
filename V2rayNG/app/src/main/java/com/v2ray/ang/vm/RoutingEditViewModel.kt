@@ -6,6 +6,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.RulesetItem
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
@@ -69,7 +70,12 @@ class RoutingEditViewModel(application: Application) : BaseViewModel(application
         if (isLoading.value) return
         launchLoading {
             try {
-                if (!withContext(Dispatchers.IO) { write() }) {
+                val written = withContext(Dispatchers.IO) {
+                    write().also { ok ->
+                        if (ok) SettingsChangeManager.makeRestartService()
+                    }
+                }
+                if (!written) {
                     LogUtil.w(AppConfig.TAG, "Failed to persist routing rule (ruleId=$id, action=${event.javaClass.simpleName})")
                     toastError(R.string.toast_failure)
                     return@launchLoading
@@ -85,14 +91,29 @@ class RoutingEditViewModel(application: Application) : BaseViewModel(application
         }
     }
 
-    fun saveRuleset(position: Int, rulesetItem: RulesetItem) {
-        if (rulesetItem.remarks.isNullOrEmpty()) {
-            return
+    internal fun saveRulesetSync(position: Int, rulesetItem: RulesetItem): Boolean {
+        if (rulesetItem.remarks.isNullOrBlank()) {
+            return false
         }
         if (position < 0 && rulesetItem.id.isEmpty()) {
             rulesetItem.id = UUID.randomUUID().toString()
         }
         SettingsManager.saveRoutingRuleset(position, rulesetItem)
+        SettingsChangeManager.makeRestartService()
+        return true
+    }
+
+    internal fun deleteRulesetSync(position: Int): Boolean {
+        if (position < 0) return false
+        SettingsManager.removeRoutingRuleset(position)
+        SettingsChangeManager.makeRestartService()
+        return true
+    }
+
+    fun saveRuleset(position: Int, rulesetItem: RulesetItem) {
+        if (!saveRulesetSync(position, rulesetItem)) {
+            return
+        }
         toastSuccess(R.string.toast_success)
         viewModelScope.launch {
             _viewModelEvent.send(RoutingEditViewModelEvent.SaveSuccess)
@@ -102,8 +123,9 @@ class RoutingEditViewModel(application: Application) : BaseViewModel(application
     fun deleteRuleset(position: Int) {
         if (position >= 0) {
             viewModelScope.launch(Dispatchers.IO) {
-                SettingsManager.removeRoutingRuleset(position)
-                _viewModelEvent.send(RoutingEditViewModelEvent.DeleteSuccess)
+                if (deleteRulesetSync(position)) {
+                    _viewModelEvent.send(RoutingEditViewModelEvent.DeleteSuccess)
+                }
             }
         }
     }

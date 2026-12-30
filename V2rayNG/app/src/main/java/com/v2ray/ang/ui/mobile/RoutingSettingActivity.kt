@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.mobile
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -52,8 +53,11 @@ import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.SettingsListItem
+import com.v2ray.ang.ui.mobile.compose.applyPendingVpnRestart
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
+import com.v2ray.ang.ui.mobile.compose.rememberCanApplyVpnRestart
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
+import com.v2ray.ang.ui.mobile.routing.AdapteRoutingSettingScreen
 import com.v2ray.ang.vm.RoutingSettingsViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -78,6 +82,12 @@ class RoutingSettingActivity : BaseComponentActivity() {
     private val qrScanner = registerForActivityResult(QRCodeScanContract()) { text ->
         if (text != null) viewModel.importRulesets(text)
     }
+    private val editRuleLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                viewModel.markPendingChanges()
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,18 +95,25 @@ class RoutingSettingActivity : BaseComponentActivity() {
 
     @Composable
     override fun ScreenContent() {
-        RoutingSettingScreen(
+        val hasPendingChanges by viewModel.hasPendingChanges.collectAsStateWithLifecycle()
+        val canApplyRestart = rememberCanApplyVpnRestart()
+        AdapteRoutingSettingScreen(
             viewModel = viewModel,
+            showApplyBanner = hasPendingChanges && canApplyRestart,
             onBackClick = { finish() },
-            onAddRule = { startActivity(Intent(this, RoutingEditActivity::class.java)) },
+            onApplyRestart = {
+                val generation = viewModel.currentChangeGeneration()
+                applyPendingVpnRestart(this) { viewModel.clearPendingChangesIfUnchanged(generation) }
+            },
+            onAddRule = { editRuleLauncher.launch(Intent(this, RoutingEditActivity::class.java)) },
             onEditRule = { position ->
-                startActivity(Intent(this, RoutingEditActivity::class.java).putExtra("position", position))
+                editRuleLauncher.launch(Intent(this, RoutingEditActivity::class.java).putExtra("position", position))
             },
             onDomainStrategySelected = { value -> viewModel.setDomainStrategy(value) },
             onImportPredefined = { type -> viewModel.importPredefined(type) },
             onImportClipboard = { viewModel.importFromClipboard() },
             onImportQRcode = { qrScanner.launch(Unit) },
-            onExportClipboard = { viewModel.exportToClipboard() }
+            onExportClipboard = { viewModel.exportToClipboard() },
         )
     }
 

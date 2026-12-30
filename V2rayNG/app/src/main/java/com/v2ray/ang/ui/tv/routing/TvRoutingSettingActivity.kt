@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.tv.routing
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
@@ -33,6 +34,7 @@ class TvRoutingSettingActivity : BaseComponentActivity() {
 
     @Composable
     override fun ScreenContent() {
+        BackHandler { finishAfterEdits() }
         val rules by viewModel.rulesetsFlow.collectAsStateWithLifecycle()
         val loading by viewModel.isLoading.collectAsStateWithLifecycle()
         val strategy by viewModel.domainStrategy.collectAsStateWithLifecycle()
@@ -41,7 +43,7 @@ class TvRoutingSettingActivity : BaseComponentActivity() {
 
     private fun dispatch(action: TvRoutingListAction) {
         when (action) {
-            TvRoutingListAction.Back -> finish()
+            TvRoutingListAction.Back -> finishAfterEdits()
             TvRoutingListAction.Add -> afterEdits { openEditor(null) }
             is TvRoutingListAction.Edit -> afterEdits { openEditor(action.id) }
             is TvRoutingListAction.Enable -> viewModel.setRuleEnabled(action.id, action.enabled)
@@ -52,6 +54,13 @@ class TvRoutingSettingActivity : BaseComponentActivity() {
             TvRoutingListAction.ImportClipboard -> afterEdits { viewModel.importFromClipboard() }
             TvRoutingListAction.ExportClipboard -> afterEdits { viewModel.exportToClipboard() }
             TvRoutingListAction.ImportQrCode -> afterEdits { qrScanner.launch(Unit) }
+        }
+    }
+
+    private fun finishAfterEdits() {
+        lifecycleScope.launch {
+            viewModel.awaitRuleEdits()
+            if (!isFinishing) finish()
         }
     }
 

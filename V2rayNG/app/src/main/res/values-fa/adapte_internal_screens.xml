@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_enable_toggle">انتخاب برنامه‌ها</string>
+    <string name="apps_mode_bypass">بدون VPN</string>
+    <string name="apps_mode_proxy">از طریق VPN</string>
+    <string name="apps_changed_banner">فهرست برنامه‌ها تغییر کرد</string>
+    <string name="apps_empty_search">برنامه‌ای یافت نشد</string>
+    <string name="vpn_apply_now">اعمال</string>
+    <string name="routing_changed_banner">قوانین تغییر کرد</string>
+    <string name="routing_everything_else">بقیه موارد</string>
+    <string name="routing_outbound_proxy">از طریق VPN</string>
+    <string name="routing_outbound_direct">مستقیم</string>
+    <string name="routing_outbound_block">مسدود</string>
+    <string name="routing_presets_title">مجموعه‌های آماده</string>
+    <string name="routing_rule_direction">اقدام</string>
+    <string name="routing_rule_domains">دامنه‌ها</string>
+    <string name="routing_rule_ips">نشانی‌های IP</string>
+    <string name="routing_rule_ports">پورت‌ها</string>
+    <string name="routing_rule_network">شبکه</string>
+    <string name="routing_rule_protocols">پروتکل‌ها</string>
+    <string name="routing_rule_apps">برنامه‌ها</string>
+    <string name="routing_rule_locked_short">حفظ هنگام وارد کردن</string>
+    <string name="routing_rule_delete">حذف قانون</string>
+    <string name="routing_rule_custom_server">انتخاب سرور…</string>
+    <string name="routing_rule_any">همه</string>
+    <string name="routing_network_any">همه</string>
+    <string name="assets_update_files">به‌روزرسانی فایل‌ها</string>
+    <string name="assets_updating">در حال به‌روزرسانی…</string>
+    <string name="assets_add_url">افزودن با پیوند</string>
+    <string name="assets_choose_file">انتخاب فایل</string>
+    <string name="assets_scan_qr">اسکن کد QR</string>
+    <string name="assets_source_title">منبع فایل‌های جغرافیایی</string>
+    <string name="assets_delete_source">حذف منبع</string>
+</resources>

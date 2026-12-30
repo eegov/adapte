@@ -27,6 +27,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.ui.mobile.assets.AdapteUserAssetUrlScreen
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
@@ -90,13 +91,13 @@ class UserAssetUrlActivity : BaseComponentActivity() {
 
     @Composable
     override fun ScreenContent() {
-        UserAssetUrlScreen(
+        AdapteUserAssetUrlScreen(
             editAssetId = editAssetId,
             initialRemarks = initialRemarks,
             initialUrl = initialUrl,
             onBackClick = { finish() },
             onSave = { r, u -> viewModel.saveAssetUrl(editAssetId, r, u) },
-            onDelete = { viewModel.deleteAssetUrl(editAssetId) }
+            onDelete = { viewModel.deleteAssetUrl(editAssetId) },
         )
     }
 }

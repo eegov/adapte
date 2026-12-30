@@ -48,6 +48,24 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     )
     val bypassApps: StateFlow<Boolean> = _bypassApps.asStateFlow()
 
+    private val _hasPendingChanges = MutableStateFlow(false)
+    val hasPendingChanges: StateFlow<Boolean> = _hasPendingChanges.asStateFlow()
+    private var changeGeneration: Long = 0L
+
+    fun currentChangeGeneration(): Long = changeGeneration
+
+    fun clearPendingChangesIfUnchanged(expectedGeneration: Long): Boolean {
+        if (changeGeneration != expectedGeneration) return false
+        _hasPendingChanges.value = false
+        return true
+    }
+
+    private fun markRestartRequired() {
+        SettingsChangeManager.makeRestartService()
+        changeGeneration++
+        _hasPendingChanges.value = true
+    }
+
     // Cached full list for filtering
     private var appsAll: List<AppInfo>? = null
     private var currentQuery = ""
@@ -62,7 +80,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             currentSelection + packageName
         }
         replaceBlacklist(newSelection)
-        SettingsChangeManager.makeRestartService()
+        markRestartRequired()
     }
 
     private fun loadBlacklist(): Set<String> {
@@ -92,7 +110,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             return
         }
         state.value = enabled
-        SettingsChangeManager.makeRestartService()
+        markRestartRequired()
     }
 
     // Load and filter apps
@@ -268,7 +286,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
 
     private fun enablePerAppProxyAndRestart() {
         if (_perAppProxyEnabled.value) {
-            SettingsChangeManager.makeRestartService()
+            markRestartRequired()
         } else {
             setPerAppProxyEnabled(true)
         }

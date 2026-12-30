@@ -11,6 +11,7 @@ import com.v2ray.ang.dto.entities.ensureUniqueIds
 import com.v2ray.ang.enums.RoutingType
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
@@ -43,14 +44,41 @@ class RoutingSettingsViewModel(application: Application) : BaseViewModel(applica
     private val _domainStrategy = MutableStateFlow(loadDomainStrategy())
     val domainStrategy: StateFlow<String> = _domainStrategy.asStateFlow()
 
+    private val _hasPendingChanges = MutableStateFlow(false)
+    val hasPendingChanges: StateFlow<Boolean> = _hasPendingChanges.asStateFlow()
+    private var changeGeneration: Long = 0L
+
+    fun currentChangeGeneration(): Long = changeGeneration
+
+    fun markPendingChanges() {
+        changeGeneration++
+        _hasPendingChanges.value = true
+    }
+
+    fun clearPendingChangesIfUnchanged(expectedGeneration: Long): Boolean {
+        if (changeGeneration != expectedGeneration) return false
+        _hasPendingChanges.value = false
+        return true
+    }
+
+    private fun markRestartRequired() {
+        SettingsChangeManager.makeRestartService()
+        markPendingChanges()
+    }
+
     private fun loadDomainStrategy(): String {
         val strategies = localizedContext.resources.getStringArray(R.array.routing_domain_strategy)
         return MmkvManager.decodeSettingsString(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY) ?: strategies.first()
     }
 
     fun setDomainStrategy(value: String) {
-        MmkvManager.encodeSettings(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY, value)
+        if (_domainStrategy.value == value) return
+        if (!MmkvManager.encodeSettings(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY, value)) {
+            toastError(R.string.toast_failure)
+            return
+        }
         _domainStrategy.value = value
+        markRestartRequired()
     }
 
     fun getAll(): List<RulesetItem> = rulesets.toList()
@@ -111,9 +139,16 @@ class RoutingSettingsViewModel(application: Application) : BaseViewModel(applica
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val saved = withContext(NonCancellable) {
-                    ruleStorage.withLock { withContext(Dispatchers.IO) { MmkvManager.encodeRoutingRulesets(snapshot) } }
+                    ruleStorage.withLock {
+                        withContext(Dispatchers.IO) {
+                            MmkvManager.encodeRoutingRulesets(snapshot).also { ok ->
+                                if (ok) SettingsChangeManager.makeRestartService()
+                            }
+                        }
+                    }
                 }
                 check(saved) { "Routing rule storage rejected the write" }
+                markPendingChanges()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -126,16 +161,32 @@ class RoutingSettingsViewModel(application: Application) : BaseViewModel(applica
 
     fun update(position: Int, item: RulesetItem) {
         if (!isLoading.value && position in rulesets.indices) {
+            if (rulesets[position] == item) return
             rulesets[position] = item
             SettingsManager.saveRoutingRuleset(position, item)
             _rulesetsFlow.value = rulesets.toList()
+            markRestartRequired()
         }
     }
 
     fun move(fromPosition: Int, toPosition: Int) {
         if (!isLoading.value && rulesets.moveItem(fromPosition, toPosition)) {
-            MmkvManager.encodeRoutingRulesets(rulesets)
+            if (!MmkvManager.encodeRoutingRulesets(rulesets)) {
+                toastError(R.string.toast_failure)
+                reload()
+                return
+            }
             _rulesetsFlow.value = rulesets.toList()
+            markRestartRequired()
+        }
+    }
+
+    fun moveById(fromId: String, toId: String) {
+        if (isLoading.value) return
+        val fromIndex = rulesets.indexOfFirst { it.id == fromId }
+        val toIndex = rulesets.indexOfFirst { it.id == toId }
+        if (fromIndex >= 0 && toIndex >= 0) {
+            move(fromIndex, toIndex)
         }
     }
 
@@ -144,7 +195,9 @@ class RoutingSettingsViewModel(application: Application) : BaseViewModel(applica
         launchLoading {
             try {
                 val saved = withContext(Dispatchers.IO) {
-                    SettingsManager.resetRoutingRulesetsFromPresets(app, type)
+                    SettingsManager.resetRoutingRulesetsFromPresets(app, type)?.also {
+                        SettingsChangeManager.makeRestartService()
+                    }
                 }
                 finishImport(saved)
             } catch (e: CancellationException) {
@@ -209,7 +262,9 @@ class RoutingSettingsViewModel(application: Application) : BaseViewModel(applica
 
                 // A blocking download can finish after the user leaves Routing Settings.
                 ensureActive()
-                SettingsManager.resetRoutingRulesets(realContent)
+                SettingsManager.resetRoutingRulesets(realContent)?.also {
+                    SettingsChangeManager.makeRestartService()
+                }
             }
 
             finishImport(result)
@@ -222,6 +277,7 @@ class RoutingSettingsViewModel(application: Application) : BaseViewModel(applica
             return
         }
         replaceRules(saved)
+        markRestartRequired()
         toastSuccess(R.string.toast_success)
     }
 }

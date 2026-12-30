@@ -53,6 +53,7 @@ import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.ServerSelectListDialog
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
+import com.v2ray.ang.ui.mobile.routing.AdapteRoutingEditScreen
 import com.v2ray.ang.vm.RoutingEditViewModel
 import kotlinx.coroutines.launch
 
@@ -89,6 +90,7 @@ class RoutingEditActivity : BaseComponentActivity() {
                     when (event) {
                         is RoutingEditViewModel.RoutingEditViewModelEvent.SaveSuccess,
                         is RoutingEditViewModel.RoutingEditViewModelEvent.DeleteSuccess -> {
+                            setResult(RESULT_OK)
                             finish()
                         }
                     }
@@ -99,14 +101,14 @@ class RoutingEditActivity : BaseComponentActivity() {
 
     @Composable
     override fun ScreenContent() {
-        RoutingEditScreen(
+        AdapteRoutingEditScreen(
             position = position,
             initial = initial,
             outboundSuggestions = outboundSuggestions,
             canUseProcess = canUseProcess,
             onBackClick = { finish() },
             onSave = { ruleset -> viewModel.saveRuleset(position, ruleset) },
-            onDelete = { viewModel.deleteRuleset(position) }
+            onDelete = { viewModel.deleteRuleset(position) },
         )
     }
 }
