@@ -64,7 +64,7 @@ class SettingsKeyParityTest {
                 .toSet()
         }
 
-        for (name in listOf("adapte_settings.xml", "adapte_screens.xml")) {
+        for (name in listOf("adapte_settings.xml", "adapte_screens.xml", "adapte_nav.xml")) {
             val baseFile = File(resDir, "values/$name")
             assertTrue(baseFile.isFile, "Missing base values/$name")
             val baseKeys = extractNames(baseFile)

@@ -1,6 +1,8 @@
 package com.v2ray.ang.ui.mobile.compose
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
@@ -88,6 +90,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -126,6 +129,9 @@ fun AdaptePageScaffold(
     modifier: Modifier = Modifier,
     note: String? = null,
     isLoading: Boolean = false,
+    showBack: Boolean = true,
+    bottomPadding: Dp = 0.dp,
+    includeNavigationBarsInset: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
     headerExtra: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -141,7 +147,13 @@ fun AdaptePageScaffold(
                 .background(MaterialTheme.colorScheme.surface)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
         ) {
-            AdaptePageHeader(onBackClick = onBackClick, isLoading = isLoading, actions = actions)
+            AdaptePageHeader(
+                onBackClick = onBackClick,
+                isLoading = isLoading,
+                showBack = showBack,
+                title = if (!showBack) title else null,
+                actions = actions,
+            )
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -150,10 +162,12 @@ fun AdaptePageScaffold(
                     .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp),
             ) {
-                PageTitle(
-                    text = title,
-                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
-                )
+                if (showBack) {
+                    PageTitle(
+                        text = title,
+                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
+                    )
+                }
                 if (!note.isNullOrEmpty()) {
                     Text(
                         text = note,
@@ -165,23 +179,27 @@ fun AdaptePageScaffold(
                 }
                 headerExtra?.invoke()
                 content()
-                Spacer(modifier = Modifier.height(40.dp))
-                Spacer(
-                    modifier = Modifier.windowInsetsBottomHeight(
-                        WindowInsets.navigationBars.union(WindowInsets.ime)
+                Spacer(modifier = Modifier.height(40.dp + bottomPadding))
+                if (includeNavigationBarsInset) {
+                    Spacer(
+                        modifier = Modifier.windowInsetsBottomHeight(
+                            WindowInsets.navigationBars.union(WindowInsets.ime)
+                        )
                     )
-                )
+                }
             }
         }
     }
 }
 
-/** Back button, page actions and the loading line. Shared by the scrolling and the lazy page. */
+/** Back button (or root title in embedded tab mode), page actions and the loading line. */
 @Composable
 internal fun AdaptePageHeader(
     onBackClick: () -> Unit,
     isLoading: Boolean,
     actions: @Composable RowScope.() -> Unit,
+    showBack: Boolean = true,
+    title: String? = null,
 ) {
     Column {
         Row(
@@ -191,12 +209,30 @@ internal fun AdaptePageHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            IconButton(onClick = onBackClick, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_chevron_left_24dp),
-                    contentDescription = stringResource(R.string.acc_back),
-                    tint = MaterialTheme.colorScheme.onSurface,
+            if (showBack) {
+                IconButton(onClick = onBackClick, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_chevron_left_24dp),
+                        contentDescription = stringResource(R.string.acc_back),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            } else if (!title.isNullOrEmpty()) {
+                Text(
+                    text = title,
+                    fontSize = 22.sp,
+                    lineHeight = 28.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp, end = 8.dp)
+                        .semantics { heading() },
                 )
+            } else {
+                Spacer(modifier = Modifier.size(48.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically, content = actions)
         }
@@ -209,6 +245,84 @@ internal fun AdaptePageHeader(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.primary,
             )
+        }
+    }
+}
+
+/**
+ * Connected segmented pill toggle (Metrolist Statistics / Adapté 1.1 style).
+ * Outer corners are rounded to 20 dp, inner edges to 6 dp, and the active option morphs into a full pill.
+ */
+@Composable
+fun <T> AdapteSegmentedToggle(
+    options: List<Pair<T, String>>,
+    selectedValue: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    if (options.isEmpty()) return
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(ROW_GAP),
+    ) {
+        options.forEachIndexed { index, (value, label) ->
+            val isSelected = value == selectedValue
+            val startRadius by animateDpAsState(
+                targetValue = if (isSelected) 24.dp else if (index == 0) 20.dp else ROW_INNER_RADIUS,
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                label = "SegStartRadius",
+            )
+            val endRadius by animateDpAsState(
+                targetValue = if (isSelected) 24.dp else if (index == options.lastIndex) 20.dp else ROW_INNER_RADIUS,
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                label = "SegEndRadius",
+            )
+            val containerColor by animateColorAsState(
+                targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                label = "SegBg",
+            )
+            val contentColor by animateColorAsState(
+                targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                label = "SegFg",
+            )
+            val shape = RoundedCornerShape(
+                topStart = startRadius.coerceAtLeast(0.dp),
+                bottomStart = startRadius.coerceAtLeast(0.dp),
+                topEnd = endRadius.coerceAtLeast(0.dp),
+                bottomEnd = endRadius.coerceAtLeast(0.dp),
+            )
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(shape)
+                    .clickable(
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { if (!isSelected) onSelect(value) },
+                    )
+                    .semantics { selected = isSelected },
+                shape = shape,
+                color = containerColor.copy(alpha = if (enabled) 1f else DISABLED_ALPHA),
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = contentColor.copy(alpha = if (enabled) 1f else DISABLED_ALPHA),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

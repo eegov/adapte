@@ -18,6 +18,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -198,10 +199,12 @@ fun AppTheme(
         }
     }
 
+    val notificationBottomOffset = remember { mutableStateOf(DefaultNotificationBottomOffset) }
     CompositionLocalProvider(
         LocalDarkTheme provides darkTheme,
         LocalLiveColors provides liveColors,
-        LocalAppNotification provides AppNotificationManager
+        LocalAppNotification provides AppNotificationManager,
+        LocalNotificationBottomOffset provides notificationBottomOffset
     ) {
         MaterialTheme(
             colorScheme = if (steady) remember(darkTheme, dynamicColor) { colorScheme } else colorScheme,

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_traffic">حركة البيانات</string>
+    <string name="capsule_open_traffic">فتح تبويب حركة البيانات</string>
+    <string name="traffic_session_total">الجلسة: %1$s</string>
+    <string name="traffic_speed_unavailable">السرعة غير متاحة</string>
+    <string name="traffic_turn_on_hint">شغّل VPN لعرض Proxy وDirect.</string>
+    <string name="traffic_searching_hint">جارٍ البحث عن خادم يعمل</string>
+    <string name="traffic_no_data">لا يوجد نقل بيانات</string>
+    <string name="traffic_no_data_hint">اضغط على البحث عن بديل أو اختر خادماً آخر.</string>
+    <string name="traffic_proxy_session">Proxy في هذه الجلسة</string>
+    <string name="traffic_direct_session">Direct في هذه الجلسة</string>
+    <string name="traffic_download">التنزيل</string>
+    <string name="traffic_upload">الرفع</string>
+    <string name="traffic_total">الإجمالي</string>
+    <string name="traffic_direct_note">يحسب حركة البيانات الموجهة بقواعد Xray. التطبيقات المستثناة من VPN تتجاوز Xray ولا تُحسب هنا.</string>
+    <string name="traffic_events_section">الأحداث</string>
+    <string name="traffic_events_empty">لا توجد تبديلات تلقائية بعد</string>
+    <string name="traffic_journal">السجل</string>
+</resources>

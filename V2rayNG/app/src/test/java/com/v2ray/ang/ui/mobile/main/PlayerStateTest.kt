@@ -83,6 +83,21 @@ class PlayerStateTest {
     }
 
     @Test
+    fun connectingToAnotherServerShowsTargetNameAndFlagWhenGuidMatches() {
+        val target = PlayerProfile("Helsinki 02", hasServers = true, exitCountry = "FI", guid = "srv-3")
+        val switching = running.copy(selectedGuid = "srv-3", isConnecting = true)
+        val resolved = resolve(switching, profile = target)
+        assertEquals(PlayerPhase.CONNECTING, resolved.phase)
+        assertEquals("Helsinki 02", resolved.name)
+        assertEquals("FI", resolved.flagCode)
+
+        // A stale profile from a previous selection must not override the active name before IO finishes.
+        val stale = PlayerProfile("Old Server", hasServers = true, exitCountry = "DE", guid = "srv-old")
+        val withStale = resolve(switching, profile = stale)
+        assertEquals("Server 2", withStale.name)
+    }
+
+    @Test
     fun searchIsShownOnlyWhileFailoverActs() {
         assertEquals(PlayerPhase.SEARCHING, resolve(running, tier = tier(TierPhase.SEARCHING)).phase)
         // Between two search rounds the engine waits, but the server is still dead.

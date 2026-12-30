@@ -17,12 +17,10 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -62,18 +60,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -86,23 +79,20 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
-import com.v2ray.ang.dto.entities.ProfileItem
-import com.v2ray.ang.ui.mobile.compose.LiveColors
 import com.v2ray.ang.ui.mobile.compose.LocalLiveColors
-import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.compose.Themed
 import com.v2ray.ang.ui.mobile.compose.live
+import com.v2ray.ang.ui.mobile.compose.liveBackground
 import com.v2ray.ang.ui.mobile.compose.pressFeedback
-import com.v2ray.ang.ui.mobile.compose.ramp
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainUiState
-import com.v2ray.ang.ui.mobile.main.PlayerState
 import com.v2ray.ang.ui.mobile.subscriptions.SubscriptionInfoCard
 import com.v2ray.ang.ui.mobile.subscriptions.SubscriptionInfoSheet
 import com.v2ray.ang.ui.mobile.subscriptions.announcementReadKey
@@ -116,31 +106,28 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private val CAPSULE_MAX = 480.dp
-
 /** Neighbour groups are composed when the first one is ready, so a swipe finds them. */
 private const val NEIGHBOURS_DELAY_MS = 500L
 
 /**
- * All servers by group. It is composed before it is opened, in small steps, and stays composed behind the main screen.
+ * All servers by group on the Servers tab.
  *
- * The list moves by itself only for a locate request, see [MainUiState.locateTarget]. */
+ * The list moves by itself only for a locate request, see [MainUiState.locateTarget].
+ */
 @Composable
 internal fun ServerListScreen(
     mainViewModel: MainViewModel,
     uiState: MainUiState,
-    player: PlayerState,
     isLoading: Boolean,
     open: Boolean,
-    sheet: ListSheetState,
     showSearch: Boolean,
     onShowSearchChange: (Boolean) -> Unit,
     onAdd: () -> Unit,
-    onClose: () -> Unit,
     onDiagnostics: () -> Unit,
     onAction: (MainAction) -> Unit,
-    cardGuid: String?,
-    onCardChange: (String?) -> Unit,
+    cardOpen: Boolean,
+    onServerCard: (String) -> Unit,
+    bottomContentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val groups = uiState.groups
@@ -160,10 +147,6 @@ internal fun ServerListScreen(
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
     var showDelInvalidConfirm by remember { mutableStateOf(false) }
     var showSubscriptionUpdateDialog by remember { mutableStateOf(false) }
-    var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
-        mutableStateOf<ServerDeleteTarget?>(null)
-    }
-    var shareTarget by remember { mutableStateOf<Pair<String, ProfileItem>?>(null) }
     var readAnnouncements by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var infoGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     val formatStrings = rememberSubscriptionFormatStrings()
@@ -174,27 +157,23 @@ internal fun ServerListScreen(
         pageCount = { groups.size.coerceAtLeast(1) }
     )
     var touchingRows by remember { mutableStateOf(false) }
-    // The capsule floats over the lists, so they need its height to scroll clear of it.
-    var capsuleHeightPx by remember { mutableIntStateOf(0) }
 
     val closeSearch = {
         onAction(MainAction.Search(""))
         onShowSearchChange(false)
     }
     LaunchedEffect(open) { if (!open) reordering = false }
-    BackHandler(enabled = open) {
+    BackHandler(enabled = open && (reordering || showSearch)) {
         when {
             reordering -> reordering = false
             showSearch -> closeSearch()
-            else -> onClose()
         }
     }
 
     val target = uiState.locateTarget
     val blocked = touchingRows || showSearch || reordering ||
         showDelAllConfirm || showDelDuplicateConfirm || showDelInvalidConfirm || showSubscriptionUpdateDialog ||
-        showRemoveConfirm != null || cardGuid != null || shareTarget != null || infoGroupId != null ||
-        uiState.shareQRCodeBitmap != null
+        cardOpen || infoGroupId != null || uiState.shareQRCodeBitmap != null
     LaunchedEffect(blocked) {
         if (blocked) mainViewModel.cancelAutoReveal()
     }
@@ -240,38 +219,10 @@ internal fun ServerListScreen(
             showDelInvalidConfirm = showDelInvalidConfirm,
             onDismissDelInvalid = { showDelInvalidConfirm = false },
             onConfirmDelInvalid = { showDelInvalidConfirm = false; onAction(MainAction.RemoveInvalidServers) },
-            showRemoveConfirm = showRemoveConfirm,
-            onDismissRemove = { showRemoveConfirm = null },
-            onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) }
+            showRemoveConfirm = null,
+            onDismissRemove = {},
+            onConfirmRemove = {}
         )
-        // The card of the main screen is shown from here too: this screen is composed behind it.
-        cardGuid?.let { guid ->
-            ServerCardSheet(
-                guid = guid,
-                uiState = uiState,
-                onDismiss = { onCardChange(null) },
-                onAction = onAction,
-                onShare = { profile -> shareTarget = guid to profile },
-                onRemove = { name ->
-                    // The chosen server cannot be removed, so there is nothing to confirm: the refusal comes at once.
-                    if (uiState.confirmRemove && guid != uiState.selectedGuid) showRemoveConfirm = ServerDeleteTarget(guid, name)
-                    else onAction(MainAction.RemoveServer(guid))
-                }
-            )
-        }
-        shareTarget?.let { (guid, profile) ->
-            ShareMethodDialog(
-                guid = guid,
-                profile = profile,
-                more = false,
-                onDismiss = { shareTarget = null },
-                onAction = onAction,
-                onRemove = { _, _ -> }
-            )
-        }
-        uiState.shareQRCodeBitmap?.let {
-            QRCodeDialog(bitmap = it, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
-        }
         if (showSubscriptionUpdateDialog) {
             SubscriptionUpdateDialog(
                 onLoadingStateChanged = { loading -> mainViewModel.setLoading(loading) },
@@ -311,186 +262,179 @@ internal fun ServerListScreen(
             if (!latestState.isRunning && !latestState.isConnecting) latestAction(MainAction.ToggleService)
         }
     }
-    val latestCardChange by rememberUpdatedState(onCardChange)
-    val onServerCard: (String) -> Unit = remember { { guid -> latestCardChange(guid) } }
+    val latestServerCard by rememberUpdatedState(onServerCard)
+    val onRowCard: (String) -> Unit = remember { { guid -> latestServerCard(guid) } }
 
-    Box(modifier.fillMaxSize()) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .liveBackground(colors) { surface }
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+    ) {
         Column(
-            Modifier
-                .fillMaxSize()
-                .listSurface(sheet, colors)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
         ) {
-            Column(
-              Modifier
-                  .onSizeChanged { sheet.headerPx = it.height }
-                  .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    if (reordering) {
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { reordering = false }, Modifier.heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.server_reorder_done), live { primary }, fontSize = 16.sp)
-                        }
-                    } else {
-                        HeaderButton(R.drawable.ic_expand_more_24dp, R.string.player_collapse_list, onClick = onClose)
-                        Spacer(Modifier.weight(1f))
-                        HeaderButton(R.drawable.ic_gauge_24dp, R.string.player_ping_group, uiState.status !is MainStatus.TestProgress) {
-                            onAction(MainAction.TestRealAllServers)
-                        }
-                        HeaderButton(R.drawable.ic_search_24dp, R.string.acc_search) {
-                            if (showSearch) closeSearch() else {
-                                mainViewModel.cancelPendingLocate()
-                                onShowSearchChange(true)
-                            }
-                        }
-                        ServerListMenu(
-                            byLatency = uiState.byLatency,
-                            canTestGroup = !uiState.isTesting && uiState.selectedGroupId.isNotEmpty(),
-                            canReorder = !uiState.byLatency && !showSearch && uiState.selectedGroupId.isNotEmpty(),
-                            onDiagnostics = onDiagnostics,
-                            onTestGroup = { tcp -> mainViewModel.testReport(uiState.selectedGroupId, tcp) },
-                            onToggleLatency = mainViewModel::toggleLatencyOrder,
-                            onReorder = { reordering = true }
-                        ) { action ->
-                            when (action) {
-                                MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
-                                MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
-                                MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
-                                MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
-                                MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                                MainMoreMenuAction.LocateSelected -> {
-                                    onShowSearchChange(false)
-                                    onAction(MainAction.LocateSelectedServer)
-                                }
-                                MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
-                                MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
-                                MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
-                                MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
-                                MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
-                            }
-                        }
+                if (reordering) {
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { reordering = false }, Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.server_reorder_done), live { primary }, fontSize = 16.sp)
                     }
-                }
-                LoadingLine(isLoading)
-                if (showSearch) {
-                    ServerSearchField(uiState.searchQuery) { onAction(MainAction.Search(it)) }
                 } else {
-                    GroupChips(
-                        groups = groups,
-                        selectedIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex.coerceAtLeast(0)),
-                        open = open,
-                        readAnnouncements = readAnnouncements,
-                        onAdd = onAdd,
-                        onEdit = { onAction(MainAction.EditGroup(it)) }
-                    ) { page ->
-                        mainViewModel.cancelPendingLocate()
-                        scope.launch { pagerState.navigateToPageOptimized(targetPage = page) }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_adapte_mark),
+                            tint = live { primary },
+                            contentDescription = null,
+                            modifier = Modifier.size(26.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            color = live { onSurface },
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
-                }
-                (uiState.status as? MainStatus.TestProgress)?.let {
-                    Text(
-                        mainViewModel.formatStatus(it),
-                        modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = live { onSurfaceVariant }
-                    )
-                }
-            }
-            if (groups.isEmpty()) {
-                EmptyGroupText(searching = false)
-                return@Column
-            }
-            if (!pagesReady) return@Column
-            val capsuleHeight = with(LocalDensity.current) { capsuleHeightPx.toDp() }
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize().pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        touchingRows = true
-                        try {
-                            do {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            } while (change.pressed)
-                        } finally {
-                            touchingRows = false
+                    Spacer(Modifier.weight(1f))
+                    HeaderButton(R.drawable.ic_gauge_24dp, R.string.player_ping_group, uiState.status !is MainStatus.TestProgress) {
+                        onAction(MainAction.TestRealAllServers)
+                    }
+                    HeaderButton(R.drawable.ic_search_24dp, R.string.acc_search) {
+                        if (showSearch) closeSearch() else {
+                            mainViewModel.cancelPendingLocate()
+                            onShowSearchChange(true)
                         }
                     }
-                },
-                userScrollEnabled = !reordering,
-                beyondViewportPageCount = if (neighboursReady) 1 else 0,
-                key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
-            ) { page ->
-                val group = groups.getOrNull(page) ?: return@HorizontalPager
-                val groupInfo = remember(group.usageInfo, nowMillis, locale, formatStrings) {
-                    formatSubscriptionInfo(group.usageInfo, nowMillis, locale, formatStrings)
-                }
-                val groupAnnounceKey = groupInfo?.announcement?.let { announcementReadKey(group.id, it) }
-                val announcementRead = groupAnnounceKey == null || groupAnnounceKey in readAnnouncements
-                val headerContent: (@Composable () -> Unit)? = if (groupInfo != null && uiState.searchQuery.isEmpty()) {
-                    {
-                        Themed {
-                            SubscriptionInfoCard(
-                                info = groupInfo,
-                                announcementRead = announcementRead,
-                                onClick = {
-                                    if (groupAnnounceKey != null && groupAnnounceKey !in readAnnouncements) {
-                                        readAnnouncements = readAnnouncements + groupAnnounceKey
-                                    }
-                                    infoGroupId = group.id
-                                },
-                                modifier = Modifier.padding(bottom = 8.dp),
-                            )
+                    ServerListMenu(
+                        byLatency = uiState.byLatency,
+                        canTestGroup = !uiState.isTesting && uiState.selectedGroupId.isNotEmpty(),
+                        canReorder = !uiState.byLatency && !showSearch && uiState.selectedGroupId.isNotEmpty(),
+                        onDiagnostics = onDiagnostics,
+                        onTestGroup = { tcp -> mainViewModel.testReport(uiState.selectedGroupId, tcp) },
+                        onToggleLatency = mainViewModel::toggleLatencyOrder,
+                        onReorder = { reordering = true }
+                    ) { action ->
+                        when (action) {
+                            MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
+                            MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
+                            MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
+                            MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
+                            MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
+                            MainMoreMenuAction.LocateSelected -> {
+                                onShowSearchChange(false)
+                                onAction(MainAction.LocateSelectedServer)
+                            }
+                            MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
+                            MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
+                            MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
+                            MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
+                            MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
                         }
                     }
-                } else null
-                GroupPagerPage(
-                    groupId = group.id,
-                    mainViewModel = mainViewModel,
-                    selectedGuid = uiState.activeProfile?.guid ?: uiState.selectedGuid,
-                    byLatency = uiState.byLatency,
-                    latencyRevision = uiState.latencyRevision,
-                    freezeOrder = touchingRows || pagerState.isScrollInProgress || uiState.isTesting || target != null,
-                    locateVersion = uiState.locateVersion,
-                    locateTarget = target?.takeIf {
-                        !blocked && capsuleHeightPx > 0 && group.id == uiState.selectedGroupId &&
-                            page == pagerState.settledPage && !pagerState.isScrollInProgress
-                    },
-                    doubleColumnDisplay = uiState.doubleColumnDisplay,
-                    searchQuery = uiState.searchQuery,
-                    reordering = reordering,
-                    onSelectServer = onSelectServer,
-                    onServerCard = onServerCard,
-                    contentPadding = remember(capsuleHeight) { PaddingValues(bottom = capsuleHeight + 8.dp) },
-                    warmup = warmup.takeUnless { open && page == pagerState.settledPage },
-                    animateLocate = open,
-                    headerContent = headerContent,
+                }
+            }
+            LoadingLine(isLoading)
+            if (showSearch) {
+                ServerSearchField(uiState.searchQuery) { onAction(MainAction.Search(it)) }
+            } else {
+                GroupChips(
+                    groups = groups,
+                    selectedIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex.coerceAtLeast(0)),
+                    open = open,
+                    readAnnouncements = readAnnouncements,
+                    onAdd = onAdd,
+                    onEdit = { onAction(MainAction.EditGroup(it)) }
+                ) { page ->
+                    mainViewModel.cancelPendingLocate()
+                    scope.launch { pagerState.navigateToPageOptimized(targetPage = page) }
+                }
+            }
+            (uiState.status as? MainStatus.TestProgress)?.let {
+                Text(
+                    mainViewModel.formatStatus(it),
+                    modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = live { onSurfaceVariant }
                 )
             }
         }
-        ConnectionCapsule(
-            state = player,
-            sheet = sheet,
-            onAction = { action ->
-                if (action == MainAction.LocateSelectedServer) {
-                    reordering = false
-                    onShowSearchChange(false)
+        if (groups.isEmpty()) {
+            EmptyGroupText(searching = false)
+            return@Column
+        }
+        if (!pagesReady) return@Column
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    touchingRows = true
+                    try {
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        } while (change.pressed)
+                    } finally {
+                        touchingRows = false
+                    }
                 }
-                onAction(action)
             },
-            onOpen = {
-                reordering = false
-                onClose()
-            },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .onSizeChanged { capsuleHeightPx = it.height }
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .widthIn(max = CAPSULE_MAX)
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)
-        )
+            userScrollEnabled = !reordering,
+            beyondViewportPageCount = if (neighboursReady) 1 else 0,
+            key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
+        ) { page ->
+            val group = groups.getOrNull(page) ?: return@HorizontalPager
+            val groupInfo = remember(group.usageInfo, nowMillis, locale, formatStrings) {
+                formatSubscriptionInfo(group.usageInfo, nowMillis, locale, formatStrings)
+            }
+            val groupAnnounceKey = groupInfo?.announcement?.let { announcementReadKey(group.id, it) }
+            val announcementRead = groupAnnounceKey == null || groupAnnounceKey in readAnnouncements
+            val headerContent: (@Composable () -> Unit)? = if (groupInfo != null && uiState.searchQuery.isEmpty()) {
+                {
+                    Themed {
+                        SubscriptionInfoCard(
+                            info = groupInfo,
+                            announcementRead = announcementRead,
+                            onClick = {
+                                if (groupAnnounceKey != null && groupAnnounceKey !in readAnnouncements) {
+                                    readAnnouncements = readAnnouncements + groupAnnounceKey
+                                }
+                                infoGroupId = group.id
+                            },
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                }
+            } else null
+            GroupPagerPage(
+                groupId = group.id,
+                mainViewModel = mainViewModel,
+                selectedGuid = uiState.activeProfile?.guid ?: uiState.selectedGuid,
+                byLatency = uiState.byLatency,
+                latencyRevision = uiState.latencyRevision,
+                freezeOrder = touchingRows || pagerState.isScrollInProgress || uiState.isTesting || target != null,
+                locateVersion = uiState.locateVersion,
+                locateTarget = target?.takeIf {
+                    !blocked && group.id == uiState.selectedGroupId &&
+                        page == pagerState.settledPage && !pagerState.isScrollInProgress
+                },
+                doubleColumnDisplay = uiState.doubleColumnDisplay,
+                searchQuery = uiState.searchQuery,
+                reordering = reordering,
+                onSelectServer = onSelectServer,
+                onServerCard = onRowCard,
+                contentPadding = remember(bottomContentPadding) { PaddingValues(bottom = bottomContentPadding + 8.dp) },
+                warmup = warmup.takeUnless { open && page == pagerState.settledPage },
+                animateLocate = open,
+                headerContent = headerContent,
+            )
+        }
     }
 }
 
@@ -642,26 +586,6 @@ private fun GroupChip(
         }
     }
 }
-
-/** The list rises out of the "Servers" bar: same color, same corners, and the finger holds its upper edge. */
-private fun Modifier.listSurface(sheet: ListSheetState, colors: LiveColors): Modifier = this
-    .graphicsLayer { translationY = ((1f - sheet.value) * sheet.travelPx).coerceAtLeast(0f) }
-    .drawBehind {
-        val part = sheet.value.coerceIn(0f, 1f)
-        val radius = (1f - part) * BAR_RADIUS.toPx()
-        drawRoundRect(
-            lerp(colors[{ surfaceContainer }], colors[{ surface }], part),
-            size = Size(size.width, size.height + radius),
-            cornerRadius = CornerRadius(radius),
-            alpha = ramp(part, 0f, 0.06f)
-        )
-    }
-    // Touches must not fall through to the main screen underneath.
-    .pointerInput(Unit) { }
-    .graphicsLayer {
-        compositingStrategy = CompositingStrategy.ModulateAlpha
-        alpha = sheet.listAlpha
-    }
 
 /** Waits a moment, because a group that is still loading looks empty too. */
 @Composable

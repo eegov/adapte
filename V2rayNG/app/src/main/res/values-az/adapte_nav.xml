@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_traffic">Trafik</string>
+    <string name="capsule_open_traffic">Trafik bölməsini aç</string>
+    <string name="traffic_session_total">Sessiya: %1$s</string>
+    <string name="traffic_speed_unavailable">Sürət əlçatan deyil</string>
+    <string name="traffic_turn_on_hint">Proxy və Direct göstəriciləri üçün VPN-i yandırın.</string>
+    <string name="traffic_searching_hint">İşlək server axtarılır</string>
+    <string name="traffic_no_data">Məlumat ötürülməsi yoxdur</string>
+    <string name="traffic_no_data_hint">Əvəz tapın və ya başqa server seçin.</string>
+    <string name="traffic_proxy_session">Bu sessiyada Proxy</string>
+    <string name="traffic_direct_session">Bu sessiyada Direct</string>
+    <string name="traffic_download">Yükləmə</string>
+    <string name="traffic_upload">Göndərmə</string>
+    <string name="traffic_total">Cəmi</string>
+    <string name="traffic_direct_note">Xray marşrutlama qaydaları ilə yönləndirilən trafik hesablanır. VPN-dən çıxarılan tətbiqlər buraya daxil deyil.</string>
+    <string name="traffic_events_section">Hadisələr</string>
+    <string name="traffic_events_empty">Hələ avtomatik keçid yoxdur</string>
+    <string name="traffic_journal">Jurnal</string>
+</resources>

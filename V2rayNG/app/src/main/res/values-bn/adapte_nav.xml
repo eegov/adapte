@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_traffic">ট্রাফিক</string>
+    <string name="capsule_open_traffic">ট্রাফিক ট্যাব খুলুন</string>
+    <string name="traffic_session_total">সেশন: %1$s</string>
+    <string name="traffic_speed_unavailable">গতি উপলব্ধ নয়</string>
+    <string name="traffic_turn_on_hint">Proxy ও Direct দেখতে VPN চালু করুন।</string>
+    <string name="traffic_searching_hint">কার্যকর সার্ভার খোঁজা হচ্ছে</string>
+    <string name="traffic_no_data">কোনো ডেটা স্থানান্তর নেই</string>
+    <string name="traffic_no_data_hint">বিকল্প খুঁজুন বা অন্য সার্ভার নির্বাচন করুন।</string>
+    <string name="traffic_proxy_session">এই সেশনে Proxy</string>
+    <string name="traffic_direct_session">এই সেশনে Direct</string>
+    <string name="traffic_download">ডাউনলোড</string>
+    <string name="traffic_upload">আপলোড</string>
+    <string name="traffic_total">মোট</string>
+    <string name="traffic_direct_note">Xray রাউটিং নিয়মে যাওয়া ট্রাফিক গণনা হয়। VPN থেকে বাদ দেওয়া অ্যাপগুলো Xray এড়িয়ে যায় এবং এতে অন্তর্ভুক্ত হয় না।</string>
+    <string name="traffic_events_section">ইভেন্ট</string>
+    <string name="traffic_events_empty">এখনো কোনো স্বয়ংক্রিয় পরিবর্তন হয়নি</string>
+    <string name="traffic_journal">জার্নাল</string>
+</resources>

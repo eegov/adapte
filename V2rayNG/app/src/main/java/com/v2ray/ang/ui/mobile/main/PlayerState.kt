@@ -38,7 +38,12 @@ sealed interface PlayerPing {
 }
 
 /** Stored facts about the selected server that the UI state does not carry. */
-data class PlayerProfile(val name: String?, val hasServers: Boolean, val exitCountry: String? = null)
+data class PlayerProfile(
+    val name: String?,
+    val hasServers: Boolean,
+    val exitCountry: String? = null,
+    val guid: String? = null,
+)
 
 data class PlayerState(
     val phase: PlayerPhase,
@@ -91,12 +96,24 @@ internal fun resolvePlayerState(
             if (phase == PlayerPhase.NO_REPLY && canReplacePinned) ModeButton.FIND_REPLACEMENT else ModeButton.PINNED
     }.takeUnless { phase == PlayerPhase.LOADING || phase == PlayerPhase.NO_SERVERS || phase == PlayerPhase.NOT_SELECTED }
     val sameSelected = active == null || !active.missing && active.guid == state.selectedGuid
-    val resolvedName = active?.name?.ifEmpty { null }
-        ?: profile?.name?.takeIf { sameSelected }.orEmpty()
-    val resolvedExitCountry = active?.exitCountry
-        ?: profile?.exitCountry?.takeIf { sameSelected }
+    val connectingTarget = state.isConnecting &&
+        !state.selectedGuid.isNullOrEmpty() &&
+        profile?.name != null &&
+        (profile.guid == null || profile.guid == state.selectedGuid)
+    val resolvedName = if (connectingTarget) {
+        profile.name.orEmpty()
+    } else {
+        active?.name?.ifEmpty { null }
+            ?: profile?.name?.takeIf { sameSelected }.orEmpty()
+    }
+    val resolvedExitCountry = if (connectingTarget) {
+        profile.exitCountry
+    } else {
+        active?.exitCountry
+            ?: profile?.exitCountry?.takeIf { sameSelected }
+    }
     val resolvedFlagCode = if (phase == PlayerPhase.LOADING || phase == PlayerPhase.NO_SERVERS ||
-        phase == PlayerPhase.NOT_SELECTED || active?.missing == true
+        phase == PlayerPhase.NOT_SELECTED || (!connectingTarget && active?.missing == true)
     ) {
         null
     } else {

@@ -25,6 +25,7 @@ import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.RunningProfile
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.dto.TierHistory
+import com.v2ray.ang.dto.TrafficStatsSnapshot
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.ServersCache
@@ -367,6 +368,26 @@ class MainViewModel(
         tierModel.request { known, receive -> MessageHelper.requestTierHistory(app, known, receive) }
     }
 
+    private val _trafficStats = MutableStateFlow(TrafficStatsSnapshot())
+    internal val trafficStats: StateFlow<TrafficStatsSnapshot> = _trafficStats.asStateFlow()
+    private var trafficStatsRequestSeq = 0L
+
+    internal fun requestTrafficStats() {
+        if (!uiState.value.isRunning) return
+        val seq = ++trafficStatsRequestSeq
+        MessageHelper.requestTrafficStats(app) { snapshot ->
+            if (seq < trafficStatsRequestSeq || !uiState.value.isRunning) return@requestTrafficStats
+            if (snapshot != null) {
+                _trafficStats.value = snapshot
+            }
+        }
+    }
+
+    private fun clearTrafficStats() {
+        trafficStatsRequestSeq++
+        _trafficStats.value = TrafficStatsSnapshot()
+    }
+
     private val autoTierModel = AutoTierModeModel(
         viewModelScope, ioDispatcher,
         store = {
@@ -422,6 +443,7 @@ class MainViewModel(
                 updateRunningState(true, event.started || changed, guid)
                 setConnecting(false)
                 _uiState.update { it.copy(startedAt = event.profile.startedAt) }
+                requestTrafficStats()
                 autoTierModel.runningChanged(event.profile)
                 event.profile.switchErrorRes?.let { toastError(it) }
                 if (event.profile.switchErrorRes != null || changed || profileJob?.isActive != true) {
@@ -1468,6 +1490,7 @@ class MainViewModel(
                 name = config?.remarks,
                 hasServers = getServerGuidList("").isNotEmpty(),
                 exitCountry = if (guid != null && config != null) ExitCountryStore.loadCountry(guid, config) else null,
+                guid = guid,
             )
         }
         val mergedExit = if (guid != null && loaded.name != null) {
@@ -1592,6 +1615,7 @@ class MainViewModel(
             snapshotTimeoutJob?.cancel()
             snapshotTimeoutJob = null
             tierModel.reset()
+            clearTrafficStats()
             autoTierModel.runningChanged(null)
             profileJob?.cancel()
             clearLocateTarget()

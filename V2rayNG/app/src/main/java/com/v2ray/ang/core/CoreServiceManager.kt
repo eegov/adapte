@@ -628,7 +628,9 @@ object CoreServiceManager {
             try {
                 delay(500L)
                 if (sessionClock.shouldRestart(ticket)) {
-                    val started = LauncherManager.startService(context) { sessionClock.dispatchRestart(ticket, it) }
+                    val started = LauncherManager.startService(context, showStartToast = false) {
+                        sessionClock.dispatchRestart(ticket, it)
+                    }
                     if (!started) sessionClock.dispatchRestart(ticket) { sessionClock.onStartFailed() }
                 }
             } finally {

@@ -20,6 +20,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
@@ -81,6 +82,8 @@ fun AdapteSettingsScreen(
     systemVpnSettingsAvailable: Boolean,
     external: SettingsExternalActions,
     onClose: () -> Unit,
+    embedded: Boolean = false,
+    bottomPadding: Dp = 0.dp,
 ) {
     var stackNames by rememberSaveable { mutableStateOf(listOf(SettingsPageId.Root.name)) }
     val currentPage = SettingsPageId.entries.firstOrNull { it.name == stackNames.lastOrNull() } ?: SettingsPageId.Root
@@ -227,6 +230,9 @@ fun AdapteSettingsScreen(
             note = pageNote.takeUnless { currentPage == SettingsPageId.Root && searchQuery.isNotBlank() },
             isLoading = isLoading,
             onBackClick = ::navigateBack,
+            showBack = !embedded || currentPage != SettingsPageId.Root,
+            bottomPadding = bottomPadding,
+            includeNavigationBarsInset = !embedded,
             actions = {
                 if (currentPage == SettingsPageId.Root) {
                     IconButton(

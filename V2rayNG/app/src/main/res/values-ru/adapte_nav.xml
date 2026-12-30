@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_traffic">Трафик</string>
+    <string name="capsule_open_traffic">Открыть вкладку «Трафик»</string>
+    <string name="traffic_session_total">Сеанс: %1$s</string>
+    <string name="traffic_speed_unavailable">Скорость недоступна</string>
+    <string name="traffic_turn_on_hint">Включи VPN, чтобы видеть Proxy и Direct.</string>
+    <string name="traffic_searching_hint">Подбираем рабочий сервер</string>
+    <string name="traffic_no_data">Передачи данных нет</string>
+    <string name="traffic_no_data_hint">Нажми «Найти замену» или выбери другой сервер.</string>
+    <string name="traffic_proxy_session">Proxy за сеанс</string>
+    <string name="traffic_direct_session">Direct за сеанс</string>
+    <string name="traffic_download">Приём</string>
+    <string name="traffic_upload">Отдача</string>
+    <string name="traffic_total">Всего</string>
+    <string name="traffic_direct_note">Учитывается трафик по правилам маршрутизации Xray. Приложения из обхода VPN идут мимо ядра и сюда не попадают.</string>
+    <string name="traffic_events_section">События</string>
+    <string name="traffic_events_empty">Автопереходов пока не было</string>
+    <string name="traffic_journal">Журнал</string>
+</resources>
