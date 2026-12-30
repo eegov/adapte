@@ -31,22 +31,34 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.TierEvent
 import com.v2ray.ang.dto.TrafficStatsSnapshot
+import com.v2ray.ang.ui.mobile.compose.AdapteActionBottomSheet
+import com.v2ray.ang.ui.mobile.compose.AdapteInfoRow
 import com.v2ray.ang.ui.mobile.compose.AdapteNavRow
 import com.v2ray.ang.ui.mobile.compose.AdapteSettingGroup
 import com.v2ray.ang.ui.mobile.compose.AppMotion
@@ -54,18 +66,31 @@ import com.v2ray.ang.ui.mobile.compose.PingLevel
 import com.v2ray.ang.ui.mobile.compose.color
 import com.v2ray.ang.ui.mobile.compose.pressFeedback
 import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.ModeButton
 import com.v2ray.ang.ui.mobile.main.PlayerPhase
 import com.v2ray.ang.ui.mobile.main.PlayerPing
 import com.v2ray.ang.ui.mobile.main.PlayerState
 import com.v2ray.ang.ui.mobile.main.TrafficFormat
+import com.v2ray.ang.ui.mobile.subscriptions.currentUiLocale
+import com.v2ray.ang.vm.MainViewModel
+
+private const val MAX_TRAFFIC_TAB_EVENTS = 2
+
+internal enum class TrafficChannelDetail { PROXY, DIRECT }
+
+/** Selects up to [MAX_TRAFFIC_TAB_EVENTS] most recent server changes for the Traffic tab summary. */
+internal fun recentTrafficFailoverChanges(events: List<TierEvent>): List<TierChange> =
+    presentTierChanges(events).take(MAX_TRAFFIC_TAB_EVENTS)
 
 /**
- * Traffic tab: compact connection summary card, split Proxy/Direct speed & session tiles,
- * and quick access to the failover journal / diagnostics.
+ * Traffic tab: compact raised-flag connection card, split tappable Proxy/Direct live tiles with
+ * session detail sheets, and the last 2 automatic failover events + Journal link.
  */
 @Composable
 internal fun TrafficTabScreen(
+    mainViewModel: MainViewModel,
+    uiState: MainUiState,
     state: PlayerState,
     traffic: TrafficStatsSnapshot,
     isLoading: Boolean,
@@ -80,6 +105,51 @@ internal fun TrafficTabScreen(
     val isLive = state.phase.isOn
     val isConnecting = state.phase == PlayerPhase.CONNECTING
     val isEmpty = state.phase == PlayerPhase.NO_SERVERS || state.phase == PlayerPhase.LOADING
+
+    val tierState by mainViewModel.tierState.collectAsStateWithLifecycle()
+    val events = if (uiState.isRunning) tierState.history.events else emptyList()
+    val recentChanges = remember(events) { recentTrafficFailoverChanges(events) }
+    var eventNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(recentChanges) {
+        if (recentChanges.isEmpty()) {
+            eventNames = emptyMap()
+        } else {
+            val ids = recentChanges.flatMap { change ->
+                listOfNotNull(change.presented.event.guid, change.presented.event.decision?.previousGuid)
+            }.filter { it.isNotBlank() }.toSet()
+            eventNames = mainViewModel.eventNames(ids)
+        }
+    }
+    val locale = currentUiLocale()
+    val journalTexts = remember(eventNames, uiState.groups, locale) {
+        JournalTexts(
+            names = eventNames,
+            groups = uiState.groups.filter { it.id.isNotEmpty() }.associate { it.id to it.remarks },
+            locale = locale,
+        )
+    }
+
+    var detailChannelName by rememberSaveable { mutableStateOf<String?>(null) }
+    val detailChannel = detailChannelName?.let { name ->
+        TrafficChannelDetail.entries.firstOrNull { it.name == name }
+    }
+    var openedEventKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val openedEvent = openedEventKey?.let { key -> recentChanges.firstOrNull { it.key == key } }
+
+    detailChannel?.let { channel ->
+        TrafficChannelDetailSheet(
+            channel = channel,
+            traffic = traffic,
+            onDismiss = { detailChannelName = null },
+        )
+    }
+    openedEvent?.let { change ->
+        TrafficEventDetailSheet(
+            change = change,
+            texts = journalTexts,
+            onDismiss = { openedEventKey = null },
+        )
+    }
 
     Column(
         modifier = modifier
@@ -102,7 +172,7 @@ internal fun TrafficTabScreen(
                 color = scheme.onSurface,
                 modifier = Modifier.semantics { heading() },
             )
-            if (state.phase == PlayerPhase.CONNECTED && state.ping != null) {
+            if (state.phase.isOn && state.ping != null) {
                 TrafficHeaderPingChip(
                     ping = state.ping,
                     onClick = { onAction(MainAction.TestCurrentServer) },
@@ -166,24 +236,62 @@ internal fun TrafficTabScreen(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            if (state.groupName != null || state.tech != null) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    state.groupName?.let { groupName ->
+                                        Text(
+                                            text = groupName,
+                                            fontSize = 12.sp,
+                                            lineHeight = 16.sp,
+                                            color = scheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                        if (state.tech != null) {
+                                            Text(
+                                                text = "\u00B7",
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp,
+                                                color = scheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    state.tech?.let { tech ->
+                                        ServerTechLine(tech = tech, narrow = false)
+                                    }
+                                }
+                            }
                             Spacer(modifier = Modifier.height(4.dp))
+                            val phaseLabel = phaseText(state.phase)
                             val statusColor = when (state.phase) {
                                 PlayerPhase.NO_REPLY, PlayerPhase.OFFLINE -> scheme.error
                                 PlayerPhase.SEARCHING -> scheme.primary
                                 else -> scheme.onSurfaceVariant
                             }
-                            Text(
-                                text = if (state.startedAt > 0 && state.phase == PlayerPhase.CONNECTED) {
-                                    uptimeText(state.startedAt)
-                                } else {
-                                    phaseText(state.phase)
+                            Box(
+                                modifier = Modifier.semantics {
+                                    liveRegion = LiveRegionMode.Polite
+                                    contentDescription = phaseLabel
                                 },
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = statusColor,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                            )
+                            ) {
+                                Text(
+                                    text = if (state.startedAt > 0 && state.phase == PlayerPhase.CONNECTED) {
+                                        uptimeText(state.startedAt)
+                                    } else {
+                                        phaseLabel
+                                    },
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = statusColor,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                )
+                            }
                         }
                     }
 
@@ -281,26 +389,28 @@ internal fun TrafficTabScreen(
                 }
             }
 
-            // Split Proxy / Direct live tiles
+            // Split Proxy / Direct live tiles (tap opens session breakdown sheet)
             if (state.phase == PlayerPhase.CONNECTED) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     TrafficStatTile(
-                        title = stringResource(R.string.traffic_proxy),
+                        title = "Proxy",
                         titleColor = scheme.primary,
                         downBps = traffic.proxyDownBps,
                         upBps = traffic.proxyUpBps,
-                        sessionTotalBytes = traffic.sessionProxyDownBytes + traffic.sessionProxyUpBytes,
+                        sessionTotalBytes = traffic.sessionProxyTotalBytes,
+                        onClick = { detailChannelName = TrafficChannelDetail.PROXY.name },
                         modifier = Modifier.weight(1f),
                     )
                     TrafficStatTile(
-                        title = stringResource(R.string.traffic_direct),
+                        title = "Direct",
                         titleColor = scheme.onSurface,
                         downBps = traffic.directDownBps,
                         upBps = traffic.directUpBps,
-                        sessionTotalBytes = traffic.sessionDirectDownBytes + traffic.sessionDirectUpBytes,
+                        sessionTotalBytes = traffic.sessionDirectTotalBytes,
+                        onClick = { detailChannelName = TrafficChannelDetail.DIRECT.name },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -340,11 +450,27 @@ internal fun TrafficTabScreen(
                 }
             }
 
-            // Events & Journal entry (expanded with recent TierJournal switches in Stage 4)
-            AdapteSettingGroup(title = stringResource(R.string.traffic_events_section)) {
+            // Last 2 automatic failover events + Journal link
+            AdapteSettingGroup(
+                title = stringResource(R.string.traffic_events_section),
+                modifier = Modifier.padding(top = 0.dp),
+            ) {
+                recentChanges.forEach { change ->
+                    row { shape ->
+                        AdapteNavRow(
+                            title = changeTitle(change, journalTexts),
+                            subtitle = changeReason(change, journalTexts),
+                            shape = shape,
+                            onClick = { openedEventKey = change.key },
+                        )
+                    }
+                }
                 row { shape ->
                     AdapteNavRow(
                         title = stringResource(R.string.traffic_journal),
+                        subtitle = if (recentChanges.isEmpty() && uiState.isRunning) {
+                            stringResource(R.string.traffic_events_empty)
+                        } else null,
                         shape = shape,
                         onClick = onOpenDiagnostics,
                     )
@@ -362,30 +488,35 @@ private fun TrafficHeaderPingChip(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val (label, color) = when (ping) {
-        PlayerPing.Unknown -> stringResource(R.string.player_check_ping) to scheme.primary
-        PlayerPing.Testing -> "…" to scheme.primary
-        is PlayerPing.Measured -> stringResource(R.string.server_test_delay_value, ping.millis) to PingLevel.of(ping.millis).color
-    }
     Surface(
         color = scheme.surfaceContainer,
         shape = CircleShape,
         modifier = Modifier
             .heightIn(min = 38.dp)
+            .pressFeedback(enabled = ping != PlayerPing.Testing, pressedScale = 0.94f)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(enabled = ping != PlayerPing.Testing, role = Role.Button, onClick = onClick),
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = label,
-                color = color,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-            )
+            when (ping) {
+                PlayerPing.Testing -> PingDotsIndicator(color = scheme.primary)
+                PlayerPing.Unknown -> Text(
+                    text = stringResource(R.string.player_check_ping),
+                    color = scheme.primary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                is PlayerPing.Measured -> Text(
+                    text = stringResource(R.string.server_test_delay_value, ping.millis),
+                    color = PingLevel.of(ping.millis).color,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                )
+            }
         }
     }
 }
@@ -397,13 +528,18 @@ private fun TrafficStatTile(
     downBps: Long,
     upBps: Long,
     sessionTotalBytes: Long,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = shape,
         color = scheme.surfaceContainer,
-        modifier = modifier,
+        modifier = modifier
+            .pressFeedback(pressedScale = 0.98f)
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
             Text(
@@ -442,6 +578,99 @@ private fun TrafficStatTile(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
             )
+        }
+    }
+}
+
+@Composable
+private fun TrafficChannelDetailSheet(
+    channel: TrafficChannelDetail,
+    traffic: TrafficStatsSnapshot,
+    onDismiss: () -> Unit,
+) {
+    val isProxy = channel == TrafficChannelDetail.PROXY
+    val downBytes = if (isProxy) traffic.sessionProxyDownBytes else traffic.sessionDirectDownBytes
+    val upBytes = if (isProxy) traffic.sessionProxyUpBytes else traffic.sessionDirectUpBytes
+    val totalBytes = if (isProxy) traffic.sessionProxyTotalBytes else traffic.sessionDirectTotalBytes
+
+    AdapteActionBottomSheet(
+        title = stringResource(if (isProxy) R.string.traffic_proxy_session else R.string.traffic_direct_session),
+        note = if (isProxy) null else stringResource(R.string.traffic_direct_note),
+        onDismiss = onDismiss,
+    ) {
+        row { shape ->
+            AdapteInfoRow(
+                title = stringResource(R.string.traffic_download),
+                subtitle = TrafficFormat.formatBytes(downBytes),
+                shape = shape,
+            )
+        }
+        row { shape ->
+            AdapteInfoRow(
+                title = stringResource(R.string.traffic_upload),
+                subtitle = TrafficFormat.formatBytes(upBytes),
+                shape = shape,
+            )
+        }
+        row { shape ->
+            AdapteInfoRow(
+                title = stringResource(R.string.traffic_total),
+                subtitle = TrafficFormat.formatBytes(totalBytes),
+                shape = shape,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrafficEventDetailSheet(
+    change: TierChange,
+    texts: JournalTexts,
+    onDismiss: () -> Unit,
+) {
+    val presented = change.presented
+    val event = presented.event
+    val entry = presented.entry
+    val route = resolveEventRoute(event, entry, texts.names)
+    val measurements = measurementLines(presented, texts)
+
+    AdapteActionBottomSheet(
+        title = changeTitle(change, texts),
+        note = changeReason(change, texts),
+        onDismiss = onDismiss,
+    ) {
+        row { shape ->
+            AdapteInfoRow(
+                title = stringResource(entry.title),
+                subtitle = eventTime(presented, texts),
+                shape = shape,
+            )
+        }
+        route.source?.let { source ->
+            row { shape ->
+                AdapteInfoRow(
+                    title = stringResource(R.string.diag_from_server, formatProfileLabel(source)),
+                    shape = shape,
+                )
+            }
+        }
+        route.target?.let { target ->
+            row { shape ->
+                AdapteInfoRow(
+                    title = stringResource(R.string.diag_to_server, formatProfileLabel(target)),
+                    subtitle = rankAndGroup(presented, texts),
+                    shape = shape,
+                )
+            }
+        }
+        if (measurements.isNotEmpty()) {
+            row { shape ->
+                AdapteInfoRow(
+                    title = measurements.first(),
+                    subtitle = measurements.drop(1).joinToString("\n").ifEmpty { null },
+                    shape = shape,
+                )
+            }
         }
     }
 }

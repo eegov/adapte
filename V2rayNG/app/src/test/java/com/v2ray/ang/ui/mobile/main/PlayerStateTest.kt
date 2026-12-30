@@ -7,6 +7,8 @@ import com.v2ray.ang.dto.TierPhase
 import com.v2ray.ang.dto.TierProbeResult
 import com.v2ray.ang.dto.TierStatus
 import com.v2ray.ang.ui.mobile.compose.PingLevel
+import com.v2ray.ang.ui.mobile.compose.ProtocolColor
+import com.v2ray.ang.ui.mobile.main.component.ServerTech
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -191,5 +193,52 @@ class PlayerStateTest {
             profile = PlayerProfile("Selected", true, exitCountry = "NL"),
         )
         assertNull(removed.flagCode)
+    }
+
+    @Test
+    fun groupNameAndTechFollowActiveOrConnectingTargetWithoutLeaking() {
+        val vless = ServerTech("VLESS", security = "REALITY", color = ProtocolColor.VLESS)
+        val trojan = ServerTech("TROJAN", security = "TLS", color = ProtocolColor.TROJAN)
+
+        val off = resolve(
+            MainUiState(),
+            profile = PlayerProfile("Helsinki 1", hasServers = true, groupName = "Primary", tech = vless),
+        )
+        assertEquals("Primary", off.groupName)
+        assertEquals(vless, off.tech)
+
+        val connected = resolve(
+            running.copy(
+                activeProfile = ActiveProfile("srv-2", "Frankfurt 2", "grp-a", groupName = "Reserve", tech = trojan),
+            ),
+            profile = PlayerProfile("Helsinki 1", hasServers = true, groupName = "Primary", tech = vless),
+        )
+        assertEquals("Reserve", connected.groupName)
+        assertEquals(trojan, connected.tech)
+
+        val connecting = resolve(
+            running.copy(selectedGuid = "srv-3", isConnecting = true),
+            profile = PlayerProfile("Helsinki 3", hasServers = true, guid = "srv-3", groupName = "Primary", tech = vless),
+        )
+        assertEquals("Primary", connecting.groupName)
+        assertEquals(vless, connecting.tech)
+
+        // Selected server's groupName and tech must never leak onto a different running server.
+        val otherRunning = resolve(
+            running.copy(selectedGuid = "srv-1", activeProfile = ActiveProfile("srv-2", "Frankfurt 2", "grp-a")),
+            profile = PlayerProfile("Helsinki 1", hasServers = true, groupName = "Primary", tech = vless),
+        )
+        assertNull(otherRunning.groupName)
+        assertNull(otherRunning.tech)
+
+        val missingActive = resolve(
+            running.copy(
+                selectedGuid = "srv-2",
+                activeProfile = ActiveProfile("srv-2", missing = true, groupName = "Stale", tech = trojan),
+            ),
+            profile = PlayerProfile("Helsinki 1", hasServers = true, groupName = "Primary", tech = vless),
+        )
+        assertNull(missingActive.groupName)
+        assertNull(missingActive.tech)
     }
 }

@@ -4,6 +4,7 @@ import com.v2ray.ang.dto.ProbeOutcome
 import com.v2ray.ang.dto.TierPhase
 import com.v2ray.ang.dto.TierStatus
 import com.v2ray.ang.handler.ExitCountryStore
+import com.v2ray.ang.ui.mobile.main.component.ServerTech
 
 /** What the main screen says about the connection. Every phase has its own text, so none depends on color. */
 enum class PlayerPhase {
@@ -43,6 +44,8 @@ data class PlayerProfile(
     val hasServers: Boolean,
     val exitCountry: String? = null,
     val guid: String? = null,
+    val groupName: String? = null,
+    val tech: ServerTech? = null,
 )
 
 data class PlayerState(
@@ -54,7 +57,9 @@ data class PlayerState(
     val startedAt: Long = 0,
     val ping: PlayerPing? = null,
     val mode: ModeButton? = null,
-    val flagCode: String? = null
+    val flagCode: String? = null,
+    val groupName: String? = null,
+    val tech: ServerTech? = null,
 )
 
 /**
@@ -112,9 +117,20 @@ internal fun resolvePlayerState(
         active?.exitCountry
             ?: profile?.exitCountry?.takeIf { sameSelected }
     }
-    val resolvedFlagCode = if (phase == PlayerPhase.LOADING || phase == PlayerPhase.NO_SERVERS ||
+    val resolvedGroupName = if (connectingTarget) {
+        profile.groupName
+    } else {
+        active?.groupName?.ifEmpty { null }
+            ?: profile?.groupName?.takeIf { sameSelected }
+    }
+    val resolvedTech = if (connectingTarget) {
+        profile.tech
+    } else {
+        active?.tech ?: profile?.tech?.takeIf { sameSelected }
+    }
+    val hideMeta = phase == PlayerPhase.LOADING || phase == PlayerPhase.NO_SERVERS ||
         phase == PlayerPhase.NOT_SELECTED || (!connectingTarget && active?.missing == true)
-    ) {
+    val resolvedFlagCode = if (hideMeta) {
         null
     } else {
         ExitCountryStore.resolveFlagCode(resolvedName, resolvedExitCountry)
@@ -132,7 +148,9 @@ internal fun resolvePlayerState(
             else -> PlayerPing.Unknown
         },
         mode = button,
-        flagCode = resolvedFlagCode
+        flagCode = resolvedFlagCode,
+        groupName = if (hideMeta) null else resolvedGroupName?.takeIf { it.isNotBlank() },
+        tech = if (hideMeta) null else resolvedTech,
     )
 }
 

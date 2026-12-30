@@ -232,7 +232,11 @@ private fun MainScreenContent(
         }
     }
 
-    val player = rememberPlayerState(mainViewModel, uiState)
+    val player = rememberPlayerState(
+        mainViewModel = mainViewModel,
+        uiState = uiState,
+        pollHistoryAlways = selectedTab == MainTab.TRAFFIC,
+    )
     val capsuleVisible = shouldShowFloatingCapsule(selectedTab, player.phase)
     var capsuleHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -411,6 +415,8 @@ private fun MainScreenContent(
                             MainTab.TRAFFIC -> {
                                 Themed {
                                     TrafficTabScreen(
+                                        mainViewModel = mainViewModel,
+                                        uiState = uiState,
                                         state = player,
                                         traffic = traffic,
                                         isLoading = isLoading,
@@ -565,7 +571,11 @@ private fun ServerColors(mainViewModel: MainViewModel) {
 }
 
 @Composable
-private fun rememberPlayerState(mainViewModel: MainViewModel, uiState: MainUiState): PlayerState {
+private fun rememberPlayerState(
+    mainViewModel: MainViewModel,
+    uiState: MainUiState,
+    pollHistoryAlways: Boolean = false,
+): PlayerState {
     val mode by mainViewModel.autoTierMode.collectAsStateWithLifecycle()
     val canReplacePinned by mainViewModel.canReplacePinned.collectAsStateWithLifecycle()
     val profile by mainViewModel.playerProfile.collectAsStateWithLifecycle()
@@ -573,7 +583,7 @@ private fun rememberPlayerState(mainViewModel: MainViewModel, uiState: MainUiSta
         // Version zero means that the groups were not read yet.
         if (uiState.serversVersion > 0) mainViewModel.loadPlayerProfile(uiState.selectedGuid)
     }
-    val tier = rememberTierStatus(mainViewModel, uiState.isRunning, mode)
+    val tier = rememberTierStatus(mainViewModel, uiState.isRunning, mode, pollHistoryAlways)
     return remember(uiState, profile, mode, tier, canReplacePinned) {
         resolvePlayerState(uiState, profile, mode, tier, canReplacePinned)
     }
@@ -581,11 +591,16 @@ private fun rememberPlayerState(mainViewModel: MainViewModel, uiState: MainUiSta
 
 /** Asks the daemon what failover is doing. A reply kept from an earlier visit says nothing about now. */
 @Composable
-private fun rememberTierStatus(mainViewModel: MainViewModel, running: Boolean, mode: AutoTierMode?): TierStatus? {
+private fun rememberTierStatus(
+    mainViewModel: MainViewModel,
+    running: Boolean,
+    mode: AutoTierMode?,
+    pollHistoryAlways: Boolean = false,
+): TierStatus? {
     val state by mainViewModel.tierState.collectAsStateWithLifecycle()
     var visitStartedAt by remember { mutableStateOf<Long?>(null) }
     val lifecycle = LocalLifecycleOwner.current
-    val poll = running && (mode == AutoTierMode.AUTO || mode == AutoTierMode.PINNED)
+    val poll = running && (pollHistoryAlways || mode == AutoTierMode.AUTO || mode == AutoTierMode.PINNED)
     LaunchedEffect(lifecycle, poll) {
         if (!poll) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

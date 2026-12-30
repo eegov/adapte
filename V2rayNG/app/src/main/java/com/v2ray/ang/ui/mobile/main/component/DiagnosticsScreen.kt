@@ -68,7 +68,7 @@ private const val PAGE_SERVERS = "servers"
 private const val PAGE_CHANGE = "change:"
 
 /** What the pages need to turn journal entries into text. */
-private class JournalTexts(
+internal class JournalTexts(
     val names: Map<String, String>,
     val groups: Map<String, String>,
     val locale: Locale,
@@ -241,7 +241,7 @@ private fun MainPage(
 
 /** A failed attempt starts with the failure: its server never came into use. */
 @Composable
-private fun changeTitle(change: TierChange, texts: JournalTexts): String =
+internal fun changeTitle(change: TierChange, texts: JournalTexts): String =
     if (change.presented.entry.changeKind == TierChangeKind.SWITCH_FAILED) {
         stringResource(change.presented.entry.title)
     } else {
@@ -262,7 +262,7 @@ private fun timeAndServer(change: TierChange, texts: JournalTexts): String {
 }
 
 @Composable
-private fun changeReason(change: TierChange, texts: JournalTexts): String {
+internal fun changeReason(change: TierChange, texts: JournalTexts): String {
     val event = change.presented.event
     val entry = change.presented.entry
     val group = texts.groups[event.groupId]?.takeIf { it.isNotBlank() }
@@ -473,18 +473,18 @@ private fun JournalRow(presented: PresentedTierEvent, texts: JournalTexts, shape
 }
 
 @Composable
-private fun eventTime(presented: PresentedTierEvent, texts: JournalTexts): String =
+internal fun eventTime(presented: PresentedTierEvent, texts: JournalTexts): String =
     if (presented.event.time > 0L) texts.exact.format(Date(presented.event.time))
     else stringResource(R.string.diag_date_unknown)
 
-private fun rankAndGroup(presented: PresentedTierEvent, texts: JournalTexts): String? = listOfNotNull(
+internal fun rankAndGroup(presented: PresentedTierEvent, texts: JournalTexts): String? = listOfNotNull(
     presented.event.rank.takeIf { it > 0 }?.let { "#$it" },
     texts.groups[presented.event.groupId]?.takeIf { it.isNotBlank() },
 ).joinToString(" · ").ifEmpty { null }
 
 /** Durations of the event and its error, one line each. */
 @Composable
-private fun measurementLines(presented: PresentedTierEvent, texts: JournalTexts): List<String> = buildList {
+internal fun measurementLines(presented: PresentedTierEvent, texts: JournalTexts): List<String> = buildList {
     presented.entry.lines.forEach { line ->
         val value = stringResource(R.string.server_test_delay_value, line.millis)
         val before = line.from?.let { stringResource(R.string.server_test_delay_value, it) + " → " }.orEmpty()
@@ -505,7 +505,7 @@ private fun measurementLines(presented: PresentedTierEvent, texts: JournalTexts)
 }
 
 @Composable
-private fun formatProfileLabel(label: ProfileLabel): String = when (label) {
+internal fun formatProfileLabel(label: ProfileLabel): String = when (label) {
     is ProfileLabel.Named -> label.name
     ProfileLabel.Missing -> stringResource(R.string.diag_unknown_profile)
 }

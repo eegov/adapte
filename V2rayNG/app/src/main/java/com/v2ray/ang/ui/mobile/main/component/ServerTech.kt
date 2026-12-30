@@ -34,7 +34,7 @@ import java.util.Locale
  * @property transport null when there is nothing to add: plain TCP, or a transport that repeats the protocol.
  * @property insecure the certificate of the server is not checked.
  */
-internal data class ServerTech(
+data class ServerTech(
     val protocol: String,
     val transport: String? = null,
     val security: String? = null,

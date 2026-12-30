@@ -7,6 +7,7 @@ import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.RunningProfile
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.ui.mobile.main.component.ServerTech
 import java.util.UUID
 
 /** Locale-neutral state formatted only when it reaches the main UI. */
@@ -24,6 +25,8 @@ data class ActiveProfile(
     val groupId: String = "",
     val missing: Boolean = false,
     val exitCountry: String? = null,
+    val groupName: String? = null,
+    val tech: ServerTech? = null,
 )
 
 /** What the auto tier toggle shows. OFF means that no existing group is selected. */

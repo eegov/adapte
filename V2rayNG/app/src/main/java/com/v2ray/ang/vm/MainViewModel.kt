@@ -56,6 +56,7 @@ import com.v2ray.ang.ui.mobile.main.sortServerRows
 import java.util.Locale
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
+import com.v2ray.ang.ui.mobile.main.component.ServerTech
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
 import com.v2ray.ang.ui.mobile.subscriptions.AutoTierRememberedGroups
 import com.v2ray.ang.util.CountryFlag
@@ -1571,11 +1572,20 @@ class MainViewModel(
         val revBeforeRead = exitCountryTracker.snapshotRevision()
         val loaded = withContext(ioDispatcher) {
             val config = guid?.let(::decodeServerConfig)
+            val groupName = config?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
+                ?.let { decodeSubscription(it)?.remarks }
+            val tech = if (guid != null && config != null) {
+                ServerTech.of(config, OutboundSummary.load(guid, config.configType))
+            } else {
+                null
+            }
             PlayerProfile(
                 name = config?.remarks,
                 hasServers = getServerGuidList("").isNotEmpty(),
                 exitCountry = if (guid != null && config != null) ExitCountryStore.loadCountry(guid, config) else null,
                 guid = guid,
+                groupName = groupName,
+                tech = tech,
             )
         }
         val mergedExit = if (guid != null && loaded.name != null) {
@@ -1669,24 +1679,31 @@ class MainViewModel(
         profileJob = viewModelScope.launch {
             val selectionBeforeRead = uiState.value.selectedGuid
             val exitRevBeforeRead = exitCountryTracker.snapshotRevision()
-            val (profile, selected, exitCountry) = withContext(ioDispatcher) {
+            val loaded = withContext(ioDispatcher) {
                 val decoded = decodeServerConfig(guid)
-                Triple(decoded, getSelectServer(), decoded?.let { ExitCountryStore.loadCountry(guid, it) })
+                val groupId = decoded?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }.orEmpty()
+                val groupName = groupId.takeIf { it.isNotEmpty() }?.let { decodeSubscription(it)?.remarks }
+                val tech = decoded?.let { ServerTech.of(it, OutboundSummary.load(guid, it.configType)) }
+                val exitCountry = decoded?.let { ExitCountryStore.loadCountry(guid, it) }
+                ResolvedActiveProfile(decoded, getSelectServer(), exitCountry, groupId, groupName, tech)
             }
             _uiState.update { state ->
                 if (state.activeProfile?.guid != guid) state
                 else {
-                    val resolvedExit = if (profile == null) null else {
-                        exitCountryTracker.mergeSingle(guid, exitCountry, exitRevBeforeRead)
+                    val resolvedExit = if (loaded.profile == null) null else {
+                        exitCountryTracker.mergeSingle(guid, loaded.exitCountry, exitRevBeforeRead)
                     }
                     state.copy(
                         activeProfile = ActiveProfile(
-                            guid, profile?.remarks.orEmpty(),
-                            profile?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }.orEmpty(),
-                            missing = profile == null,
-                            exitCountry = resolvedExit
+                            guid = guid,
+                            name = loaded.profile?.remarks.orEmpty(),
+                            groupId = loaded.groupId,
+                            missing = loaded.profile == null,
+                            exitCountry = resolvedExit,
+                            groupName = loaded.groupName,
+                            tech = loaded.tech,
                         ),
-                        selectedGuid = if (selectionBeforeRead == state.selectedGuid) selected else state.selectedGuid
+                        selectedGuid = if (selectionBeforeRead == state.selectedGuid) loaded.selected else state.selectedGuid
                     )
                 }
             }
@@ -1730,6 +1747,15 @@ class MainViewModel(
         unregisterServiceReceiver()
         super.onCleared()
     }
+
+    private data class ResolvedActiveProfile(
+        val profile: ProfileItem?,
+        val selected: String?,
+        val exitCountry: String?,
+        val groupId: String,
+        val groupName: String?,
+        val tech: ServerTech?,
+    )
 
     // ---------- Encapsulated Storage Helpers ----------
     private fun getSelectedSubscriptionId(): String =
