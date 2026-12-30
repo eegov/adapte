@@ -18,7 +18,7 @@ Auto works in regular VPN mode. It skips custom JSON configurations, chains, bal
 
 ### Pin a server
 
-Tap **Auto** or **Pinned** beside the connection status on the home screen. The artwork has a wavy edge in Auto and a circular edge when pinned. Pinning stops failover checks, backup searches, returns to higher priorities and speed-based switches. If the pinned server fails, choose another server yourself. When Auto can replace an unresponsive server, tap **Find a replacement** to resume Auto.
+Tap **Auto** or **Pinned** on the floating connection bar or on the **Traffic** tab. The flag outline has a rotating wavy edge in Auto and settles into a circle when pinned. Pinning stops failover checks, backup searches, returns to higher priorities and speed-based switches. If the pinned server fails, choose another server yourself. When Auto can replace an unresponsive server, tap **Find a replacement** to resume Auto.
 
 Pinning preserves your groups, their order and advanced settings. It survives VPN and app restarts and manual server selections. Checks resume immediately when you switch back to Auto. With no groups selected, the button says **Enable Auto**. It opens a sheet with the proposed order, where you can turn Auto on or change the order first. If no subscription is suitable, it opens the Auto screen.
 
@@ -86,29 +86,31 @@ The cache helps decide who to test first. Switching requires fresh measurements.
 
 ## Active server and diagnostics
 
-**Home** shows the server, connection status, elapsed time and latency. Adapté checks the connection when it starts and about every 30 seconds while Home or the server list is open. Tap latency to check manually. If there is no response, use the connection check button. Latency up to 150 ms is green, up to 400 ms yellow and higher values red. The replacement search message appears only when Auto is looking for a backup. A server timeout alone indicates a failed check. Tap the name to open the server card. With the VPN on, this shows the running server.
+On phones, Adapté uses three bottom tabs: **Servers** (the start screen), **Traffic** and **Settings**. A floating connection bar sits above the navigation bar on **Servers** and **Settings** and hides on **Traffic**. It shows the active or selected server with its flag outline, live `Proxy` and `Direct` download speeds (or connection status), an **Auto / Pinned** button and a power button. Tap the left or middle part of the bar to open **Traffic**; long press it to locate the active server in the list.
+
+**Traffic tab** shows a compact connection card with the server's flag, name, group, protocol, elapsed time and a latency chip in the header. Adapté checks the connection when it starts and about every 30 seconds while the app is open. Tap the latency chip to check manually. Latency up to 150 ms is green, up to 400 ms yellow and higher values red. The replacement search message appears only when Auto is looking for a backup. A server timeout alone indicates a failed check. Tap the server title area to open the server card. Below the card, two tiles show live `Proxy` and `Direct` speeds plus session totals; tap either tile for a breakdown of download, upload and total bytes (the `Direct` sheet notes that it counts traffic routed through Xray's direct outbound and excludes apps bypassed around the VPN). The bottom section lists the last two automatic server switches (tap an entry for its HTTP and 64 KiB probe measurements) and opens the full **Journal** (Diagnostics).
 
 Adapté rejects a profile at startup or during checks if its settings cannot produce a server connection. Manual startup shows the reason. Auto skips an invalid backup and keeps the current connection.
 
 If a selected chain lacks a server, Adapté explains why it cannot start the VPN. An existing connection continues until the next start. Subscription entry and exit servers cannot replace the selected server. If a routing rule's server was removed or cannot be configured, traffic for that rule uses the selected server or the selected group's balancer.
 
-**Server list.** Tap the Servers bar at the bottom or swipe up. The connection collapses into a pill below the list. Tap or swipe the pill or press Back to return home. Tap a server to select it and connect if the VPN is off. Tapping the running server selects it without restarting the VPN. Long press to open its card. Use **More → Reorder** to rearrange servers. The menu also includes tests, diagnostics, sorting, export, deletion and service restart. Use **+** beside the groups to add a subscription or server from the clipboard, a QR code or a file. **Create manually** lists the protocols, policy groups, chains and empty groups. Home shows this button only when there are no servers. Settings opens from the top left of Home.
+**Server list.** The **Servers** tab opens directly with a branded header (`Test latencies`, `Search`, `More`), compact subscription chips with server counts and a **+** button to add a subscription or server from the clipboard, a QR code, a file or **Create manually**. Above the list, a sort bar offers **Default**, **Latency**, **Name** and **Country** sorting with direction toggle plus a **Reorder / Save** toggle for manual drag-and-drop order. Non-default sort modes reorder the view without altering saved group order. Each server row shows a round flag, name, color-coded protocol/transport/security and latency (with a three-dot wave indicator while testing). Tap a server when the VPN is off to select it without starting the tunnel; tap another server while the VPN is on to switch directly without a toast banner. Tapping the running server selects it without restarting the VPN. Tap **⋮** on a row or long press it to open its card (test single server, share, edit or delete).
 
 Each server shows its protocol, transport and security, for example `VLESS / XHTTP / REALITY`. Plain TCP and transport names that repeat the protocol are omitted. The `insecure` marker means the server certificate isn't verified. Custom JSON profiles show the protocol inside the configuration. Long names wrap to two lines.
 
 **Manual switching.** Choosing another server keeps the VPN tunnel up as long as its settings stay the same. Connections may pause while Xray restarts. If the new server fails to start, Adapté shows an error and tries to restore the previous one. If that fails too, the VPN turns off. Changing tunnel settings such as the VPN DNS list creates a new tunnel. **More → Restart service** restarts the whole service.
 
-**Server card.** The card shows the full name, group, protocol, transport, security and latency. Optional fields include port, SNI, fingerprint, ALPN, flow and XHTTP mode. It hides addresses, keys, passwords and SNI matching the address. Use the buttons below to edit, share or delete. Opening a card leaves the VPN unchanged.
+**Server card.** The card shows the full name, group, protocol, transport, security and latency. Optional fields include port, SNI, fingerprint, ALPN, flow and XHTTP mode. It hides addresses, keys, passwords and SNI matching the address. Use the actions below to test latency, edit, share or delete. Opening a card leaves the VPN unchanged.
 
-Tap the pencil in the selected group or long press its name to edit it. The All group cannot be edited.
+Long press a group chip or open **Settings → Subscriptions** to edit a group. The All group cannot be edited.
 
-While the app is open, starting the VPN or switching automatically leaves the list and tab in place. Opening or resuming the app with an active VPN selects the active group, scrolls to the server and highlights it once. From Home this happens when you first open the list. Rotation and returning from another screen preserve your position. Touching the list or searching cancels a pending jump. Long press the pill or use the menu to locate the selected profile manually. This also clears the search.
+While the app is open, starting the VPN or switching automatically leaves the list and tab in place. Opening or resuming the app with an active VPN selects the active group, scrolls to the server and highlights it once. Rotation and returning from another screen preserve your position. Touching the list or searching cancels a pending jump. Long press the floating bar or use **More → Locate selected** to jump to the active profile manually. This also clears the search.
 
-**Diagnostics** opens from settings or from the **More** menu above the server list. The top of the screen explains why the server changed during the current VPN session: the time, the new server and the reason. Tap a change to see its measurements and the log entries before it. Auto checks, Server tests and the app log are below.
+**Diagnostics** opens from **Settings** or from the **Traffic** tab's **Journal** row. The top of the screen explains why the server changed during the current VPN session: the time, the new server and the reason. Tap a change to see its measurements and the log entries before it. Auto checks, Server tests and the app log are below.
 
-Select a subscription in **Server tests**. The regular menu test respects search filters. The report flags partial samples. A separate whole-group test in the same menu preserves saved latencies. Results stay in Home screen memory until the next test. Tap a category to filter rows.
+Select a subscription in **Server tests**. The latency test on the **Servers** tab respects search filters, and the report flags partial samples. A separate whole-group test preserves saved latencies and keeps results in memory until the next test. Tap a category to filter rows.
 
-The report shows faster servers first after a test. Sorting the view by latency is temporary. Turn it off to restore manual order. The menu command to sort by test results saves the new order.
+The report shows faster servers first after a test. In the server list, switching the sort bar back to **Default** restores the saved group order.
 
 **Auto checks** keeps up to 100 events for the current VPN session. It shows when a search began, which server passed and whether the switch succeeded. The next return check time is the earliest possible start.
 
@@ -126,17 +128,19 @@ With IPv6 disabled, Adapté skips IPv6 entries in the **For Android VPN** field 
 
 ## Settings
 
-The icon at the top left of Home opens settings. Phones no longer have a side drawer. The first screen lists subscriptions, Auto, apps, routing, connection, appearance, server check, diagnostics, backup and About. The app log opens from Diagnostics, and updates are checked in About. DNS, the local proxy, fragmentation, the core, the tunnel and root are under **For advanced users**. The search at the top finds any setting by name. If a change needs a VPN restart, it happens when you return to Home.
+On phones, **Settings** is the third bottom tab (there is no side drawer). The root screen lists subscriptions, Auto, apps, routing, connection, appearance, server check, diagnostics, backup and About. The app log opens from Diagnostics, and updates are checked in About. DNS, the local proxy, fragmentation, the core, the tunnel and root are under **For advanced users**. The search at the top finds any setting by name.
+
+**Apps**, **Routing** and **Asset files** share the same grouped Adapté layout. **Apps** lets you enable per-app selection, switch between **Bypass VPN** and **Via VPN**, search installed apps and apply changes immediately via an in-screen **Apply** banner while the VPN is running. **Routing** shows drag-reorderable rules above a fixed **Everything else → Via VPN** row, bottom sheets for presets and domain strategy, a unified rule editor and an in-screen **Apply** banner; editing, toggling, reordering, deleting or importing routing rules marks a VPN restart so changes take effect immediately on **Apply** or automatically when leaving the screen. **Asset files** displays `.dat` files with sizes and dates, a geo source selector and actions to update or add files.
 
 ## Appearance
 
-Home shows a single server with the list on a separate screen. Pop-up messages follow the theme.
+Pop-up messages follow the theme. On Android 13+, Adapté provides a monochrome vector adaptive launcher icon that adapts to Material You wallpaper colors.
 
 The app is gray when disconnected. Once connected, it uses the lightest saturated color from the active server's flag. Each color role has fixed brightness for legibility. Without a flag, Android supplies the Material You palette, with Adapté colors before Android 12. Choose the color source in **Appearance → App color**. **By phone wallpaper** always uses the system palette and requires Android 12.
 
-If the name lacks a flag, Adapté looks up the exit country after connecting and shows its flag on Home, in the list and in the notification. The request travels through the server to the address in **Connection check URL** over HTTPS only. Results last seven days. A flag in the name takes priority. Adapté skips the lookup for server groups and configurations where name resolution could bypass the VPN.
+If the name lacks a flag, Adapté looks up the exit country after connecting and shows its flag on the active row, floating bar, Traffic tab and notification. The request travels through the server to the address in **Connection check URL** over HTTPS only. Results last seven days. A flag in the name takes priority. Adapté skips the lookup for server groups and configurations where name resolution could bypass the VPN.
 
-The flag moves only while Home is visible and the VPN is on. System animation settings and battery saver can disable movement. Android turns battery saver off while charging.
+The wavy flag outline rotates only while the app is visible and the VPN is on in Auto mode. System animation settings and battery saver can disable movement. Android turns battery saver off while charging.
 
 TV uses the [light and dark Adapté palettes](../V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/compose/AdaptePalette.kt) or Dynamic Color regardless of the flag.
 
@@ -146,7 +150,7 @@ TV uses the [light and dark Adapté palettes](../V2rayNG/app/src/main/java/com/v
 
 The link stays hidden on these screens. To replace it, enter a new one under **Advanced → Link**. An empty field keeps the current link. Sharing a subscription reveals its link.
 
-If the provider sends traffic, an expiry date or an announcement, a card with them appears above the subscription's servers. Tap it for the full text and the provider's support link.
+If the provider sends traffic, an expiry date or an announcement, a compact strip with traffic, expiry, a thin progress bar and quick **Info** and **Refresh** buttons appears above the subscription's servers. Tap **Info** for the full announcement text and the provider's support link.
 
 ## Subscription names and announcements
 
