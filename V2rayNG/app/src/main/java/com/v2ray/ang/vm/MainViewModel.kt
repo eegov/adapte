@@ -51,6 +51,9 @@ import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.PlayerProfile
+import com.v2ray.ang.ui.mobile.main.ServerSortMode
+import com.v2ray.ang.ui.mobile.main.sortServerRows
+import java.util.Locale
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
@@ -473,6 +476,13 @@ class MainViewModel(
             is MainServiceEvent.MeasureConfigSuccess -> {
                 val request = testRequests.bulk?.takeIf { it.id == event.requestId } ?: return
                 val result = event.result
+                _uiState.update { state ->
+                    if (result.guid in state.testingGuids) {
+                        state.copy(testingGuids = state.testingGuids - result.guid)
+                    } else {
+                        state
+                    }
+                }
                 if (result.reportMethod != null) {
                     if (lastReport.value == request) {
                         reportResults[result.guid] = ServerAffiliationInfo(
@@ -532,18 +542,21 @@ class MainViewModel(
         val updates = cacheMutex.withLock {
             val drained = pendingTestResults.toMap()
             pendingTestResults.clear()
-            groupDataCache[request.groupId]?.let { cached ->
-                groupDataCache[request.groupId] = applyTestDelayResults(cached, drained)
+            groupDataCache.entries.forEach { (gid, cached) ->
+                val updated = applyTestDelayResults(cached, drained)
+                if (updated !== cached) groupDataCache[gid] = updated
             }
             drained
         }
         if (updates.isEmpty()) return
         if (testRequests.bulk?.id != request.id) return
-        mutableServerGroupState(request.groupId).update { current ->
-            current.copy(
-                servers = applyTestDelayResults(current.servers, updates),
-                rows = applyTestDelayResultsToRows(current.rows, updates),
-            )
+        groupUiFlows.values.forEach { flow ->
+            flow.update { current ->
+                val nextServers = applyTestDelayResults(current.servers, updates)
+                val nextRows = applyTestDelayResultsToRows(current.rows, updates)
+                if (nextServers === current.servers && nextRows === current.rows) current
+                else current.copy(servers = nextServers, rows = nextRows)
+            }
         }
     }
 
@@ -607,6 +620,9 @@ class MainViewModel(
             MainAction.RefreshGroups -> setupGroupTab(forceRefresh = true)
             MainAction.TestAllServers -> testAllRealPing(true)
             MainAction.TestRealAllServers -> testAllRealPing()
+            is MainAction.TestSingleServer -> testSingleServer(action.guid)
+            is MainAction.SetSortMode -> setSortMode(action.mode)
+            MainAction.ToggleSortDirection -> toggleSortDirection()
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
@@ -852,6 +868,7 @@ class MainViewModel(
                         id = it.guid,
                         remarks = it.subscription.remarks,
                         usageInfo = it.subscription.usageInfo,
+                        serverCount = getServerGuidList(it.guid).size,
                     )
                 }
                 val selectedGroup = resolveSelectedGroup(groups)
@@ -1237,7 +1254,7 @@ class MainViewModel(
         val groupId = action.groupId
         val groupFlow = groupUiFlows[groupId] ?: return
         val current = groupFlow.value
-        if (uiState.value.byLatency || !current.canReorder(groupId, uiState.value.searchQuery)) return
+        if (uiState.value.sortMode != ServerSortMode.DEFAULT || uiState.value.byLatency || !current.canReorder(groupId, uiState.value.searchQuery)) return
         groupFlow.value = current.moveServer(action.fromGuid, action.toGuid) ?: return
         // Keep immediate D-pad feedback, but apply queued moves by GUID to the stored index.
         val previousPersistenceJob = serverOrderPersistenceJobs[groupId]
@@ -1278,6 +1295,7 @@ class MainViewModel(
         testRequests.cancelBulk()
         testRequests.invalidateCurrent()
         cancelPendingTestResults()
+        _uiState.update { it.copy(testingGuids = emptySet()) }
         resetTestStatus()
         cancelAllPingService()
     }
@@ -1297,15 +1315,46 @@ class MainViewModel(
     internal val reportRun = lastReport.asStateFlow()
 
     fun toggleLatencyOrder() {
-        _uiState.update { it.copy(byLatency = !it.byLatency) }
+        _uiState.update { state ->
+            val nextByLatency = !state.byLatency
+            state.copy(
+                byLatency = nextByLatency,
+                sortMode = if (nextByLatency) ServerSortMode.LATENCY else ServerSortMode.DEFAULT,
+                sortReversed = false,
+            )
+        }
     }
 
-    internal suspend fun latencyOrder(rows: List<ServerRowUiModel>) = withContext(ioDispatcher) {
-        ServerReport(rows.map { row ->
-            ensureActive()
-            ReportRow(row.guid, row.remarks, decodeAffiliationInfo(row.guid) ?: ServerAffiliationInfo())
-        }).displayOrder()
+    fun setSortMode(mode: ServerSortMode) {
+        _uiState.update { state ->
+            state.copy(
+                sortMode = mode,
+                sortReversed = if (mode == ServerSortMode.DEFAULT) false else state.sortReversed,
+                byLatency = mode == ServerSortMode.LATENCY,
+            )
+        }
     }
+
+    fun toggleSortDirection() {
+        _uiState.update { state ->
+            if (state.sortMode == ServerSortMode.DEFAULT) state
+            else state.copy(sortReversed = !state.sortReversed)
+        }
+    }
+
+    /** Zero-MMKV display sorting computed off the main thread strictly from loaded rows. */
+    internal suspend fun sortedOrder(
+        rows: List<ServerRowUiModel>,
+        mode: ServerSortMode,
+        reversed: Boolean,
+        locale: Locale,
+    ): List<String> = withContext(defaultDispatcher) {
+        if (mode == ServerSortMode.DEFAULT) emptyList()
+        else sortServerRows(rows, mode, reversed, locale).map { it.guid }
+    }
+
+    internal suspend fun latencyOrder(rows: List<ServerRowUiModel>) =
+        sortedOrder(rows, ServerSortMode.LATENCY, reversed = false, locale = Locale.getDefault())
 
     internal suspend fun readReport(group: String, run: MainTestRequests.Bulk?): ServerReport = withContext(ioDispatcher) {
         ServerReport(getServerGuidList(group).distinct().map { id ->
@@ -1348,6 +1397,7 @@ class MainViewModel(
                 return@launch
             }
             val resetGuids = serverGuids.toHashSet()
+            _uiState.update { it.copy(testingGuids = resetGuids) }
             mutableServerGroupState(groupId).update { current ->
                 val reset = resetGuids.associateWith { 0L }
                 current.copy(
@@ -1374,6 +1424,34 @@ class MainViewModel(
             }
             sendMsg2TestService(message, request.id)
         }
+    }
+
+    /**
+     * Tests latency for a single server without triggering subscription-wide auto-remove or auto-sort.
+     */
+    fun testSingleServer(guid: String) {
+        if (guid.isBlank()) return
+        cancelAllPing()
+        val groupId = uiState.value.selectedGroupId
+        val request = testRequests.beginBulk(groupId, filtered = true, singleServer = true)
+        reportResults.clear()
+        lastReport.value = request
+        _uiState.update {
+            it.copy(
+                isTesting = true,
+                testingGuids = setOf(guid),
+                status = MainStatus.Testing,
+            )
+        }
+        val message = TestServiceMessage(
+            key = AppConfig.MSG_MEASURE_CONFIG_START,
+            // Blank subscriptionId ensures CoreTestService persists this server's delay without
+            // running auto-remove or auto-sort on the whole subscription.
+            subscriptionId = "",
+            serverGuids = listOf(guid),
+            onlyTcp = false,
+        )
+        sendMsg2TestService(message, request.id)
     }
 
     private fun cancelPendingTestResults() {
@@ -1407,11 +1485,18 @@ class MainViewModel(
         val completed = testRequests.completeBulk(requestId) ?: return
         // The service may have saved results that the UI hasn't flushed yet.
         if (cancelled) cancelPendingTestResults()
-        if (!completed.reportOnly) _uiState.update { it.copy(latencyRevision = it.latencyRevision + 1) }
+        _uiState.update { state ->
+            state.copy(
+                testingGuids = emptySet(),
+                latencyRevision = if (!completed.reportOnly) state.latencyRevision + 1 else state.latencyRevision,
+            )
+        }
         resetTestStatus()
-        viewModelScope.launch(ioDispatcher) {
-            cacheMutex.withLock { groupDataCache.clear() }
-            reloadAllGroups(_uiState.value.groups.map { it.id })
+        if (!completed.singleServer) {
+            viewModelScope.launch(ioDispatcher) {
+                cacheMutex.withLock { groupDataCache.clear() }
+                reloadAllGroups(_uiState.value.groups.map { it.id })
+            }
         }
     }
 

@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -92,27 +93,50 @@ internal data class ServerTech(
 
 /** One text with colored parts, so a row stays as cheap as a row with a plain line. */
 @Composable
-internal fun ServerTechLine(tech: ServerTech, narrow: Boolean, modifier: Modifier = Modifier) {
+internal fun ServerTechLine(
+    tech: ServerTech,
+    narrow: Boolean,
+    modifier: Modifier = Modifier,
+    onSolidColor: Color? = null,
+) {
     val dark = LocalDarkTheme.current
     val title = tech.title?.let { stringResource(it) }
-    val text = remember(tech, title, dark) {
-        if (title != null) AnnotatedString(title) else AnnotatedString.Builder(tech.line).apply {
-            addStyle(SpanStyle(color = tech.color.color(dark), fontWeight = FontWeight.SemiBold), 0, tech.protocol.length)
-            if (tech.insecure) {
-                addStyle(SpanStyle(color = insecureColor(dark)), tech.line.length - ServerTech.INSECURE.length, tech.line.length)
-            }
-        }.toAnnotatedString()
+    val text = remember(tech, title, dark, onSolidColor) {
+        when {
+            title != null -> AnnotatedString(title)
+            onSolidColor != null -> AnnotatedString(tech.line)
+            else -> AnnotatedString.Builder(tech.line).apply {
+                addStyle(SpanStyle(color = tech.color.color(dark), fontWeight = FontWeight.SemiBold), 0, tech.protocol.length)
+                if (tech.insecure) {
+                    addStyle(SpanStyle(color = insecureColor(dark)), tech.line.length - ServerTech.INSECURE.length, tech.line.length)
+                }
+            }.toAnnotatedString()
+        }
     }
-    Text(
-        text,
-        color = live { onSurfaceVariant },
-        // TalkBack may read the slashes out.
-        modifier = modifier.semantics { contentDescription = title ?: tech.line.replace(" / ", ", ") },
-        style = MaterialTheme.typography.bodySmall,
-        fontSize = if (narrow) 11.sp else 12.sp,
-        lineHeight = if (narrow) 14.sp else 16.sp,
-        fontWeight = FontWeight.Medium,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis
-    )
+    if (onSolidColor != null) {
+        Text(
+            text = text,
+            color = onSolidColor.copy(alpha = 0.82f),
+            modifier = modifier.semantics { contentDescription = title ?: tech.line.replace(" / ", ", ") },
+            style = MaterialTheme.typography.bodySmall,
+            fontSize = if (narrow) 11.sp else 12.sp,
+            lineHeight = if (narrow) 14.sp else 16.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    } else {
+        Text(
+            text = text,
+            color = live { onSurfaceVariant },
+            // TalkBack may read the slashes out.
+            modifier = modifier.semantics { contentDescription = title ?: tech.line.replace(" / ", ", ") },
+            style = MaterialTheme.typography.bodySmall,
+            fontSize = if (narrow) 11.sp else 12.sp,
+            lineHeight = if (narrow) 14.sp else 16.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

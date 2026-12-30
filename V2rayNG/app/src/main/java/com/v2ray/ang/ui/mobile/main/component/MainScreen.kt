@@ -395,12 +395,12 @@ private fun MainScreenContent(
                                 ServerListScreen(
                                     mainViewModel = mainViewModel,
                                     uiState = uiState,
+                                    player = player,
                                     isLoading = isLoading,
                                     open = selectedTab == MainTab.SERVERS,
                                     showSearch = showSearch,
                                     onShowSearchChange = onShowSearchChange,
                                     onAdd = { showAdd = true },
-                                    onDiagnostics = onDiagnostics,
                                     onAction = handleAction,
                                     cardOpen = cardGuid != null || shareTarget != null || showRemoveConfirm != null,
                                     onServerCard = { cardGuid = it },

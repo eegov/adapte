@@ -44,14 +44,18 @@ import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.ExitCountryStore
+import com.v2ray.ang.ui.mobile.compose.Themed
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.ui.mobile.main.ModeButton
+import com.v2ray.ang.ui.mobile.main.PlayerPhase
+import com.v2ray.ang.ui.mobile.main.ServerSortMode
+import com.v2ray.ang.ui.mobile.subscriptions.currentUiLocale
 import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.vm.showsTarget
 import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyGridState
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 internal data class ServerRowUiModel(
@@ -141,27 +145,35 @@ private enum class ServerListItemKey { SubscriptionInfoHeader }
 internal fun GroupPagerPage(
     groupId: String,
     mainViewModel: MainViewModel,
-    byLatency: Boolean,
+    sortMode: ServerSortMode,
+    sortReversed: Boolean,
     latencyRevision: Long,
     freezeOrder: Boolean,
     locateVersion: Long,
     selectedGuid: String?,
+    activeGuid: String?,
+    isRunning: Boolean,
+    isConnecting: Boolean,
+    playerPhase: PlayerPhase,
+    autoMode: Boolean,
+    testingGuids: Set<String>,
     locateTarget: LocateTarget?,
     doubleColumnDisplay: Boolean,
     searchQuery: String,
     reordering: Boolean,
     onSelectServer: (String) -> Unit,
     onServerCard: (String) -> Unit,
+    onResetSearch: () -> Unit,
     contentPadding: PaddingValues,
     warmup: RowWarmup?,
     animateLocate: Boolean,
-    headerContent: (@Composable () -> Unit)? = null,
+    headerContent: (@Composable (rowCount: Int) -> Unit)? = null,
 ) {
     val groupStateFlow = remember(groupId) {
         mainViewModel.serverGroupState(groupId)
     }
     val groupState by groupStateFlow.collectAsStateWithLifecycle()
-    val canReorder = reordering && !byLatency && groupState.canReorder(groupId, searchQuery)
+    val canReorder = reordering && sortMode == ServerSortMode.DEFAULT && groupState.canReorder(groupId, searchQuery)
     val groupLocateTarget = locateTarget?.takeIf { it.groupId == groupId }
     val flash = remember(groupId) { mutableStateOf<ProfileFlash?>(null) }
     LaunchedEffect(flash.value) {
@@ -173,57 +185,70 @@ internal fun GroupPagerPage(
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
     val frozen by rememberUpdatedState(freezeOrder || flash.value != null)
-    val order = remember(groupId, byLatency) { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(groupState.rows, byLatency, latencyRevision) {
-        if (!byLatency) return@LaunchedEffect
+    val locale = currentUiLocale()
+    val order = remember(groupId, sortMode, sortReversed) { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(groupState.rows, sortMode, sortReversed, latencyRevision, locale) {
+        if (sortMode == ServerSortMode.DEFAULT) {
+            order.value = emptyList()
+            return@LaunchedEffect
+        }
         val idle = snapshotFlow { !frozen && !listState.isScrollInProgress && !gridState.isScrollInProgress }
         idle.first { it }
-        val next = mainViewModel.latencyOrder(groupState.rows)
+        val next = mainViewModel.sortedOrder(groupState.rows, sortMode, sortReversed, locale)
         idle.first { it }
         order.value = next
     }
     val rows = remember(groupState.rows, order.value) { orderedRows(groupState.rows, order.value) }
+    val renderedHeader: (@Composable () -> Unit)? = headerContent?.let { h -> { h(rows.size) } }
     if (rows.isEmpty()) {
-        if (headerContent != null) {
+        if (renderedHeader != null) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(contentPadding.plusListInsets()),
             ) {
-                headerContent()
-                EmptyGroupText(searchQuery.isNotEmpty())
+                renderedHeader()
+                EmptyGroupText(searching = searchQuery.isNotEmpty(), onResetSearch = onResetSearch)
             }
         } else {
-            EmptyGroupText(searchQuery.isNotEmpty())
+            EmptyGroupText(searching = searchQuery.isNotEmpty(), onResetSearch = onResetSearch)
         }
         return
     }
     CompositionLocalProvider(LocalProfileFlash provides flash.value) {
-        ServerListPage(
-            rows = rows,
-            listState = listState,
-            gridState = gridState,
-            locateVersion = locateVersion,
-            selectedGuid = selectedGuid,
-            locateTarget = groupLocateTarget,
-            canReorder = canReorder,
-            doubleColumnDisplay = doubleColumnDisplay,
-            onSelectServer = onSelectServer,
-            onServerCard = onServerCard,
-            onLocateHandled = {
-                groupLocateTarget?.takeIf { mainViewModel.uiState.value.showsTarget(it) }?.let {
-                    flash.value = ProfileFlash(it.serverGuid)
-                    mainViewModel.onAction(MainAction.LocateHandled(it))
-                }
-            },
-            onMoveServer = { from, to ->
-                mainViewModel.onAction(MainAction.MoveServer(groupId, from, to))
-            },
-            contentPadding = contentPadding,
-            warmup = warmup,
-            animateLocate = animateLocate,
-            headerContent = headerContent,
-        )
+        Themed {
+            ServerListPage(
+                rows = rows,
+                listState = listState,
+                gridState = gridState,
+                locateVersion = locateVersion,
+                selectedGuid = selectedGuid,
+                activeGuid = activeGuid,
+                isRunning = isRunning,
+                isConnecting = isConnecting,
+                playerPhase = playerPhase,
+                autoMode = autoMode,
+                testingGuids = testingGuids,
+                locateTarget = groupLocateTarget,
+                canReorder = canReorder,
+                doubleColumnDisplay = doubleColumnDisplay && !canReorder,
+                onSelectServer = onSelectServer,
+                onServerCard = onServerCard,
+                onLocateHandled = {
+                    groupLocateTarget?.takeIf { mainViewModel.uiState.value.showsTarget(it) }?.let {
+                        flash.value = ProfileFlash(it.serverGuid)
+                        mainViewModel.onAction(MainAction.LocateHandled(it))
+                    }
+                },
+                onMoveServer = { from, to ->
+                    mainViewModel.onAction(MainAction.MoveServer(groupId, from, to))
+                },
+                contentPadding = contentPadding,
+                warmup = warmup,
+                animateLocate = animateLocate,
+                headerContent = renderedHeader,
+            )
+        }
     }
 }
 
@@ -234,6 +259,12 @@ private fun ServerListPage(
     locateVersion: Long,
     rows: List<ServerRowUiModel>,
     selectedGuid: String?,
+    activeGuid: String?,
+    isRunning: Boolean,
+    isConnecting: Boolean,
+    playerPhase: PlayerPhase,
+    autoMode: Boolean,
+    testingGuids: Set<String>,
     locateTarget: LocateTarget?,
     canReorder: Boolean,
     doubleColumnDisplay: Boolean,
@@ -251,33 +282,42 @@ private fun ServerListPage(
     }
 
     val flash = LocalProfileFlash.current
-    val row: @Composable (Int, ServerRowUiModel, Modifier?, Boolean) -> Unit = { index, row, handle, dragging ->
+    val cookieSpin = playerPhase == PlayerPhase.CONNECTED || playerPhase == PlayerPhase.SEARCHING
+    val cookieFast = playerPhase == PlayerPhase.SEARCHING
+    val row: @Composable (Int, ServerRowUiModel, Modifier?, Boolean) -> Unit = { index, item, handle, dragging ->
         if (!warmup.rowReady()) Spacer(Modifier.height(ROW_MIN_HEIGHT)) else ServerRow(
-            row = row,
-            isSelected = row.guid == selectedGuid,
+            row = item,
+            rowState = resolveServerRowState(
+                guid = item.guid,
+                selectedGuid = selectedGuid,
+                activeGuid = activeGuid,
+                isRunning = isRunning,
+                isConnecting = isConnecting,
+                reordering = canReorder,
+            ),
+            index = index,
+            totalCount = rows.size,
             narrow = doubleColumnDisplay,
-            flash = flash?.takeIf { it.guid == row.guid },
+            isTesting = item.guid in testingGuids,
+            autoMode = autoMode,
+            cookieSpin = cookieSpin,
+            cookieFast = cookieFast,
+            flash = flash?.takeIf { it.guid == item.guid },
             reorder = handle?.let {
                 RowReorder(
                     handle = it,
                     dragging = dragging,
-                    moveUp = rows.getOrNull(index - 1)?.let { to -> { onMoveServer(row.guid, to.guid) } },
-                    moveDown = rows.getOrNull(index + 1)?.let { to -> { onMoveServer(row.guid, to.guid) } }
+                    moveUp = rows.getOrNull(index - 1)?.let { to -> { onMoveServer(item.guid, to.guid) } },
+                    moveDown = rows.getOrNull(index + 1)?.let { to -> { onMoveServer(item.guid, to.guid) } }
                 )
             },
-            onSelect = { onSelectServer(row.guid) },
-            onCard = { onServerCard(row.guid) }
+            onSelect = { onSelectServer(item.guid) },
+            onCard = { onServerCard(item.guid) }
         )
     }
     val listPadding = contentPadding.plusListInsets()
     val headerCount = if (headerContent != null) 1 else 0
     if (doubleColumnDisplay) {
-        val reorderableGridState = if (canReorder) {
-            rememberReorderableLazyGridState(gridState) { from, to ->
-                move(from.key, to.key)
-            }
-        } else null
-
         key(locateVersion) {
             LocateTargetEffect(locateTarget, rows, gridState, headerCount, warmup, animateLocate, onLocateHandled)
         }
@@ -289,8 +329,8 @@ private fun ServerListPage(
                 .fillMaxSize()
                 .verticalScrollbar(gridState),
             contentPadding = listPadding,
-            verticalArrangement = Arrangement.spacedBy(RowSpacing),
-            horizontalArrangement = Arrangement.spacedBy(RowSpacing)
+            verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
+            horizontalArrangement = Arrangement.spacedBy(GridRowSpacing)
         ) {
             if (headerContent != null) {
                 item(key = ServerListItemKey.SubscriptionInfoHeader, span = { GridItemSpan(maxLineSpan) }) {
@@ -298,11 +338,7 @@ private fun ServerListPage(
                 }
             }
             itemsIndexed(items = rows, key = { _, item -> item.guid }) { index, item ->
-                if (reorderableGridState != null) {
-                    ReorderableItem(reorderableGridState, key = item.guid) { isDragging ->
-                        row(index, item, Modifier.draggableHandle(), isDragging)
-                    }
-                } else row(index, item, null, false)
+                row(index, item, null, false)
             }
         }
     } else {
@@ -340,9 +376,10 @@ private fun ServerListPage(
     }
 }
 
-private val ListHorizontalInset = 12.dp
-private val ListTopInset = 12.dp
-private val RowSpacing = 4.dp
+private val ListHorizontalInset = 14.dp
+private val ListTopInset = 6.dp
+private val RowSpacing = 3.dp
+private val GridRowSpacing = 8.dp
 
 @Composable
 private fun PaddingValues.plusListInsets(): PaddingValues {

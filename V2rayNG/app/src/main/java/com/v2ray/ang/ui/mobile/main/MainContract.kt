@@ -47,8 +47,12 @@ data class MainUiState(
     /** Grows when servers are added, removed or edited. */
     val serversVersion: Long = 0,
     val isTesting: Boolean = false,
+    /** Server GUIDs currently being latency-tested (group ping or single-server ping). */
+    val testingGuids: Set<String> = emptySet(),
     val status: MainStatus = MainStatus.Disconnected,
     val searchQuery: String = "",
+    val sortMode: ServerSortMode = ServerSortMode.DEFAULT,
+    val sortReversed: Boolean = false,
     val byLatency: Boolean = false,
     val latencyRevision: Long = 0,
     val locateVersion: Long = 0,
@@ -77,8 +81,11 @@ sealed interface MainAction {
     data object ToggleService : MainAction
     data object CancelConnecting : MainAction
     data object TestCurrentServer : MainAction
+    data class TestSingleServer(val guid: String) : MainAction
     data object TestAllServers : MainAction
     data object TestRealAllServers : MainAction
+    data class SetSortMode(val mode: ServerSortMode) : MainAction
+    data object ToggleSortDirection : MainAction
     data object RemoveAllServers : MainAction
     data object RemoveDuplicateServers : MainAction
     data object RemoveInvalidServers : MainAction
@@ -136,7 +143,13 @@ sealed class MainServiceEvent {
 
 /** Main-thread request ownership; a late reply must not complete a newer test. */
 internal class MainTestRequests {
-    data class Bulk(val id: String, val groupId: String, val reportOnly: Boolean, val filtered: Boolean) {
+    data class Bulk(
+        val id: String,
+        val groupId: String,
+        val reportOnly: Boolean,
+        val filtered: Boolean,
+        val singleServer: Boolean = false,
+    ) {
         fun covers(group: String) = groupId.isEmpty() || groupId == group
     }
 
@@ -178,8 +191,13 @@ internal class MainTestRequests {
         current = null
     }
 
-    fun beginBulk(groupId: String, reportOnly: Boolean = false, filtered: Boolean = false): Bulk =
-        Bulk(UUID.randomUUID().toString(), groupId, reportOnly, filtered).also {
+    fun beginBulk(
+        groupId: String,
+        reportOnly: Boolean = false,
+        filtered: Boolean = false,
+        singleServer: Boolean = false,
+    ): Bulk =
+        Bulk(UUID.randomUUID().toString(), groupId, reportOnly, filtered, singleServer).also {
             lastResult = null
             bulk = it
         }
