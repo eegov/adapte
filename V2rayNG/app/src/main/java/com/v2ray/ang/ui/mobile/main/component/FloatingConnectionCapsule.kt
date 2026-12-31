@@ -205,6 +205,7 @@ internal fun FloatingConnectionCapsule(
                     off = !isActiveOrConnecting,
                     flagCode = state.flagCode,
                     ringColor = contentColor,
+                    outlineColor = contentColor,
                 )
 
                 Column(modifier = Modifier.weight(1f)) {

@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.handler.AppLocaleManager
+import com.v2ray.ang.handler.DelayTimeout
 import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.LocalProxyCredentials
 import com.v2ray.ang.handler.MmkvManager
@@ -72,6 +73,8 @@ class AdapteSettingsState(
     var autoRemoveInvalidAfterTest by mutableStateOf(readBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false))
         private set
     var delayTestUrl by mutableStateOf(readString(AppConfig.PREF_DELAY_TEST_URL, ""))
+        private set
+    var realPingTimeout by mutableStateOf(readPingTimeout())
         private set
     var realPingConcurrency by mutableStateOf(readString(AppConfig.PREF_REAL_PING_CONCURRENCY, "16"))
         private set
@@ -262,6 +265,7 @@ class AdapteSettingsState(
         autoSortAfterTest = readBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
         autoRemoveInvalidAfterTest = readBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
         delayTestUrl = readString(AppConfig.PREF_DELAY_TEST_URL, "")
+        realPingTimeout = readPingTimeout()
         realPingConcurrency = readString(AppConfig.PREF_REAL_PING_CONCURRENCY, "16")
         ipApiUrl = readString(AppConfig.PREF_IP_API_URL, "")
 
@@ -425,6 +429,19 @@ class AdapteSettingsState(
         if (delayTestUrl == value) return
         delayTestUrl = value
         persistString(AppConfig.PREF_DELAY_TEST_URL, value)
+    }
+
+    private fun readPingTimeout(): String =
+        DelayTimeout.seconds(readString(AppConfig.PREF_REAL_PING_TIMEOUT, "0").toLongOrNull() ?: 0L).toString()
+
+    fun updateRealPingTimeout(value: String): Boolean {
+        val seconds = value.trim().ifEmpty { "0" }.toIntOrNull() ?: return false
+        if (seconds !in 0..60) return false
+        val effective = DelayTimeout.seconds(seconds.toLong()).toString()
+        if (realPingTimeout == effective) return true
+        persistString(AppConfig.PREF_REAL_PING_TIMEOUT, seconds.toString())
+        realPingTimeout = effective
+        return true
     }
 
     fun updateRealPingConcurrency(value: String) {

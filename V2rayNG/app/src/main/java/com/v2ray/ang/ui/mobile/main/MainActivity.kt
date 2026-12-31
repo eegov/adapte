@@ -24,6 +24,7 @@ import com.v2ray.ang.extension.toast
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.helper.FileChooserHelper
 import com.v2ray.ang.helper.QRCodeScanContract
 import com.v2ray.ang.ui.mobile.AboutActivity
 import com.v2ray.ang.ui.mobile.BackupActivity
@@ -59,7 +60,6 @@ import com.v2ray.ang.ui.mobile.server.ServerVmessActivity
 import com.v2ray.ang.ui.mobile.server.ServerWireguardActivity
 import com.v2ray.ang.ui.mobile.subscriptions.createManualServerIntent
 import com.v2ray.ang.util.Base64Util
-import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.vm.SettingsViewModel
@@ -74,6 +74,8 @@ open class MainActivity : HelperBaseComponentActivity() {
     private val adapteSettingsState: AdapteSettingsState by lazy {
         AdapteSettingsState(settingsViewModel)
     }
+
+    private val files = FileChooserHelper(this, onFileSelected = { mainViewModel.importConfigFile(it) })
 
     private val qrScanner = registerForActivityResult(QRCodeScanContract()) { text ->
         if (text != null) mainViewModel.onAction(MainAction.ImportBatchConfig(text))
@@ -220,7 +222,7 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainAction.CancelConnecting -> mainViewModel.cancelConnecting()
             MainAction.TestCurrentServer -> handleLayoutTestClick()
             MainAction.ImportQRcode -> qrScanner.launch(Unit)
-            MainAction.ImportConfigLocal -> importConfigLocal()
+            MainAction.ImportConfigLocal -> files.launch()
             is MainAction.ImportManually -> importManually(action.type)
             MainAction.CreateSubscription -> settingsActivityLauncher.launch(
                 Intent(this, SubEditActivity::class.java)
@@ -321,19 +323,6 @@ open class MainActivity : HelperBaseComponentActivity() {
             subscriptionId = mainViewModel.uiState.value.selectedGroupId,
         )
         profileEditorLauncher.launch(intent)
-    }
-
-    private fun importConfigLocal() {
-        launchFileChooser { uri ->
-            if (uri == null) return@launchFileChooser
-            try {
-                contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
-                    mainViewModel.onAction(MainAction.ImportBatchConfig(reader.readText()))
-                }
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to read content from URI", e)
-            }
-        }
     }
 
     private fun editServer(guid: String, profile: ProfileItem) {

@@ -16,6 +16,7 @@ import com.v2ray.ang.extension.delay
 import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
+import com.v2ray.ang.handler.DelayTimeout
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.LogUtil
 import java.io.IOException
@@ -171,7 +172,9 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
             AutoTierNativeProbes.measure(workers, settings.timeoutSeconds * 1000L, { timedOut = true }) {
                 val config = CoreConfigManager.getV2rayConfig4Speedtest(service, guid)
                 currentCoroutineContext().ensureActive()
-                if (!config.status) -1L else CoreNativeManager.measureOutboundDelay(config.content, url)
+                if (!config.status) -1L else CoreNativeManager.measureOutboundDelay(
+                    config.content, url, DelayTimeout.candidateSeconds(SettingsManager.getRealPingTimeout(), settings.timeoutSeconds)
+                )
             }
         }
         currentCoroutineContext().ensureActive()
