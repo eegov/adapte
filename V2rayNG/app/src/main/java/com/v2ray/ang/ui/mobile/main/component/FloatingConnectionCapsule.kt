@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -249,14 +250,17 @@ internal fun FloatingConnectionCapsule(
                         shape = CircleShape,
                         modifier = Modifier
                             .size(44.dp)
-                            .pressFeedback(pressedScale = 0.92f)
-                            .clip(CircleShape)
-                            .clickable(role = Role.Button) {
-                                onAction(modeActionFor(mode))
-                            }
-                            .semantics { contentDescription = modeDesc },
+                            .pressFeedback(pressedScale = 0.92f),
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable(role = Role.Button) {
+                                    onAction(modeActionFor(mode))
+                                }
+                                .semantics { contentDescription = modeDesc },
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Icon(
                                 painter = painterResource(
                                     if (mode == ModeButton.PINNED) R.drawable.ic_lock_24dp
@@ -285,18 +289,21 @@ internal fun FloatingConnectionCapsule(
                     shape = powerShape,
                     modifier = Modifier
                         .size(44.dp)
-                        .pressFeedback(pressedScale = 0.92f)
-                        .clip(powerShape)
-                        .clickable(role = Role.Button) {
-                            when (state.phase) {
-                                PlayerPhase.CONNECTING -> onAction(MainAction.CancelConnecting)
-                                PlayerPhase.NOT_SELECTED -> onChooseServer()
-                                else -> onAction(MainAction.ToggleService)
-                            }
-                        }
-                        .semantics { contentDescription = powerDesc },
+                        .pressFeedback(pressedScale = 0.92f),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(role = Role.Button) {
+                                when (state.phase) {
+                                    PlayerPhase.CONNECTING -> onAction(MainAction.CancelConnecting)
+                                    PlayerPhase.NOT_SELECTED -> onChooseServer()
+                                    else -> onAction(MainAction.ToggleService)
+                                }
+                            }
+                            .semantics { contentDescription = powerDesc },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_power_24dp),
                             contentDescription = null,

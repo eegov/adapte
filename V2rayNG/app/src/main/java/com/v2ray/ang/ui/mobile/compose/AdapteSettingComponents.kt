@@ -1,10 +1,18 @@
 package com.v2ray.ang.ui.mobile.compose
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +56,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -81,7 +90,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -102,6 +114,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
@@ -249,6 +263,93 @@ internal fun AdaptePageHeader(
     }
 }
 
+/** Shared rounded dropdown menu for Adapté screens. */
+@Composable
+fun AdapteDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        content = content,
+    )
+}
+
+internal enum class SubpageDirection { PUSH, POP, REPLACE }
+
+internal fun resolveSubpageDirection(initialDepth: Int, targetDepth: Int): SubpageDirection = when {
+    targetDepth > initialDepth -> SubpageDirection.PUSH
+    targetDepth < initialDepth -> SubpageDirection.POP
+    else -> SubpageDirection.REPLACE
+}
+
+/**
+ * Horizontal drill-in / pop-out transition matching Android right-to-left Activity opens
+ * and left-to-right Back closes, mirrored automatically in RTL layouts.
+ */
+@Composable
+fun <T> AdapteSubpageTransition(
+    targetState: T,
+    depth: (T) -> Int,
+    modifier: Modifier = Modifier,
+    contentKey: (T) -> Any = { it as Any },
+    label: String = "AdapteSubpageTransition",
+    content: @Composable (T) -> Unit,
+) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val sign = if (rtl) -1 else 1
+    AnimatedContent(
+        targetState = targetState,
+        modifier = modifier,
+        contentKey = contentKey,
+        transitionSpec = {
+            val fromDepth = depth(initialState)
+            val toDepth = depth(targetState)
+            val slideSpec = AppMotion.defaultSpatialSpec<IntOffset>()
+            val fadeSpec = AppMotion.defaultEffectsSpec<Float>()
+            val transform = when (resolveSubpageDirection(fromDepth, toDepth)) {
+                SubpageDirection.PUSH -> {
+                    slideInHorizontally(slideSpec) { fullWidth -> sign * fullWidth }
+                        .togetherWith(
+                            slideOutHorizontally(slideSpec) { fullWidth -> -sign * (fullWidth / 4) } +
+                                fadeOut(fadeSpec)
+                        )
+                }
+                SubpageDirection.POP -> {
+                    (slideInHorizontally(slideSpec) { fullWidth -> -sign * (fullWidth / 4) } + fadeIn(fadeSpec))
+                        .togetherWith(slideOutHorizontally(slideSpec) { fullWidth -> sign * fullWidth })
+                }
+                SubpageDirection.REPLACE -> {
+                    fadeIn(fadeSpec).togetherWith(fadeOut(fadeSpec))
+                }
+            }
+            transform.using(SizeTransform(clip = true)).apply {
+                targetContentZIndex = toDepth.toFloat()
+            }
+        },
+        label = label,
+    ) { state ->
+        val input = if (transition.targetState == EnterExitState.Visible) Modifier else outgoingPageModifier
+        Box(input, propagateMinConstraints = true) { content(state) }
+    }
+}
+
+private val outgoingPageModifier = Modifier
+    .clearAndSetSemantics {}
+    .pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }
+    }
+
 /**
  * Connected segmented pill toggle (Metrolist Statistics / Adapté 1.1 style).
  * Outer corners are rounded to 20 dp, inner edges to 6 dp, and the active option morphs into a full pill.
@@ -297,19 +398,20 @@ fun <T> AdapteSegmentedToggle(
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .clip(shape)
-                    .clickable(
-                        enabled = enabled,
-                        role = Role.RadioButton,
-                        onClick = { if (!isSelected) onSelect(value) },
-                    )
-                    .semantics { selected = isSelected },
+                    .heightIn(min = 48.dp),
                 shape = shape,
                 color = containerColor.copy(alpha = if (enabled) 1f else DISABLED_ALPHA),
             ) {
                 Box(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            enabled = enabled,
+                            role = Role.RadioButton,
+                            onClick = { if (!isSelected) onSelect(value) },
+                        )
+                        .semantics { selected = isSelected }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -527,13 +629,12 @@ fun AdapteSettingGroup(
 private fun AdapteRowContainer(
     shape: Shape,
     modifier: Modifier = Modifier,
+    interactionModifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     content: @Composable RowScope.() -> Unit,
 ) {
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape),
+        modifier = modifier.fillMaxWidth(),
         shape = shape,
         color = containerColor,
     ) {
@@ -541,6 +642,7 @@ private fun AdapteRowContainer(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = ROW_MIN_HEIGHT)
+                .then(interactionModifier)
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -593,7 +695,8 @@ fun AdapteNavRow(
 ) {
     AdapteRowContainer(
         shape = shape,
-        modifier = modifier.clickable(enabled = enabled, onClick = onClick),
+        modifier = modifier,
+        interactionModifier = Modifier.clickable(enabled = enabled, onClick = onClick),
     ) {
         AdapteRowTexts(title = title, subtitle = subtitle, enabled = enabled)
         Icon(
@@ -619,7 +722,8 @@ fun AdapteSwitchRow(
 ) {
     AdapteRowContainer(
         shape = shape,
-        modifier = modifier.toggleable(
+        modifier = modifier,
+        interactionModifier = Modifier.toggleable(
             value = checked,
             enabled = enabled,
             role = Role.Switch,
@@ -660,7 +764,8 @@ fun AdapteValueRow(
 ) {
     AdapteRowContainer(
         shape = shape,
-        modifier = modifier.clickable(enabled = enabled, onClick = onClick),
+        modifier = modifier,
+        interactionModifier = Modifier.clickable(enabled = enabled, onClick = onClick),
     ) {
         AdapteRowTexts(title = title, subtitle = subtitle, enabled = enabled)
         Text(
@@ -690,7 +795,8 @@ fun AdapteActionRow(
 ) {
     AdapteRowContainer(
         shape = shape,
-        modifier = modifier.clickable(enabled = enabled, onClick = onClick),
+        modifier = modifier,
+        interactionModifier = Modifier.clickable(enabled = enabled, onClick = onClick),
     ) {
         AdapteRowTexts(title = title, subtitle = subtitle, enabled = enabled, danger = danger)
     }
@@ -1099,7 +1205,8 @@ fun AdapteChoiceRow(
         shape = shape,
         containerColor = if (selected) MaterialTheme.colorScheme.surfaceContainerHighest
         else MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier.selectable(
+        modifier = modifier,
+        interactionModifier = Modifier.selectable(
             selected = selected,
             enabled = enabled,
             role = Role.RadioButton,
@@ -1317,7 +1424,7 @@ fun AdapteInputBottomSheet(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Button(
-                onClick = ::submit,
+                onClick = { submit() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp),

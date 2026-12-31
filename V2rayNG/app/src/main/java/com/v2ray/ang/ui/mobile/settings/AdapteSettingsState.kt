@@ -9,6 +9,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.AutoTierSettings
+import com.v2ray.ang.handler.LocalProxyCredentials
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.root.RootManager
@@ -192,6 +193,9 @@ class AdapteSettingsState(
             enableLocalProxy = enableLocalProxy,
             dynamicSocksPort = dynamicSocksPort,
             fragment = fragment,
+            root = enableRootMode,
+            sharing = lanSharing,
+            authenticated = socksUsername.isNotBlank() && socksPassword.isNotBlank(),
         )
 
     init {
@@ -518,16 +522,18 @@ class AdapteSettingsState(
         persistBool(AppConfig.PREF_DYNAMIC_SOCKS_PORT, value)
     }
 
-    fun updateSocksUsername(value: String) {
-        if (socksUsername == value) return
-        socksUsername = value
-        persistString(AppConfig.PREF_SOCKS_USERNAME, value)
-    }
-
-    fun updateSocksPassword(value: String) {
-        if (socksPassword == value) return
-        socksPassword = value
-        persistString(AppConfig.PREF_SOCKS_PASSWORD, value)
+    internal suspend fun updateCredentials(next: LocalProxyCredentials): Boolean {
+        if (socksUsername == next.username && socksPassword == next.password) return true
+        val saved = withContext(Dispatchers.IO) {
+            LocalProxyCredentials.update(next).also {
+                if (it) SettingsChangeManager.notifySettingChanged(AppConfig.PREF_SOCKS_PASSWORD)
+            }
+        }
+        if (saved) {
+            socksUsername = next.username
+            socksPassword = next.password
+        }
+        return saved
     }
 
     fun updateSocksEnableUdp(value: Boolean) {
@@ -543,7 +549,7 @@ class AdapteSettingsState(
     }
 
     fun updateAppendHttpProxy(value: Boolean) {
-        if (appendHttpProxy == value) return
+        if (appendHttpProxy == value || value && !deps.httpProxyAvailable) return
         appendHttpProxy = value
         persistBool(AppConfig.PREF_APPEND_HTTP_PROXY, value)
     }

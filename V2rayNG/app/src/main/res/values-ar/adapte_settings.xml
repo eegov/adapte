@@ -60,7 +60,7 @@
     <string name="settings_theme_title">السمة</string>
     <string name="settings_color_title">لون التطبيق</string>
     <string name="settings_color_flag_title">حسب علم الدولة</string>
-    <string name="settings_color_flag_sub">تتغيّر الألوان مع الخادم، ويكون التطبيق رماديًا دون VPN</string>
+    <string name="settings_color_flag_sub">تتغيّر الألوان مع الخادم</string>
     <string name="settings_color_wallpaper_title">حسب خلفية الهاتف</string>
     <string name="settings_color_wallpaper_sub">ألوان Android، لا تعتمد على الخادم</string>
     <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
@@ -145,17 +145,17 @@
 
     <string name="settings_core_title">نواة Xray</string>
     <string name="settings_core_version">الإصدار %1$s</string>
-    <string name="settings_core_sniff_title">تحديد الموقع من الحركة</string>
+    <string name="settings_core_sniff_title">Sniffing</string>
     <string name="settings_core_sniff_sub">لازم لقواعد النطاقات</string>
-    <string name="settings_core_route_only_title">للقواعد فقط</string>
+    <string name="settings_core_route_only_title">Route only</string>
     <string name="settings_core_route_only_sub">عدم تغيير عنوان الوجهة</string>
     <string name="settings_core_log_title">تفاصيل السجل</string>
     <string name="settings_core_hop_title">تبديل منفذ Hysteria2، ث</string>
 
-    <string name="settings_log_error">أخطاء</string>
-    <string name="settings_log_warning">تحذيرات</string>
-    <string name="settings_log_info">مفصّل</string>
-    <string name="settings_log_debug">تصحيح</string>
+    <string name="settings_log_error">Error</string>
+    <string name="settings_log_warning">Warning</string>
+    <string name="settings_log_info">Info</string>
+    <string name="settings_log_debug">Debug</string>
 
     <string name="settings_tun_title">النفق</string>
     <string name="settings_tun_mtu_title">MTU</string>

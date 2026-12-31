@@ -13,6 +13,7 @@ internal class SessionClock(private val restartGraceMs: Long = RESTART_GRACE_MS)
     private var carriedStartedAt: Long = 0L
     private var carriedUntil: Long = 0L
     private var pendingRestart: Any? = null
+    private var pendingTeardowns = 0
 
     @Synchronized
     fun onStart(now: Long): Long {
@@ -30,6 +31,7 @@ internal class SessionClock(private val restartGraceMs: Long = RESTART_GRACE_MS)
 
     @Synchronized
     fun onStartFailed() {
+        pendingRestart = null
         startedAt = 0L
         carriedStartedAt = 0L
         carriedUntil = 0L
@@ -50,6 +52,16 @@ internal class SessionClock(private val restartGraceMs: Long = RESTART_GRACE_MS)
 
     @Synchronized
     fun shouldRestart(ticket: Any) = pendingRestart === ticket
+
+    fun runStartAttempt(start: () -> Boolean): Boolean {
+        val ticket = synchronized(this) { pendingRestart }
+        try {
+            return start()
+        } finally {
+            // onStart consumes the ticket normally. A lock timeout returns before onStart.
+            if (ticket != null) cancelRestart(ticket)
+        }
+    }
 
     @Synchronized
     fun dispatchRestart(ticket: Any, start: () -> Unit) {
@@ -72,8 +84,18 @@ internal class SessionClock(private val restartGraceMs: Long = RESTART_GRACE_MS)
     /** Clears the active session timestamp while leaving an in-flight restart carry intact. */
     @Synchronized
     fun onCoreStopped() {
+        pendingTeardowns++
         startedAt = 0L
     }
+
+    @Synchronized
+    fun onTeardownComplete() {
+        pendingTeardowns--
+    }
+
+    // The restart ticket outlives the core and may exist without a carried timestamp.
+    @Synchronized
+    fun isTransitioning() = pendingRestart != null || pendingTeardowns != 0
 
     /** True while a full service restart carries the current session timestamp. */
     @Synchronized

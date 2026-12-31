@@ -226,15 +226,16 @@ fun AppNotificationHost(
                         modifier = Modifier
                             .fillMaxWidth(0.92f)
                             .widthIn(max = 420.dp)
-                            .heightIn(max = maxNotificationCardHeight)
-                            .clickable { onDismiss() },
+                            .heightIn(max = maxNotificationCardHeight),
                         shape = RoundedCornerShape(20.dp),
                         color = colors.container,
                         contentColor = colors.content,
                         shadowElevation = 6.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .clickable { onDismiss() }
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.Top
                         ) {
                             Box(

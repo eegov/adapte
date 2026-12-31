@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_proxy_credentials">使用者名稱和密碼</string>
+    <string name="adapte_proxy_generate">產生新的使用者名稱和密碼</string>
+    <string name="adapte_proxy_copy">複製%1$s</string>
+    <string name="adapte_proxy_required">%1$s 需要本機代理</string>
+    <string name="adapte_proxy_http_unavailable">Android 無法傳送代理帳號和密碼</string>
+    <string name="adapte_proxy_anonymous">任何可連線到此代理的人都能免密碼使用。</string>
+    <string name="adapte_proxy_pair">請同時填寫或清空兩個欄位。</string>
+    <string name="adapte_proxy_failed">無法儲存帳號和密碼，請再試一次。</string>
+</resources>

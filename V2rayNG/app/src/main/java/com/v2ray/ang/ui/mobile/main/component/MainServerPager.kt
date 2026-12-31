@@ -284,7 +284,7 @@ private fun ServerListPage(
     val flash = LocalProfileFlash.current
     val cookieSpin = playerPhase == PlayerPhase.CONNECTED || playerPhase == PlayerPhase.SEARCHING
     val cookieFast = playerPhase == PlayerPhase.SEARCHING
-    val row: @Composable (Int, ServerRowUiModel, Modifier?, Boolean) -> Unit = { index, item, handle, dragging ->
+    val row: @Composable (Int, ServerRowUiModel, Modifier?, Modifier, Boolean) -> Unit = { index, item, handle, rowHandle, dragging ->
         if (!warmup.rowReady()) Spacer(Modifier.height(ROW_MIN_HEIGHT)) else ServerRow(
             row = item,
             rowState = resolveServerRowState(
@@ -306,6 +306,7 @@ private fun ServerListPage(
             reorder = handle?.let {
                 RowReorder(
                     handle = it,
+                    rowHandle = rowHandle,
                     dragging = dragging,
                     moveUp = rows.getOrNull(index - 1)?.let { to -> { onMoveServer(item.guid, to.guid) } },
                     moveDown = rows.getOrNull(index + 1)?.let { to -> { onMoveServer(item.guid, to.guid) } }
@@ -338,7 +339,7 @@ private fun ServerListPage(
                 }
             }
             itemsIndexed(items = rows, key = { _, item -> item.guid }) { index, item ->
-                row(index, item, null, false)
+                row(index, item, null, Modifier, false)
             }
         }
     } else {
@@ -368,9 +369,9 @@ private fun ServerListPage(
             itemsIndexed(items = rows, key = { _, item -> item.guid }) { index, item ->
                 if (reorderableState != null) {
                     ReorderableItem(reorderableState, key = item.guid) { isDragging ->
-                        row(index, item, Modifier.draggableHandle(), isDragging)
+                        row(index, item, Modifier.draggableHandle(), Modifier.longPressDraggableHandle(), isDragging)
                     }
-                } else row(index, item, null, false)
+                } else row(index, item, null, Modifier, false)
             }
         }
     }

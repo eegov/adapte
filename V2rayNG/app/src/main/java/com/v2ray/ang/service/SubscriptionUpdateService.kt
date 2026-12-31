@@ -115,6 +115,7 @@ internal suspend fun runSubscriptionUpdateBatch(
     removeInvalidServers: (SubscriptionCache) -> Unit,
     sortServers: (SubscriptionCache) -> Unit,
     onFinished: (SubscriptionCache) -> Unit = {},
+    onUpdateFailed: (String) -> Unit = {},
 ) {
     for (subId in subIds) {
         val subItem = decodeSubscription(subId) ?: continue
@@ -143,6 +144,7 @@ internal suspend fun runSubscriptionUpdateBatch(
 
                 else -> {
                     // Failed, skipped, or empty non-filter update must not trigger test/remove/sort on old profiles.
+                    if (result.failureCount > 0) onUpdateFailed(notificationTag)
                     onFinished(sub)
                     continue
                 }
@@ -267,7 +269,11 @@ class SubscriptionUpdateService : Service() {
                                     getString(R.string.title_update_subscription_filtered_empty_group, name)
                                 },
                             )
-                            showFilteredEmptyNotification(this@SubscriptionUpdateService, tag, content)
+                            showUpdateNotice(this@SubscriptionUpdateService, tag, content)
+                        },
+                        onUpdateFailed = { tag ->
+                            val content = getString(R.string.title_update_subscription_result, 0, 0, 1, 0)
+                            showUpdateNotice(this@SubscriptionUpdateService, tag, content)
                         },
                         onUpdateSucceeded = { _, tag ->
                             NotificationHelper.cancel(
@@ -385,7 +391,7 @@ class SubscriptionUpdateService : Service() {
         )
     }
 
-    private fun showFilteredEmptyNotification(context: Context, tag: String, content: String) {
+    private fun showUpdateNotice(context: Context, tag: String, content: String) {
         NotificationHelper.notify(
             channelType = NotificationChannelType.SUBSCRIPTION_UPDATE,
             context = context,

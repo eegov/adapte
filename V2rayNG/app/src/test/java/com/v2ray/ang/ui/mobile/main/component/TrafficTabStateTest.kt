@@ -4,6 +4,7 @@ import com.v2ray.ang.dto.TierEvent
 import com.v2ray.ang.dto.TierEventKind
 import com.v2ray.ang.dto.TrafficStatsSnapshot
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -52,5 +53,15 @@ class TrafficTabStateTest {
         )
         assertEquals(125_000L, snapshot.sessionProxyTotalBytes)
         assertEquals(50_000L, snapshot.sessionDirectTotalBytes)
+    }
+
+    @Test
+    fun shouldApplySettingsOnTabSwitchTriggersOnlyWhenLeavingSettingsTab() {
+        assertTrue(shouldApplySettingsOnTabSwitch(MainTab.SETTINGS, MainTab.SERVERS))
+        assertTrue(shouldApplySettingsOnTabSwitch(MainTab.SETTINGS, MainTab.TRAFFIC))
+        assertFalse(shouldApplySettingsOnTabSwitch(MainTab.SETTINGS, MainTab.SETTINGS))
+        assertFalse(shouldApplySettingsOnTabSwitch(MainTab.SERVERS, MainTab.SETTINGS))
+        assertFalse(shouldApplySettingsOnTabSwitch(MainTab.SERVERS, MainTab.TRAFFIC))
+        assertFalse(shouldApplySettingsOnTabSwitch(MainTab.TRAFFIC, MainTab.SERVERS))
     }
 }

@@ -20,6 +20,7 @@ import com.v2ray.ang.enums.CoreResolvedType
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.isNotNullEmpty
+import com.v2ray.ang.handler.LocalProxyCredentials
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.HttpUtil
@@ -580,8 +581,7 @@ object CoreConfigManager {
         val enableLocalProxy = SettingsManager.needsLocalProxy()
 
         val socksPort = SettingsManager.getSocksPort()
-        val socksUsername = SettingsManager.getSocksUsername()
-        val socksPassword = SettingsManager.getSocksPassword()
+        val credentials = LocalProxyCredentials.current()
         val inbound1 = v2rayConfig.inbounds[0]
         if (inbound1.settings == null) {
             inbound1.settings = V2rayConfig.InboundBean.InSettingsBean()
@@ -592,12 +592,12 @@ object CoreConfigManager {
         }
         inbound1.port = socksPort
         inbound1.settings?.udp = MmkvManager.decodeSettingsBool(AppConfig.PREF_SOCKS_ENABLE_UDP, AppConfig.DEFAULT_SOCKS_ENABLE_UDP)
-        if (socksUsername != null && socksPassword != null) {
+        if (credentials != null) {
             inbound1.settings?.auth = "password"
             inbound1.settings?.accounts = listOf(
                 V2rayConfig.InboundBean.InSettingsBean.SocksAccountBean(
-                    user = socksUsername,
-                    pass = socksPassword
+                    user = credentials.username,
+                    pass = credentials.password
                 )
             )
         } else {

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +46,7 @@ import coil3.request.ImageRequest
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.AppInfo
 import com.v2ray.ang.ui.mobile.compose.AdapteActionBottomSheet
+import com.v2ray.ang.ui.mobile.compose.AdapteDropdownMenu
 import com.v2ray.ang.ui.mobile.compose.AdapteLazyPageScaffold
 import com.v2ray.ang.ui.mobile.compose.AdapteSearchField
 import com.v2ray.ang.ui.mobile.compose.AdapteSegmentedToggle
@@ -115,10 +115,9 @@ internal fun AdaptePerAppProxyScreen(
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                DropdownMenu(
+                AdapteDropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     AppDropdownMenuItems(AdaptePerAppMenuAction.entries, { it.labelRes }) { action ->
                         showMenu = false
@@ -232,14 +231,7 @@ private fun AdapteAppSwitchRow(
     }
 
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .toggleable(
-                value = checked,
-                role = Role.Switch,
-                onValueChange = onCheckedChange,
-            ),
+        modifier = Modifier.fillMaxWidth(),
         shape = shape,
         color = scheme.surfaceContainer,
     ) {
@@ -247,6 +239,11 @@ private fun AdapteAppSwitchRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
+                .toggleable(
+                    value = checked,
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange,
+                )
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),

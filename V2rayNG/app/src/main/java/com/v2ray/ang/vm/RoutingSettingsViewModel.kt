@@ -10,6 +10,7 @@ import com.v2ray.ang.dto.entities.RulesetItem
 import com.v2ray.ang.dto.entities.ensureUniqueIds
 import com.v2ray.ang.enums.RoutingType
 import com.v2ray.ang.extension.moveItem
+import com.v2ray.ang.handler.ActiveLocalProxy
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
@@ -243,18 +244,9 @@ class RoutingSettingsViewModel(application: Application) : BaseViewModel(applica
                     val fetched = HttpUtil.getUrlContent(UrlContentRequest(url = realContent, timeout = 10000))
                     if (fetched.isNullOrEmpty()) {
                         ensureActive()
-                        val proxyUsername = SettingsManager.getSocksUsername()
-                        val proxyPassword = SettingsManager.getSocksPassword()
-                        val httpPort = SettingsManager.getHttpPort()
-                        realContent = HttpUtil.getUrlContent(
-                            UrlContentRequest(
-                                url = realContent,
-                                timeout = 10000,
-                                httpPort = httpPort,
-                                proxyUsername = proxyUsername,
-                                proxyPassword = proxyPassword
-                            )
-                        ).orEmpty()
+                        realContent = ActiveLocalProxy.current()?.let {
+                            HttpUtil.getUrlContent(it.request(realContent, 10000))
+                        }.orEmpty()
                     } else {
                         realContent = fetched
                     }

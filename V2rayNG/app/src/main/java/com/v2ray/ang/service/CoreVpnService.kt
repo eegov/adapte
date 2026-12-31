@@ -43,6 +43,8 @@ class CoreVpnService : VpnService(), ServiceControl {
         private set
     private var tun2SocksService: Tun2SocksControl? = null
     private val isStartingLock = AtomicBoolean(false)
+    internal val vpnPendingOrOpen: Boolean
+        get() = isStartingLock.get() || vpnInterface.get() != null || manualSwitch.active
     internal val vpnScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val manualSwitch = ManualSwitch()
     private var autoTierJob: Job? = null

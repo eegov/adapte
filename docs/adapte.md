@@ -14,7 +14,9 @@ On phones, Auto turns on for the first subscription with a URL if the group has 
 
 Priorities are independent of tab order. When you first open older settings with no explicit priorities, Adapté uses subscription order. To disable failover, turn off **Enabled**. Adapté remembers the order and the unused subscriptions for the next time. Subscription refresh has its own settings.
 
-Auto works in regular VPN mode. It skips custom JSON configurations, chains, balancers, groups with inbound or outbound chains and profiles that use a browser dialer. Selecting a profile outside the chosen groups leaves it under manual control. Reconnect if a subscription refresh changes the active profile's ID or configuration.
+Auto works in regular VPN mode. It skips custom JSON configurations, chains, balancers, groups with inbound or outbound chains and profiles that use a browser dialer. Selecting a profile outside the chosen groups leaves it under manual control.
+
+A subscription refresh keeps the ID of an unchanged regular profile. Saving a VLESS subscription profile without edits now leaves the stored profile intact. If the active profile has already changed or disappeared, select a working server and reconnect.
 
 ### Pin a server
 
@@ -30,14 +32,14 @@ Open **Fine-tuning** on the Auto screen. **Reset to defaults** resets all six fi
 
 | Setting | Default | Range | Purpose |
 | --- | ---: | ---: | --- |
-| Check connection every | 30 s | 5-3600 s | Pause between routine checks |
+| Check connection every | 15 s | 5-3600 s | Pause between routine checks on the active server |
 | Retry search after | 5 s | 1-60 s | Delay before retrying, including after an unsuccessful backup search |
 | Wait for reply | 5 s | 1-60 s | Time allowed for a single probe |
-| Check primary subscription every | 90 s | 5-3600 s | Delay before checking higher priorities and between failed attempts |
+| Check primary subscription every | 45 s | 5-3600 s | Delay before checking higher priorities and between failed attempts |
 | Compare servers every | 300 s | 10-86400 s | How often to download test data on a healthy connection |
 | Minimum speed | 16 KiB/s | 1-1024 KiB/s | Download threshold including connection setup |
 
-Requests take additional time. Scheduled tests run on the next cycle after the interval expires.
+Saved values survive an upgrade. To use the shorter intervals, set these fields individually or reset all six. Compared with 30 s and 90 s, the new defaults allow about twice as many short checks and return attempts. This can increase data and battery use. The scheduled download interval stays at five minutes. Requests take additional time. Scheduled tests run on the next cycle after the interval expires.
 
 ### Switching and returning
 
@@ -45,11 +47,11 @@ Requests take additional time. Scheduled tests run on the next cycle after the i
 
 After a network change on the primary tier with a backup available, Adapté starts a second Cloudflare download after 3 seconds if the first hasn't passed. The second gets 1 second if the first is still running, or the full timeout after an early error. Either success keeps the current server.
 
-With a local proxy, Adapté can also check Google. After a network change it does so on a Cloudflare error, after 900 ms without initial data or after a transfer stalls for more than 1.5 seconds. Cloudflare traffic cancels the Google download. If both Cloudflare probes fail, a Google transfer already in progress gets up to 1 more second.
+Auto uses its own private listener for extra checks on the active server, even if the user-facing local proxy is disabled. It can also check Google. After a network change it does so on a Cloudflare error, after 900 ms without initial data or after a transfer stalls for more than 1.5 seconds. Cloudflare traffic cancels the Google download. If both Cloudflare probes fail, a Google transfer already in progress gets up to 1 more second.
 
-In a routine cycle, Adapté records the first failure immediately and may check Google during the retry delay. A successful response keeps the server. If return confirmation is due, Adapté checks the primary server immediately. Without a local proxy it skips extra downloads on the active server to keep probe slots available for candidates.
+In a routine cycle, Adapté records the first failure immediately and may check Google during the retry delay. A successful response keeps the server. If return confirmation is due, Adapté checks the primary server immediately. Without that private listener it skips extra downloads on the active server to keep probe slots available for candidates.
 
-After two consecutive failures, Adapté tests up to three candidates in parallel. Group priority comes first. Within a group the first server to pass the download test wins. If none pass, the current profile stays active and the search resumes after the retry delay. Auto never switches traffic to a direct connection.
+After two consecutive failures, Adapté tests up to three candidates in parallel. Group priority comes first. Within a group the first server to pass the download test wins. If none pass, the current profile stays active and the search resumes after the retry delay. Auto never switches traffic to a direct connection. If the physical network stays up but an allowlist starts blocking the primary server, a failure just after a successful check typically takes one routine interval plus the retry delay to confirm (15 + 5 seconds at defaults), plus time for requests and the backup search.
 
 The first round uses Cloudflare. A server tested during the network change or earlier in this round may be tested again. For instance, cached results expiring can move the queue back to the start.
 
@@ -57,7 +59,7 @@ Once every available candidate has failed to qualify through Cloudflare at least
 
 An exception on one candidate leaves the other probes running. Adapté waits for the retry delay before trying that candidate again.
 
-**Returning to the primary tier.** A network change on a backup triggers a search of higher-priority groups on the first available cycle. On the same network the return interval applies. After the first success (1/2), the confirmation delay is 10 seconds or the return interval, whichever is shorter.
+**Returning to the primary tier.** A network change on a backup triggers a search of higher-priority groups on the first available cycle. On the fast path, confirmation waits until at least 3 seconds after the network is ready and 1 second after the first success. On the same network, even if you started on a backup manually in Auto, the first check waits for the return interval. Confirmation follows after 10 seconds or the return interval, whichever is shorter. With the defaults, budget 45 + 10 seconds plus request and scheduling time. Pinning prevents the return.
 
 The same server with unchanged settings must pass both a short check and a Cloudflare download twice. Candidate latency normally has to be below 2000 ms. If the backup's short check fails or takes at least 1500 ms, any successful candidate response within the timeout is enough. If Google confirms the backup after an error, the 2000 ms threshold still applies.
 
@@ -81,12 +83,12 @@ The cache helps decide who to test first. Switching requires fresh measurements.
 ### Probe limits
 
 * At 16 KiB/s a 64 KiB download gets up to 4 seconds. A shorter configured timeout takes precedence. At 300-second intervals, scheduled tests alone use about 18 MiB per day, excluding overhead, retries and backup checks.
-* Through the local proxy, Adapté reads the first 64 KiB without compression. Routing rules affect the path. For candidates and with the local proxy disabled, the library reports only the HTTP time including the entire body. Adapté uses the same time threshold. The response size is unknown, so a large file can make the estimated speed too low.
+* Through its private listener, Adapté reads the first 64 KiB without compression. Routing rules affect the path. For candidates and without that listener, the library reports only the HTTP time including the entire body. Adapté uses the same time threshold. The response size is unknown, so a large file can make the estimated speed too low.
 * A JNI call can keep running after a timeout or network change. Adapté discards late results without caching them. At most three native Auto probes can run at once, including background checks. Each holds its slot until it finishes, so waiting for a slot can extend the search.
 
 ## Active server and diagnostics
 
-On phones, Adapté uses three bottom tabs: **Servers** (the start screen), **Traffic** and **Settings**. A floating connection bar sits above the navigation bar on **Servers** and **Settings** and hides on **Traffic**. It shows the active or selected server with its flag outline, live `Proxy` and `Direct` download speeds (or connection status), an **Auto / Pinned** button and a power button. Tap the left or middle part of the bar to open **Traffic**; long press it to locate the active server in the list.
+On phones, Adapté opens on **Servers**. Once your profiles load, the floating bar on **Servers** and **Settings** shows the selected or active server, its connection status or download rates (`P` for Proxy and `D` for Direct), **Auto / Pinned** and the power button. Tap the server name to open **Traffic**. Long press it to locate the active profile.
 
 **Traffic tab** shows a compact connection card with the server's flag, name, group, protocol, elapsed time and a latency chip in the header. Adapté checks the connection when it starts and about every 30 seconds while the app is open. Tap the latency chip to check manually. Latency up to 150 ms is green, up to 400 ms yellow and higher values red. The replacement search message appears only when Auto is looking for a backup. A server timeout alone indicates a failed check. Tap the server title area to open the server card. Below the card, two tiles show live `Proxy` and `Direct` speeds plus session totals; tap either tile for a breakdown of download, upload and total bytes (the `Direct` sheet notes that it counts traffic routed through Xray's direct outbound and excludes apps bypassed around the VPN). The bottom section lists the last two automatic server switches (tap an entry for its HTTP and 64 KiB probe measurements) and opens the full **Journal** (Diagnostics).
 
@@ -94,7 +96,11 @@ Adapté rejects a profile at startup or during checks if its settings cannot pro
 
 If a selected chain lacks a server, Adapté explains why it cannot start the VPN. An existing connection continues until the next start. Subscription entry and exit servers cannot replace the selected server. If a routing rule's server was removed or cannot be configured, traffic for that rule uses the selected server or the selected group's balancer.
 
-**Server list.** The **Servers** tab opens directly with a branded header (`Test latencies`, `Search`, `More`), compact subscription chips with server counts and a **+** button to add a subscription or server from the clipboard, a QR code, a file or **Create manually**. Above the list, a sort bar offers **Default**, **Latency**, **Name** and **Country** sorting with direction toggle plus a **Reorder / Save** toggle for manual drag-and-drop order. Non-default sort modes reorder the view without altering saved group order. Each server row shows a round flag, name, color-coded protocol/transport/security and latency (with a three-dot wave indicator while testing). Tap a server when the VPN is off to select it without starting the tunnel; tap another server while the VPN is on to switch directly without a toast banner. Tapping the running server selects it without restarting the VPN. Tap **⋮** on a row or long press it to open its card (test single server, share, edit or delete).
+**Server list.** Tap **+** to add a subscription or server from the clipboard, a QR code or a file, or to create a profile manually. To test latency, tap the gauge at the top. Tap the stop button in the same place to cancel. Search is next to **Reorder** above the list.
+
+Sorting by latency, name or country changes only the view. Tap the arrow to reverse the sort. To change the saved order, choose **Default**, clear the search and open a single group with at least two servers. Tap **Reorder**, drag a handle or long press and drag a row, then tap **Save**.
+
+With the VPN off, tapping a server selects it. With the VPN on, tapping a different server switches the connection. Tapping the active server keeps it running. Outside reorder mode, long press a row or tap its **⋮** to open the server card.
 
 Each server shows its protocol, transport and security, for example `VLESS / XHTTP / REALITY`. Plain TCP and transport names that repeat the protocol are omitted. The `insecure` marker means the server certificate isn't verified. Custom JSON profiles show the protocol inside the configuration. Long names truncate with an ellipsis.
 
@@ -106,11 +112,15 @@ Long press a group chip or open **Settings → Subscriptions** to edit a group. 
 
 While the app is open, starting the VPN or switching automatically leaves the list and tab in place. Opening or resuming the app with an active VPN selects the active group, scrolls to the server and highlights it once. Rotation and returning from another screen preserve your position. Touching the list or searching cancels a pending jump. Long press the floating bar or use **More → Locate selected** to jump to the active profile manually. This also clears the search.
 
-**Diagnostics** opens from **Settings** or from the **Traffic** tab's **Journal** row. The top of the screen explains why the server changed during the current VPN session: the time, the new server and the reason. Tap a change to see its measurements and the log entries before it. Auto checks, Server tests and the app log are below.
+### Diagnostics
 
-Select a subscription in **Server tests**. The latency test on the **Servers** tab respects search filters, and the report flags partial samples. Tap a category to filter rows.
+Open **Traffic → Journal** or **Settings → Diagnostics**. Each entry at the top explains one server change during this VPN session. Tap it to see the measurements and checks that preceded it.
 
-The report shows faster servers first after a test. In the server list, switching the sort bar back to **Default** restores the saved group order.
+**Server tests** shows saved latency results from manual tests and subscription updates. **Untested** means there is no result for that server. Auto makes its own checks. To run a test, open a group on **Servers** and tap the gauge. Clear the search first to test the whole group.
+
+In **Server tests**, choose a subscription and tap a category to filter results. The report marks partial tests and sorts by latency when a test finishes.
+
+**App log** shows recent Android log entries from the app and Xray. Older entries can disappear as the log fills up. Check for private details before sharing an excerpt.
 
 **Auto checks** keeps up to 100 events for the current VPN session. It shows when a search began, which server passed and whether the switch succeeded. The next return check time is the earliest possible start.
 
@@ -128,15 +138,25 @@ With IPv6 disabled, Adapté skips IPv6 entries in the **For Android VPN** field 
 
 ## Settings
 
-On phones, **Settings** is the third bottom tab (there is no side drawer). The root screen lists subscriptions, Auto, apps, routing, connection, appearance, server check, diagnostics, backup and About. The app log opens from Diagnostics, and updates are checked in About. DNS, the local proxy, fragmentation, the core, the tunnel and root are under **For advanced users**. The search at the top finds any setting by name.
+On phones, use the **Settings** tab to search by name. Open **About** to check for updates. DNS, the local proxy, fragmentation, the core, the tunnel and root are under **For advanced users**.
 
-**Apps**, **Routing** and **Asset files** share the same grouped Adapté layout. **Apps** lets you enable per-app selection, switch between **Bypass VPN** and **Via VPN**, search installed apps and apply changes immediately via an in-screen **Apply** banner while the VPN is running. **Routing** shows drag-reorderable rules above a fixed **Everything else → Via VPN** row, bottom sheets for presets and domain strategy, a unified rule editor and an in-screen **Apply** banner; editing, toggling, reordering, deleting or importing routing rules marks a VPN restart so changes take effect immediately on **Apply** or automatically when leaving the screen. **Asset files** displays `.dat` files with sizes and dates, a geo source selector and actions to update or add files.
+If a change requires a restart, Adapté restarts the running VPN when you return to the main settings page, close settings search or leave the tab. Returning to an intermediate page does not trigger a restart. Changing the theme or notification speed display alone keeps the VPN running.
+
+In **Apps**, search for installed apps and choose **Bypass VPN** or **Via VPN** for the selected apps. In **Routing**, reorder rules by dragging them, edit individual rules or choose a preset. Unmatched traffic uses **Everything else → Via VPN**. In either section, tap **Apply** to apply pending VPN changes immediately. **Asset files** lists the sizes and dates of your `.dat` files and lets you select a source, update files or add your own.
+
+### Local proxy
+
+On a fresh install, Adapté generates a random username and password. Upgrades preserve existing settings, including an anonymous proxy. On a phone, find **Local proxy** under **For advanced users** in Settings. Open **Username and password** to view or copy either field. Tap **Generate new credentials**, then save. Restart the service to apply changes and update your other clients. Clearing both fields allows anyone who can reach the proxy to use it. Treat **Copy full configuration** as sensitive. The exported Xray configuration can include the local proxy account.
+
+HEV TUN, transparent root proxying and root network sharing require the local listener. With native TUN and both root options off, you can disable it. Android cannot send credentials for **HTTP proxy for apps**, so Adapté skips that option while authentication is on. Allow devices on the network only if you trust the network. The same account applies to shared access, but proxy authentication does not encrypt the link or protect every UDP packet.
+
+While the service runs, manual and background subscription updates use its local proxy and follow Xray routing rules. A missing listener, an authentication error, a failed request or an empty reply can stop the update. Adapté never retries it directly. A changed password can cause this until restart. System routing is available only when the service confirms it has stopped. If its state is unknown, the update fails.
 
 ## Appearance
 
 Pop-up messages follow the theme. On Android 13+, Adapté provides a monochrome vector adaptive launcher icon that adapts to Material You wallpaper colors.
 
-The app is gray when disconnected. Once connected, it uses the lightest saturated color from the active server's flag. Each color role has fixed brightness for legibility. Without a flag, Android supplies the Material You palette, with Adapté colors before Android 12. Choose the color source in **Appearance → App color**. **By phone wallpaper** always uses the system palette and requires Android 12.
+Choose **Appearance → App color**. With **By country flag**, Adapté uses the lightest saturated color in the active server's flag. Without a usable flag color, it uses the system palette on Android 12 and later or the Adapté palette on older versions. **By phone wallpaper** always uses the system palette and requires Android 12.
 
 If the name lacks a flag, Adapté looks up the exit country after connecting and shows its flag on the active row, floating bar, Traffic tab and notification. The request travels through the server to the address in **Connection check URL** over HTTPS only. Results last seven days. A flag in the name takes priority. Adapté skips the lookup for server groups and configurations where name resolution could bypass the VPN.
 
@@ -166,7 +186,6 @@ Use HTTPS for WebDAV backups. HTTP can be allowed only for private, link-local a
 
 These features are not implemented yet.
 
-* Rounded subscription cards with drag handles and group actions.
 * Pause the VPN on a known network where the router already runs a tunnel.
 * Bind an app to a server or subscription and block traffic on failure. Switching can currently change the exit IP.
 
@@ -174,7 +193,7 @@ These features are not implemented yet.
 
 The Play Store variant installs alongside the original client as `io.github.eegov.adapte`. F-Droid adds `.fdroid` and uses separate storage. Rebuilding locally leaves the phone untouched. To keep subscriptions during updates, use the same package, Android user profile and a compatible signature. Keep the debug key outside Git.
 
-Adapté is based on [v2rayNG](https://github.com/2dust/v2rayNG). [Upstream sync](../.github/workflows/sync-upstream.yml) is scheduled daily at 03:17 UTC. For a manual merge on GitHub use **Sync fork → Update branch**. **Discard commits** removes the fork's own commits from the branch.
+Adapté is based on [v2rayNG](https://github.com/2dust/v2rayNG). The [upstream sync workflow](../.github/workflows/sync-upstream.yml) is scheduled daily at 03:17 UTC. It merges upstream changes into `sync/upstream` and opens a pull request against `dev`. If Git finds a conflict, the workflow reports it in an issue.
 
 Adapté has its own version numbers, starting at 1.0.0. The release tag is `v` plus the number, digits only: the update check cannot read suffixes such as `-beta`. **About** also shows the v2rayNG version the build is based on. To raise the number, change `adapteVersion` in `V2rayNG/app/build.gradle.kts`. The Android version code follows it.
 

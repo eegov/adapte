@@ -458,7 +458,7 @@ class AutoTierTimingTest {
                 assertEquals((1..google.size).map { "r$it" }, google.map { it.second })
                 assertEquals(listOf(15_000L, 25_000L).filter { it <= at }, google.map { it.first }.distinct())
                 if (winner == "r4") assertTrue(attempts.any { it.first == 20_000L && it.third == TierDownload.CLOUDFLARE })
-                assertEquals(Triple(at + 30_000, winner, TierDownload.CLOUDFLARE), fake.downloads.last())
+                assertEquals(Triple(at + 15_000, winner, TierDownload.CLOUDFLARE), fake.downloads.last())
                 fake.probeHandler = { _, _, _ -> TierSample(100, ProbeOutcome.OK) }
                 fake.setNetwork("cell", true)
                 clock.drain()
@@ -613,7 +613,9 @@ class AutoTierTimingTest {
                 if (gap != "missing") assertTrue(attempts.count { it.second == "r6" } >= 2, gap)
                 if (gap == "reload") assertEquals(listOf("r6"), attempts.filter { it.first > 25_000 }.map { it.second })
                 assertTrue(attempts.all { it.third == TierDownload.GOOGLE }, gap)
-                assertEquals(1, fake.downloads.count { it.second == "r1" && it.third == TierDownload.GOOGLE }, gap)
+                assertEquals(1, fake.downloads.count {
+                    it.first <= switchedAt && it.second == "r1" && it.third == TierDownload.GOOGLE
+                }, gap)
             } finally {
                 job.cancelAndJoin()
             }

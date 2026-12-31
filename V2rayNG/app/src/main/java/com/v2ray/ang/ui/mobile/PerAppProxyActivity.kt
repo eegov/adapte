@@ -92,7 +92,7 @@ class PerAppProxyActivity : BaseComponentActivity() {
             showApplyBanner = hasPendingChanges && canApplyRestart,
             onBackClick = { finish() },
             onApplyRestart = {
-                val generation = viewModel.currentChangeGeneration()
+                val generation = viewModel.beginApply()
                 applyPendingVpnRestart(this) { viewModel.clearPendingChangesIfUnchanged(generation) }
             },
             onPerAppProxyChanged = { enabled ->

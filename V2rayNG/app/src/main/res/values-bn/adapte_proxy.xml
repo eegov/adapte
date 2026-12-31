@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_proxy_credentials">ব্যবহারকারীর নাম ও পাসওয়ার্ড</string>
+    <string name="adapte_proxy_generate">নতুন নাম ও পাসওয়ার্ড তৈরি করুন</string>
+    <string name="adapte_proxy_copy">%1$s কপি করুন</string>
+    <string name="adapte_proxy_required">%1$s এর জন্য প্রয়োজন</string>
+    <string name="adapte_proxy_http_unavailable">Android প্রক্সির লগইন তথ্য পাঠাতে পারে না</string>
+    <string name="adapte_proxy_anonymous">যে কেউ প্রক্সিতে সংযোগ করতে পারলে পাসওয়ার্ড ছাড়াই এটি ব্যবহার করতে পারবে।</string>
+    <string name="adapte_proxy_pair">দুটি ঘরই পূরণ করুন অথবা দুটি ঘরই খালি রাখুন।</string>
+    <string name="adapte_proxy_failed">লগইন তথ্য সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।</string>
+</resources>

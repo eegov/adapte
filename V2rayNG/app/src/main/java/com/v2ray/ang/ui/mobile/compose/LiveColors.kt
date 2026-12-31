@@ -65,6 +65,14 @@ internal class LiveColors(initial: ColorScheme) {
         return if (part >= 1f) to.role() else lerp(from(role), to.role(), part.coerceAtLeast(0f))
     }
 
+    /** Applies [target] in a single frame without stepped interpolation (used for Light/Dark flips). */
+    suspend fun snapTo(target: ColorScheme) {
+        fromScheme = target
+        from = { role -> target.role() }
+        to = target
+        progress.snapTo(1f)
+    }
+
     /** Starts from the colors on screen, also when the previous change has not finished. */
     suspend fun animateTo(target: ColorScheme, spec: FiniteAnimationSpec<Float>) {
         if (target === to) {

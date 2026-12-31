@@ -11,6 +11,7 @@ import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.dto.entities.AssetUrlCache
 import com.v2ray.ang.dto.entities.AssetUrlItem
 import com.v2ray.ang.extension.concatUrl
+import com.v2ray.ang.handler.ActiveLocalProxy
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.HttpUtil
@@ -150,12 +151,8 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
             val currentSource = _geoFilesSource.value
             reload(currentSource, extDir).join()
 
-            val proxyUsername = SettingsManager.getSocksUsername()
-            val proxyPassword = SettingsManager.getSocksPassword()
-            val httpPort = SettingsManager.getHttpPort()
-
             val result = withContext(Dispatchers.IO) {
-                downloadGeoFiles(extDir, httpPort, proxyUsername, proxyPassword)
+                downloadGeoFiles(extDir)
             }
 
             if (result.successCount > 0) {
@@ -206,9 +203,20 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         }
     }
 
+    internal fun assetRequests(
+        url: String, httpPort: Int?, proxyUsername: String?, proxyPassword: String?,
+    ): List<UrlContentRequest> = buildList {
+        if (httpPort == null) {
+            ActiveLocalProxy.current()?.let { add(it.request(url, 15000)) }
+        } else if (httpPort != 0) {
+            add(UrlContentRequest(url, httpPort = httpPort, proxyUsername = proxyUsername, proxyPassword = proxyPassword))
+        }
+        add(UrlContentRequest(url))
+    }
+
     suspend fun downloadGeoFiles(
         extDir: File,
-        httpPort: Int,
+        httpPort: Int? = null,
         proxyUsername: String? = null,
         proxyPassword: String? = null,
         onProgress: (suspend (String) -> Unit)? = null
@@ -216,10 +224,7 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         val snapshot = uiState.value.assets
         val source = geoFilesSource.value
         val latest = String.format(AppConfig.GITHUB_DOWNLOAD_URL, source)
-        val ports = if (httpPort == 0) listOf(0) else listOf(httpPort, 0)
-        fun requests(url: String) = ports.map {
-            UrlContentRequest(url, httpPort = it, proxyUsername = proxyUsername, proxyPassword = proxyPassword)
-        }
+        fun requests(url: String) = assetRequests(url, httpPort, proxyUsername, proxyPassword)
 
         // A published release can be missing its assets. Look up the previous release only once per update.
         val previousRelease by lazy(LazyThreadSafetyMode.NONE) {

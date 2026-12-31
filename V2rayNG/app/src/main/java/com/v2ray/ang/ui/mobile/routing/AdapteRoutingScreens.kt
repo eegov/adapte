@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +68,7 @@ import com.v2ray.ang.ui.mobile.AppPickerActivity
 import com.v2ray.ang.ui.mobile.compose.AdapteActionBottomSheet
 import com.v2ray.ang.ui.mobile.compose.AdapteActionRow
 import com.v2ray.ang.ui.mobile.compose.AdapteChoiceBottomSheet
+import com.v2ray.ang.ui.mobile.compose.AdapteDropdownMenu
 import com.v2ray.ang.ui.mobile.compose.AdapteInputBottomSheet
 import com.v2ray.ang.ui.mobile.compose.AdapteLazyPageScaffold
 import com.v2ray.ang.ui.mobile.compose.AdapteNavRow
@@ -193,10 +193,9 @@ internal fun AdapteRoutingSettingScreen(
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                DropdownMenu(
+                AdapteDropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     AppDropdownMenuItems(AdapteRoutingMenuAction.entries, { it.labelRes }) { action ->
                         showMenu = false
@@ -557,7 +556,7 @@ internal fun AdapteRoutingEditScreen(
         note = stringResource(R.string.routing_settings_tips),
         onBackClick = onBackClick,
         actions = {
-            IconButton(onClick = ::saveIfValid) {
+            IconButton(onClick = { saveIfValid() }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_fab_check),
                     contentDescription = stringResource(R.string.acc_save),
@@ -661,7 +660,7 @@ internal fun AdapteRoutingEditScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         Button(
-            onClick = ::saveIfValid,
+            onClick = { saveIfValid() },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 58.dp),

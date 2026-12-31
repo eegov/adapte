@@ -66,7 +66,7 @@ class AutoTierPolicyTest {
         assertNull(policy.evaluate("a", tiers, 0) { _, _ -> false })
         assertEquals(5000L, policy.interval)
         assertNull(policy.evaluate("a", tiers, 5000) { _, bulk -> bulk })
-        assertEquals(30000L, policy.interval)
+        assertEquals(15000L, policy.interval)
         assertNull(policy.evaluate("a", tiers, 35000) { _, _ -> false })
     }
 
@@ -94,6 +94,7 @@ class AutoTierPolicyTest {
 
     @Test
     fun `recovery needs two spaced confirmations for the same profile`() = runBlocking {
+        val policy = AutoTierPolicy(AutoTierSettings(recoverySeconds = 90))
         val preferred = mutableListOf<Long>()
         for (now in listOf(0L, 30000L, 90000L, 99999L, 100000L)) {
             val result = policy.evaluate("b", tiers, now) { guid, bulk ->

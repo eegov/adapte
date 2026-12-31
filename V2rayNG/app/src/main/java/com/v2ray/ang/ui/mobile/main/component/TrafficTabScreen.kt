@@ -363,12 +363,13 @@ internal fun TrafficTabScreen(
                                 shape = CircleShape,
                                 modifier = pillModifier
                                     .heightIn(min = 50.dp)
-                                    .pressFeedback(pressedScale = 0.94f)
-                                    .clip(CircleShape)
-                                    .clickable(role = Role.Button) { onAction(modeActionFor(mode)) },
+                                    .pressFeedback(pressedScale = 0.94f),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 50.dp)
+                                        .clickable(role = Role.Button) { onAction(modeActionFor(mode)) }
+                                        .padding(horizontal = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                                 ) {
@@ -518,12 +519,13 @@ private fun TrafficHeaderPingChip(
         shape = CircleShape,
         modifier = Modifier
             .heightIn(min = 38.dp)
-            .pressFeedback(enabled = ping != PlayerPing.Testing, pressedScale = 0.94f)
-            .clip(CircleShape)
-            .clickable(enabled = ping != PlayerPing.Testing, role = Role.Button, onClick = onClick),
+            .pressFeedback(enabled = ping != PlayerPing.Testing, pressedScale = 0.94f),
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier
+                .heightIn(min = 38.dp)
+                .clickable(enabled = ping != PlayerPing.Testing, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             when (ping) {
@@ -561,12 +563,14 @@ private fun TrafficStatTile(
     Surface(
         shape = shape,
         color = scheme.surfaceContainer,
-        modifier = modifier
-            .pressFeedback(pressedScale = 0.98f)
-            .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier.pressFeedback(pressedScale = 0.98f),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+        ) {
             Text(
                 text = title,
                 color = titleColor,

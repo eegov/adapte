@@ -71,6 +71,7 @@ object CoreServiceManager {
     private var serviceReceivers: ServiceReceivers? = null
     private var currentConfig: ProfileItem? = null
     private var publishedGuid: String? = null
+    private var nonVpnSubscriptionPort: Int? = null
     internal class RunningVpn private constructor(
         val guid: String,
         val config: ProfileItem,
@@ -194,6 +195,28 @@ object CoreServiceManager {
     /** Native check only for background worker threads; never call from main-thread receivers. */
     internal fun isSessionLive(): Boolean = !stopRequested && sessionActive && isRunning()
 
+    /** Zero explicitly allows the system route. A missing result must stop the update. */
+    internal fun subscriptionPort(): Int? {
+        if (!reloadLock.tryLock()) return null
+        try {
+            val running = isRunning()
+            val snapshot = synchronized(publicationLock) {
+                if (stopRequested || isCoreReloading || sessionClock.isTransitioning()) return null
+                SubscriptionListener.Session(
+                    running = running,
+                    active = sessionActive,
+                    registered = serviceReceivers != null,
+                    vpn = currentVpnInterface != null || (getService() as? CoreVpnService)?.vpnPendingOrOpen == true,
+                    vpnContent = runningVpn?.content,
+                    proxyPort = nonVpnSubscriptionPort,
+                )
+            }
+            return snapshot.route()
+        } finally {
+            reloadLock.unlock()
+        }
+    }
+
     /**
      * Gets the name of the currently running server.
      * @return The name of the running server.
@@ -215,7 +238,10 @@ object CoreServiceManager {
      * `registerReceiver(Context, BroadcastReceiver, IntentFilter, int)`.
      * Starts the V2Ray core service.
      */
-    fun startCoreLoop(vpnInterface: ParcelFileDescriptor?): Boolean {
+    fun startCoreLoop(vpnInterface: ParcelFileDescriptor?): Boolean =
+        sessionClock.runStartAttempt { acquireAndStart(vpnInterface) }
+
+    private fun acquireAndStart(vpnInterface: ParcelFileDescriptor?): Boolean {
         // Bounded lock wait avoids blocking the service command thread into ANR while letting an in-flight stop/handover finish.
         val locked = try {
             reloadLock.tryLock(START_LOCK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -447,6 +473,7 @@ object CoreServiceManager {
 
         val lookupSession = Any()
         var sessionStart = 0L
+        val nonVpnPort = if (vpnInterface == null) SubscriptionListener.port(vpn.content) else null
         val published = synchronized(publicationLock) {
             if (!isActiveSession(expectedGen, owner)) {
                 false
@@ -456,6 +483,7 @@ object CoreServiceManager {
                     runningVpn = startedVpn
                 }
                 currentProbe = startedProbe
+                nonVpnSubscriptionPort = nonVpnPort
                 exitCountrySession = lookupSession
                 publishedGuid = guid
                 sessionActive = true
@@ -514,6 +542,7 @@ object CoreServiceManager {
             receivers = serviceReceivers.also { serviceReceivers = null }
             currentVpnInterface = null
             publishedGuid = null
+            nonVpnSubscriptionPort = null
             runningVpn = null
             currentProbe = null
             exitCountrySession = null
@@ -548,6 +577,7 @@ object CoreServiceManager {
                 LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop V2Ray loop", e)
             } finally {
                 onStopped()
+                sessionClock.onTeardownComplete()
             }
         }
         if (service == null) {
@@ -621,6 +651,7 @@ object CoreServiceManager {
         try {
             control.stopService()
         } catch (e: Exception) {
+            sessionClock.cancelRestart(ticket)
             context.unregisterReceiver(cancel)
             throw e
         }

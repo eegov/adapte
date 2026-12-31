@@ -991,18 +991,11 @@ class MainViewModel(
         launchLoading {
             withContext(ioDispatcher) {
                 try {
-                    val (count, countSub) = importBatchConfigFromText(
+                    val result = AngConfigManager.importBatchWithStatus(
                         configText, uiState.value.selectedGroupId, true
                     )
-                    when {
-                        count > 0 -> {
-                            toast(getString(R.string.title_import_config_count, count))
-                            setupGroupTab(forceRefresh = true)
-                        }
-
-                        countSub > 0 -> setupGroupTab(forceRefresh = true)
-                        else -> toastError(R.string.toast_failure)
-                    }
+                    if (result.saved) setupGroupTab(forceRefresh = true)
+                    showBatchImportResult(result)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
@@ -1290,6 +1283,11 @@ class MainViewModel(
     }
 
     // ---------- Testing ----------
+    fun stopPingFromList() {
+        testRequests.bulk?.let { onTestsFinished(it.id, cancelled = true) }
+        cancelAllPing()
+    }
+
     fun cancelAllPing() {
         bulkTestJob?.cancel()
         bulkTestJob = null
@@ -1842,13 +1840,6 @@ class MainViewModel(
     private fun sortByTestResultsForSub(subId: String) {
         AngConfigManager.sortByTestResultsForSub(subId)
     }
-
-    private fun importBatchConfigFromText(
-        server: String?,
-        subscriptionId: String,
-        updateUI: Boolean
-    ): Pair<Int, Int> = AngConfigManager.importBatchConfig(server, subscriptionId, updateUI)
-
 
     private fun shareNonCustomConfigsToClipboard(guids: List<String>): Int =
         AngConfigManager.shareNonCustomConfigsToClipboard(app, guids)

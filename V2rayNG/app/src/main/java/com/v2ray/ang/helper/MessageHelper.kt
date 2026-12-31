@@ -7,7 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Looper
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.SubscriptionUpdateMessage
 import com.v2ray.ang.dto.TestServiceMessage
@@ -16,12 +18,20 @@ import com.v2ray.ang.dto.TierHistoryReply
 import com.v2ray.ang.dto.TrafficStatsSnapshot
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.service.CoreTestService
+import com.v2ray.ang.service.SubscriptionRouteProvider
 import com.v2ray.ang.service.SubscriptionUpdateService
 import com.v2ray.ang.util.LogUtil
 import java.io.Serializable
 
 object MessageHelper {
     const val EXTRA_REQUEST_ID = "requestId"
+
+    internal fun subscriptionPort(ctx: Context): Int? {
+        check(Looper.myLooper() != Looper.getMainLooper())
+        val uri = "content://${AppConfig.ANG_PACKAGE}.subscription-route".toUri()
+        val response = ctx.contentResolver.call(uri, SubscriptionRouteProvider.ROUTE, null, null)
+        return response?.getInt(SubscriptionRouteProvider.PORT, -1)?.takeIf { it in 0..65535 }
+    }
 
     /**
      * Sends a message to the service.

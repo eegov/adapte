@@ -231,16 +231,14 @@ internal fun SubscriptionInfoCard(
     val showFallbackLabel = !showHeader && !showAnnouncementPreview
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             if (showHeader) {

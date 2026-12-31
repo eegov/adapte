@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_proxy_credentials">نوم کاربری و رمز عبور</string>
+    <string name="adapte_proxy_generate">ساختن نوم کاربری و رمز تازه</string>
+    <string name="adapte_proxy_copy">کپی %1$s</string>
+    <string name="adapte_proxy_required">سی %1$s لازمه</string>
+    <string name="adapte_proxy_http_unavailable">اندروید نیتونه مشخصات ورود پراکسی ره بفرسته</string>
+    <string name="adapte_proxy_anonymous">هر کی به پراکسی دسترسی داره، ای‌تونه بی رمز ازش استفاده کنه.</string>
+    <string name="adapte_proxy_pair">هر دو جا ره پُر یا هر دو ره پاک کنین.</string>
+    <string name="adapte_proxy_failed">مشخصات ورود ذخیره نَوَست. دُباره سعی کنین.</string>
+</resources>

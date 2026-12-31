@@ -132,16 +132,12 @@ class SubscriptionsViewModel private constructor(application: Application, loadI
                 try {
                     // The import downloads subscriptions, so the list must stay usable meanwhile.
                     // Reordering reads the stored order and keeps the imported ones.
-                    val (count, countSub) = AngConfigManager.importBatchConfig(configText, "", true)
-                    if (count > 0 || countSub > 0) {
+                    val result = AngConfigManager.importBatchWithStatus(configText, "", true)
+                    if (result.saved) {
                         SettingsChangeManager.makeSetupGroupTab()
                         storage.withLock { reload() }
                     }
-                    when {
-                        count > 0 -> toast(getString(R.string.title_import_config_count, count))
-                        countSub > 0 -> Unit
-                        else -> toastError(R.string.toast_failure)
-                    }
+                    showBatchImportResult(result)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

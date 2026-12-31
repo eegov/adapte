@@ -49,6 +49,7 @@ import com.v2ray.ang.ui.mobile.compose.AdapteActionRow
 import com.v2ray.ang.ui.mobile.compose.AdapteChoiceBottomSheet
 import com.v2ray.ang.ui.mobile.compose.AdapteInputBottomSheet
 import com.v2ray.ang.ui.mobile.compose.AdapteLazyPageScaffold
+import com.v2ray.ang.ui.mobile.compose.AdapteNavRow
 import com.v2ray.ang.ui.mobile.compose.AdaptePageScaffold
 import com.v2ray.ang.ui.mobile.compose.AdapteSettingGroup
 import com.v2ray.ang.ui.mobile.compose.AdapteValueRow
@@ -114,9 +115,9 @@ internal fun AdapteUserAssetScreen(
         item(key = "asset_source") {
             AdapteSettingGroup {
                 row { shape ->
-                    AdapteValueRow(
+                    AdapteNavRow(
                         title = stringResource(R.string.assets_source_title),
-                        value = geoFilesSource,
+                        subtitle = geoFilesSource,
                         enabled = !isLoading,
                         shape = shape,
                         onClick = { showSourceSheet = true },
@@ -320,7 +321,7 @@ internal fun AdapteUserAssetUrlScreen(
         title = stringResource(R.string.title_user_asset_add_url),
         onBackClick = onBackClick,
         actions = {
-            IconButton(onClick = ::saveIfValid) {
+            IconButton(onClick = { saveIfValid() }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_fab_check),
                     contentDescription = stringResource(R.string.acc_save),
@@ -363,7 +364,7 @@ internal fun AdapteUserAssetUrlScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         Button(
-            onClick = ::saveIfValid,
+            onClick = { saveIfValid() },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 58.dp),

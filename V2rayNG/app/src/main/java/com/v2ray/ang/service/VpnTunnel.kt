@@ -6,6 +6,7 @@ import com.google.gson.JsonParser
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.core.CoreServiceManager.RunningVpn
+import com.v2ray.ang.handler.LocalProxyCredentials
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.root.RootManager
@@ -56,9 +57,9 @@ internal data class VpnTunnel(
         if (listeners.isEmpty()) return "SOCKS listener disabled"
         val listener = listeners.firstOrNull { it.get("port")?.asString?.toIntOrNull() == port }
             ?: return "SOCKS port changed"
-        if (socks == null) return null
         val settings = listener.getAsJsonObject("settings")
         val authenticated = settings?.get("auth")?.asString == "password"
+        if (socks == null) return if (authenticated) "HTTP proxy requires authentication" else null
         val credentials = socks.credentials
         val matches = if (credentials == null) !authenticated else authenticated &&
             settings.getAsJsonArray("accounts")?.any {
@@ -79,11 +80,9 @@ internal data class VpnTunnel(
     }
 
     companion object {
-        private fun socksListener(): Socks {
-            val user = SettingsManager.getSocksUsername()
-            val password = SettingsManager.getSocksPassword()
-            return Socks(SettingsManager.getSocksPort(), if (user != null && password != null) user to password else null)
-        }
+        // Android ProxyInfo cannot supply credentials. Never remove authentication to enable it.
+        internal fun allowHttpProxy(requested: Boolean, listener: Boolean, authenticated: Boolean) =
+            requested && listener && !authenticated
 
         fun capture(guid: String?): VpnTunnel {
             val addresses = SettingsManager.getCurrentVpnInterfaceAddressConfig()
@@ -100,7 +99,15 @@ internal data class VpnTunnel(
                 )
             } else null
             val sharing = MmkvManager.decodeSettingsBool(AppConfig.PREF_ROOT_LAN_SHARING) && RootManager.cachedRoot()
-            val socks = if (hev != null || sharing) socksListener() else null
+            val credentials = LocalProxyCredentials.current()
+            val socks = if (hev != null || sharing) {
+                Socks(SettingsManager.getSocksPort(), credentials?.let { it.username to it.password })
+            } else null
+            val httpProxy = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && allowHttpProxy(
+                MmkvManager.decodeSettingsBool(AppConfig.PREF_APPEND_HTTP_PROXY),
+                SettingsManager.needsLocalProxy(hev = hev != null),
+                credentials != null,
+            )
             return VpnTunnel(
                 mtu = SettingsManager.getVpnMtu(),
                 ipv4 = addresses.ipv4Client,
@@ -109,10 +116,7 @@ internal data class VpnTunnel(
                 dns = SettingsManager.getVpnDnsServers(ipv6),
                 bypassApps = bypass,
                 apps = if (bypass) selected + self else selected - self,
-                httpPort = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                    MmkvManager.decodeSettingsBool(AppConfig.PREF_APPEND_HTTP_PROXY) &&
-                    SettingsManager.needsLocalProxy(hev = hev != null)
-                ) SettingsManager.getHttpPort() else null,
+                httpPort = if (httpProxy) SettingsManager.getHttpPort() else null,
                 socks = socks,
                 hev = hev,
                 sharingDns = if (sharing) RootProxyManager.clientSharingDns() else null,

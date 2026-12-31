@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_proxy_credentials">İstifadəçi adı və parol</string>
+    <string name="adapte_proxy_generate">Yeni istifadəçi adı və parol yarat</string>
+    <string name="adapte_proxy_copy">%1$s sahəsini kopyala</string>
+    <string name="adapte_proxy_required">%1$s üçün tələb olunur</string>
+    <string name="adapte_proxy_http_unavailable">Android proksi giriş məlumatlarını göndərə bilmir</string>
+    <string name="adapte_proxy_anonymous">Proksiyə qoşula bilən hər kəs onu parolsuz istifadə edə bilər.</string>
+    <string name="adapte_proxy_pair">Hər iki sahəni doldurun və ya hər ikisini silin.</string>
+    <string name="adapte_proxy_failed">Giriş məlumatlarını saxlamaq olmadı. Yenidən cəhd edin.</string>
+</resources>

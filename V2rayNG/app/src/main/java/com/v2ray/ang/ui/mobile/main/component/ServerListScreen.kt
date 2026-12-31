@@ -30,16 +30,13 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
+import com.v2ray.ang.ui.mobile.compose.AdapteDropdownMenu
 import com.v2ray.ang.ui.mobile.compose.AdapteSearchField
 import com.v2ray.ang.ui.mobile.compose.LocalLiveColors
 import com.v2ray.ang.ui.mobile.compose.Themed
@@ -322,41 +320,27 @@ internal fun ServerListScreen(
                     ) {
                         BrandTitle()
                         Spacer(Modifier.weight(1f))
-                        if (reordering) {
-                            Themed {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .padding(end = 4.dp)
-                                        .heightIn(min = 38.dp)
-                                        .clip(CircleShape)
-                                        .clickable(role = Role.Button) { reordering = false },
+                        if (!reordering) {
+                            val testingGroup = uiState.status is MainStatus.TestProgress ||
+                                uiState.testingGuids.isNotEmpty()
+                            if (testingGroup) {
+                                IconButton(
+                                    onClick = { mainViewModel.stopPingFromList() },
+                                    modifier = Modifier.size(44.dp),
                                 ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.server_reorder_done),
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    }
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_stop_24dp),
+                                        tint = live { primary },
+                                        contentDescription = stringResource(R.string.action_cancel),
+                                    )
                                 }
-                            }
-                        } else {
-                            HeaderButton(
-                                R.drawable.ic_gauge_24dp,
-                                R.string.player_ping_group,
-                                enabled = uiState.status !is MainStatus.TestProgress,
-                            ) {
-                                onAction(MainAction.TestRealAllServers)
-                            }
-                            HeaderButton(R.drawable.ic_search_24dp, R.string.acc_search) {
-                                mainViewModel.cancelPendingLocate()
-                                onShowSearchChange(true)
+                            } else {
+                                HeaderButton(
+                                    R.drawable.ic_gauge_24dp,
+                                    R.string.player_ping_group,
+                                ) {
+                                    onAction(MainAction.TestRealAllServers)
+                                }
                             }
                             ServerListMenu { action ->
                                 when (action) {
@@ -477,6 +461,11 @@ internal fun ServerListScreen(
                             },
                             onToggleSortDirection = { onAction(MainAction.ToggleSortDirection) },
                             onToggleReorder = { reordering = !reordering },
+                            showSearchButton = !showSearch && !reordering,
+                            onOpenSearch = {
+                                mainViewModel.cancelPendingLocate()
+                                onShowSearchChange(true)
+                            },
                         )
                     }
                 }
@@ -781,11 +770,9 @@ private fun ServerListMenu(
     Box {
         HeaderButton(R.drawable.ic_more_vert_24dp, R.string.acc_more) { expanded = true }
         if (expanded) Themed {
-            DropdownMenu(
+            AdapteDropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                shape = RoundedCornerShape(20.dp),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 MOBILE_LIST_MENU_ACTIONS.forEach { action ->
                     DropdownMenuItem(

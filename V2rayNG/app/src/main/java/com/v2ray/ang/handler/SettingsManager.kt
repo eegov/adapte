@@ -36,6 +36,7 @@ import kotlin.random.Random
 object SettingsManager {
 
     fun initApp(context: Context) {
+        LocalProxyCredentials.initialize()
         ensureDefaultSettings()
         //ensureDefaultSubscription()
         initRoutingRulesets(context)

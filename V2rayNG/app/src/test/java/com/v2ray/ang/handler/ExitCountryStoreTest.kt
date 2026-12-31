@@ -141,10 +141,9 @@ class ExitCountryStoreTest {
                 val key1 = requireNotNull(ExitCountryStore.serverKeyFor(guid1, profile1))
                 ExitCountryStore.save(key1, "NL", nowMs = 50_000L)
 
-                // Re-importing the same server gives it a new GUID, yet preserves the detected country.
                 assertEquals(1 to 0, AngConfigManager.importBatchConfig(linkV1, "sub-1", append = false))
                 val guid2 = MmkvManager.decodeServerList("sub-1").single()
-                assertNotEquals(guid1, guid2)
+                assertEquals(guid1, guid2)
                 val profile2 = requireNotNull(MmkvManager.decodeServerConfig(guid2))
                 assertEquals("NL", ExitCountryStore.loadCountry(guid2, profile2))
                 assertFalse(ExitCountryStore.needsLookup(guid2, profile2, nowMs = 51_000L))
@@ -152,6 +151,7 @@ class ExitCountryStoreTest {
                 // If the subscription updates the endpoint address, the old country is not applied.
                 assertEquals(1 to 0, AngConfigManager.importBatchConfig(linkV2Moved, "sub-1", append = false))
                 val guid3 = MmkvManager.decodeServerList("sub-1").single()
+                assertNotEquals(guid2, guid3)
                 val profile3 = requireNotNull(MmkvManager.decodeServerConfig(guid3))
                 assertNull(ExitCountryStore.loadCountry(guid3, profile3))
                 assertTrue(ExitCountryStore.needsLookup(guid3, profile3, nowMs = 52_000L))

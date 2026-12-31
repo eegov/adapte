@@ -18,6 +18,16 @@ class UserAssetViewModelTest {
     private val viewModel = UserAssetViewModel(mock(Application::class.java))
 
     @Test
+    fun directAssetRequestsNeverCarryProxyCredentials() {
+        for (port in listOf(0, 1234)) {
+            val requests = viewModel.assetRequests("https://example.test", port, "user", "pass")
+            val direct = requests.single { it.httpPort == 0 }
+            assertTrue(direct.proxyUsername == null && direct.proxyPassword == null)
+            assertEquals(port, requests.first().httpPort)
+        }
+    }
+
+    @Test
     fun builtInIdentitySurvivesReloadAndSourceChange() {
         val first = viewModel.buildAssetList(null, "first/source")
         val reloaded = viewModel.buildAssetList(emptyList(), "second/source")

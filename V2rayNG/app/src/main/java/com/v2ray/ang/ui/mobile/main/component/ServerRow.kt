@@ -52,7 +52,13 @@ import com.v2ray.ang.ui.mobile.compose.color
 import com.v2ray.ang.ui.mobile.compose.pressFeedback
 
 /** What a row needs while the user changes the order. TalkBack cannot drag, so it gets the two moves as actions. */
-internal class RowReorder(val handle: Modifier, val dragging: Boolean, val moveUp: (() -> Unit)?, val moveDown: (() -> Unit)?)
+internal class RowReorder(
+    val handle: Modifier,
+    val rowHandle: Modifier = Modifier,
+    val dragging: Boolean,
+    val moveUp: (() -> Unit)?,
+    val moveDown: (() -> Unit)?,
+)
 
 internal enum class ServerRowState {
     NORMAL,
@@ -283,7 +289,7 @@ internal fun ServerRow(
                             .weight(1f)
                             .then(
                                 if (reorder != null) {
-                                    Modifier.semantics(mergeDescendants = true) {}
+                                    reorder.rowHandle.semantics(mergeDescendants = true) {}
                                 } else {
                                     Modifier.combinedClickable(
                                         onLongClickLabel = stringResource(R.string.server_details),

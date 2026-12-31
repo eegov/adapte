@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_proxy_credentials">Username and password</string>
+    <string name="adapte_proxy_generate">Generate new credentials</string>
+    <string name="adapte_proxy_copy">Copy %1$s</string>
+    <string name="adapte_proxy_required">Required by %1$s</string>
+    <string name="adapte_proxy_http_unavailable">Android cannot send proxy credentials</string>
+    <string name="adapte_proxy_anonymous">Anyone who can reach the proxy can use it without a password.</string>
+    <string name="adapte_proxy_pair">Enter both fields or clear both.</string>
+    <string name="adapte_proxy_failed">Could not save credentials. Try again.</string>
+</resources>

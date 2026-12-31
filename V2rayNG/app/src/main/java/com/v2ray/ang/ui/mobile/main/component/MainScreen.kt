@@ -101,6 +101,9 @@ internal enum class MainTab { SERVERS, TRAFFIC, SETTINGS }
 internal fun shouldShowFloatingCapsule(tab: MainTab, phase: PlayerPhase): Boolean =
     tab != MainTab.TRAFFIC && phase != PlayerPhase.NO_SERVERS && phase != PlayerPhase.LOADING
 
+internal fun shouldApplySettingsOnTabSwitch(current: MainTab, next: MainTab): Boolean =
+    current != next && current == MainTab.SETTINGS
+
 internal data class EmbeddedSettingsHost(
     val stateProvider: () -> AdapteSettingsState,
     val isLoading: Boolean,
@@ -131,16 +134,21 @@ internal fun MainScreen(
     val currentDiagnostics by rememberUpdatedState(diagnostics)
     val currentShowSearch by rememberUpdatedState(showSearch)
     val currentTab by rememberUpdatedState(selectedTab)
+    val currentSettingsHost by rememberUpdatedState(settingsHost)
+    val currentOnServersShown by rememberUpdatedState(onServersShown)
 
-    fun switchTab(next: MainTab) {
-        if (next == selectedTab) return
-        if (selectedTab == MainTab.SETTINGS) {
-            settingsHost?.onApplyPendingChanges?.invoke()
-        }
-        selectedTabName = next.name
-        if (next == MainTab.SERVERS && revealOnServers) {
-            mainViewModel.onAppOpened()
-            revealOnServers = false
+    // Plain lambda reading live MutableState so Compose strong skipping never pins a stale tab.
+    val switchTab: (MainTab) -> Unit = { next ->
+        val current = MainTab.entries.firstOrNull { it.name == selectedTabName } ?: MainTab.SERVERS
+        if (next != current) {
+            if (shouldApplySettingsOnTabSwitch(current, next)) {
+                currentSettingsHost?.onApplyPendingChanges?.invoke()
+            }
+            selectedTabName = next.name
+            if (next == MainTab.SERVERS && revealOnServers) {
+                mainViewModel.onAppOpened()
+                revealOnServers = false
+            }
         }
     }
 
@@ -157,7 +165,7 @@ internal fun MainScreen(
             started = false
             if (activity?.isChangingConfigurations != true) {
                 if (currentTab == MainTab.SETTINGS) {
-                    settingsHost?.onApplyPendingChanges?.invoke()
+                    currentSettingsHost?.onApplyPendingChanges?.invoke()
                 }
                 mainViewModel.setMainVisible(false)
             }
@@ -168,7 +176,7 @@ internal fun MainScreen(
         if (!showServersRequested) return@LaunchedEffect
         diagnostics = false
         switchTab(MainTab.SERVERS)
-        onServersShown()
+        currentOnServersShown()
     }
 
     LaunchedEffect(diagnostics) {
@@ -184,7 +192,7 @@ internal fun MainScreen(
                 mainViewModel = mainViewModel,
                 uiState = uiState,
                 selectedTab = selectedTab,
-                onSelectTab = ::switchTab,
+                onSelectTab = switchTab,
                 showSearch = showSearch,
                 onShowSearchChange = { showSearch = it },
                 onDiagnostics = { diagnostics = true },
@@ -449,6 +457,7 @@ private fun MainScreenContent(
                                             systemVpnSettingsAvailable = settingsHost.systemVpnSettingsAvailable,
                                             external = settingsHost.external,
                                             onClose = { onSelectTab(MainTab.SERVERS) },
+                                            onApplyPendingChanges = settingsHost.onApplyPendingChanges,
                                             embedded = true,
                                             bottomPadding = capsuleBottomPadding,
                                         )

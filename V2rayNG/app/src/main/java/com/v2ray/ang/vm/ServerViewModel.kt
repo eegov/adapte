@@ -80,7 +80,20 @@ class ServerViewModel(application: Application) : BaseViewModel(application) {
         if (!validateCommonConfig(state, config)) return false
         if (!validateProtocolConfig(config)) return false
 
-        val savedGuid = persistServer(editGuid, subscriptionId, config)
+        // Form defaults would change the imported snapshot and cost it its GUID on refresh.
+        val unchanged = editGuid.isNotEmpty() && initialConfig.subscriptionId.isNotEmpty() &&
+            initialConfig.configType == EConfigType.VLESS &&
+            config == ServerUiState.from(initialConfig).toProfileItem(initialConfig)
+        val savedGuid = if (unchanged) {
+            if (MmkvManager.decodeServerConfig(editGuid) != initialConfig) {
+                toastError(R.string.toast_failure)
+                return false
+            }
+            toastSuccess(R.string.toast_success)
+            editGuid
+        } else {
+            persistServer(editGuid, subscriptionId, config)
+        }
         onSaved(savedGuid, isRunning)
         return true
     }

@@ -144,28 +144,102 @@ class RoutingRestartAndUiTest {
         val vm = PerAppProxyViewModel(application)
         assertFalse(vm.hasPendingChanges.value)
 
+        // Enabling per-app proxy or switching bypass mode with no apps selected changes nothing effectively.
         vm.setPerAppProxyEnabled(true)
-        assertTrue(vm.hasPendingChanges.value)
-        assertTrue(SettingsChangeManager.consumeRestartService())
-        assertTrue(vm.clearPendingChangesIfUnchanged(vm.currentChangeGeneration()))
         assertFalse(vm.hasPendingChanges.value)
+        assertFalse(SettingsChangeManager.consumeRestartService())
 
         vm.setBypassAppsEnabled(true)
-        assertTrue(vm.hasPendingChanges.value)
-        val genBeforeToggle = vm.currentChangeGeneration()
-        assertTrue(SettingsChangeManager.consumeRestartService())
+        assertFalse(vm.hasPendingChanges.value)
+        assertFalse(SettingsChangeManager.consumeRestartService())
 
+        // Selecting an app creates a real effective change and raises the pending banner + restart flag.
         vm.toggle("com.example.bank")
         assertTrue(vm.hasPendingChanges.value)
         assertTrue(SettingsChangeManager.consumeRestartService())
         assertTrue("com.example.bank" in vm.blacklist.value)
-        assertFalse(vm.clearPendingChangesIfUnchanged(genBeforeToggle))
+        val genBeforeApply = vm.currentChangeGeneration()
+        assertTrue(vm.clearPendingChangesIfUnchanged(genBeforeApply))
+        assertFalse(vm.hasPendingChanges.value)
+
+        // Toggling another app marks dirty; undoing it back to applied state clears banner and restart marker.
+        vm.toggle("com.example.maps")
         assertTrue(vm.hasPendingChanges.value)
+        val genBeforeUndo = vm.currentChangeGeneration()
+        vm.toggle("com.example.maps")
+        assertFalse(vm.hasPendingChanges.value)
+        assertFalse(SettingsChangeManager.consumeRestartService())
+        assertFalse(vm.clearPendingChangesIfUnchanged(genBeforeUndo))
+
+        // Disabling per-app proxy while an app is applied is a real effective change.
+        vm.setPerAppProxyEnabled(false)
+        assertTrue(vm.hasPendingChanges.value)
+        assertTrue(SettingsChangeManager.consumeRestartService())
+    }
+
+    @Test
+    fun emptyRootAllowListDiffersFromCapturingAllApps() {
+        settingsBoolValues[AppConfig.PREF_ROOT_MODE_ENABLE] = true
+        settingsBoolValues[AppConfig.PREF_PER_APP_PROXY] = true
+        val vm = PerAppProxyViewModel(application)
+        vm.setPerAppProxyEnabled(false)
+        assertTrue(vm.hasPendingChanges.value)
+        assertTrue(SettingsChangeManager.consumeRestartService())
+        vm.setPerAppProxyEnabled(true)
+        assertFalse(vm.hasPendingChanges.value)
+        vm.setBypassAppsEnabled(true)
+        assertTrue(SettingsChangeManager.consumeRestartService())
+    }
+
+    @Test
+    fun undoKeepsOtherRestartRequests() {
+        val vm = PerAppProxyViewModel(application)
+        vm.setPerAppProxyEnabled(true)
+        vm.toggle("com.example.maps")
+        SettingsChangeManager.makeRestartService()
+        vm.toggle("com.example.maps")
+        assertFalse(vm.hasPendingChanges.value)
+        assertTrue(SettingsChangeManager.consumeRestartService())
+        assertFalse(SettingsChangeManager.consumeRestartService())
+    }
+
+    @Test
+    fun undoAfterExternalStartStillRestartsTheTunnel() {
+        val vm = PerAppProxyViewModel(application)
+        vm.setPerAppProxyEnabled(true)
+        vm.setBypassAppsEnabled(true)
+        vm.toggle("com.example.maps")
+        vm.observeSession(1234L)
+        vm.toggle("com.example.maps")
+        assertTrue(vm.hasPendingChanges.value)
+        assertTrue(SettingsChangeManager.consumeRestartService())
+    }
+
+    @Test
+    fun undoDuringApplyKeepsRestartPendingAfterLateAcknowledgement() {
+        val vm = PerAppProxyViewModel(application)
+        vm.setPerAppProxyEnabled(true)
+        vm.toggle("com.example.maps")
+        val generation = vm.beginApply()
+        lateinit var reply: (Boolean) -> Unit
+        applyPendingVpnRestart(
+            context = application,
+            clearIfUnchanged = { vm.clearPendingChangesIfUnchanged(generation) },
+            sendRestart = { _, callback -> reply = callback },
+        )
+        vm.toggle("com.example.maps")
+        assertTrue(vm.hasPendingChanges.value)
+        reply(true)
+        assertTrue(vm.hasPendingChanges.value)
+        assertTrue(SettingsChangeManager.consumeRestartService())
+        assertTrue(vm.clearPendingChangesIfUnchanged(vm.beginApply()))
+        assertFalse(vm.hasPendingChanges.value)
     }
 
     @Test
     fun applyPendingVpnRestartConsumesFlagOnlyWhenHandledAndUnchanged() {
         val vm = PerAppProxyViewModel(application)
+        vm.setPerAppProxyEnabled(true)
         vm.toggle("com.example.bank")
         val gen1 = vm.currentChangeGeneration()
 
