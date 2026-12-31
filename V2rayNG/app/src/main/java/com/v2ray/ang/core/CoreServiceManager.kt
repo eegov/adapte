@@ -1096,7 +1096,7 @@ object CoreServiceManager {
             var errorStr = ""
 
             try {
-                time = coreController.measureDelay(SettingsManager.getDelayTestUrl())
+                time = coreController.measureDelay(SettingsManager.getDelayTestUrl(), SettingsManager.getRealPingTimeout())
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Delay measurement failed type=${e.javaClass.simpleName}")
                 errorStr = e.javaClass.simpleName
@@ -1104,7 +1104,7 @@ object CoreServiceManager {
             if (time == -1L) {
                 ensureActive()
                 try {
-                    time = coreController.measureDelay(SettingsManager.getDelayTestUrl(true))
+                    time = coreController.measureDelay(SettingsManager.getDelayTestUrl(true), SettingsManager.getRealPingTimeout())
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "Delay measurement failed type=${e.javaClass.simpleName}")
                     errorStr = e.javaClass.simpleName
