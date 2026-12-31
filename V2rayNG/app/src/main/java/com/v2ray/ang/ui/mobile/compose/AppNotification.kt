@@ -7,6 +7,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -223,6 +224,7 @@ fun AppNotificationHost(
 
                     val textScrollState = rememberScrollState()
                     Surface(
+                        onClick = onDismiss,
                         modifier = Modifier
                             .fillMaxWidth(0.92f)
                             .widthIn(max = 420.dp)
@@ -230,12 +232,10 @@ fun AppNotificationHost(
                         shape = RoundedCornerShape(20.dp),
                         color = colors.container,
                         contentColor = colors.content,
-                        shadowElevation = 6.dp
+                        border = BorderStroke(0.5.dp, colors.content.copy(alpha = 0.12f))
                     ) {
                         Row(
-                            modifier = Modifier
-                                .clickable { onDismiss() }
-                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.Top
                         ) {
                             Box(

@@ -1,11 +1,27 @@
 package com.v2ray.ang.ui.logcat
 
+import com.v2ray.ang.ui.mobile.settings.LogcatLine
+import com.v2ray.ang.ui.mobile.settings.parseLogcatLine
 import com.v2ray.ang.vm.createLogcatEntries
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LogcatEntryTest {
+    @Test
+    fun untaggedLinesKeepTheWholeMessage() {
+        for (line in listOf("", "plain message", "\tat repeatedFrame(File.kt:42)", "status (pending)")) {
+            assertEquals(LogcatLine(line, ""), parseLogcatLine(line, "08-31"))
+        }
+    }
+
+    @Test
+    fun timestampedLinesSplitOnlyAtTheFirstMessageDelimiter() {
+        val line = "08-31 04:32:41.187 I/GoLog (42):  first (context): second  "
+        assertEquals(LogcatLine("04:32:41 · I/GoLog", " first (context): second  "), parseLogcatLine(line, "08-31"))
+        assertEquals(LogcatLine("04:32:41 · I/GoLog", ""), parseLogcatLine("08-31 04:32:41.187 I/GoLog (42):", "08-31"))
+    }
+
     @Test
     fun emptyLogProducesNoEntries() {
         assertTrue(createLogcatEntries(emptyList()).isEmpty())

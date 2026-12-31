@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.SettingsChangeManager
+import com.v2ray.ang.helper.FileChooserHelper
 import com.v2ray.ang.helper.QRCodeScanContract
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AdapteActionRow
@@ -37,7 +38,6 @@ import com.v2ray.ang.ui.mobile.subscriptions.currentUiLocale
 import com.v2ray.ang.ui.mobile.subscriptions.formatLatestLastUpdated
 import com.v2ray.ang.ui.mobile.subscriptions.formatSubscriptionListSubtitle
 import com.v2ray.ang.ui.mobile.subscriptions.rememberSubscriptionFormatStrings
-import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.vm.SubscriptionsViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -46,6 +46,7 @@ private enum class SubsListItemKey { Actions }
 
 class SubSettingActivity : HelperBaseComponentActivity() {
     private val viewModel: SubscriptionsViewModel by viewModels()
+    private val files = FileChooserHelper(this, onFileSelected = { viewModel.importConfigFile(it) })
 
     private val qrScanner = registerForActivityResult(QRCodeScanContract()) { text ->
         if (text != null) viewModel.importBatchConfig(text)
@@ -69,7 +70,7 @@ class SubSettingActivity : HelperBaseComponentActivity() {
             onBackClick = { finish() },
             onPasteClipboard = { viewModel.importClipboard() },
             onScanQr = { qrScanner.launch(Unit) },
-            onChooseFile = ::importConfigLocal,
+            onChooseFile = files::launch,
             onCreateServer = { configType ->
                 profileEditorLauncher.launch(createManualServerIntent(this, configType, ""))
             },
@@ -89,18 +90,6 @@ class SubSettingActivity : HelperBaseComponentActivity() {
         viewModel.loadAutoTiers()
     }
 
-    private fun importConfigLocal() {
-        launchFileChooser { uri ->
-            if (uri == null) return@launchFileChooser
-            try {
-                contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
-                    viewModel.importBatchConfig(reader.readText())
-                }
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to read content from URI", e)
-            }
-        }
-    }
 }
 
 @Composable
