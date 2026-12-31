@@ -63,6 +63,26 @@ class FlagSchemeTest {
     }
 
     @Test
+    fun darkPrimaryChromaIsCappedForBrightFlagsWithoutChangingLightMode() {
+        val yellow = 0xFFFFCE00.toInt()
+        val schemes = flagSchemes(yellow)
+        val darkPrimaryArgb = 0xFF shl 24 or
+            ((schemes.dark.primary.red * 255).toInt() shl 16) or
+            ((schemes.dark.primary.green * 255).toInt() shl 8) or
+            (schemes.dark.primary.blue * 255).toInt()
+        val darkChroma = OkLch.of(darkPrimaryArgb).chroma
+        assertTrue(darkChroma in 0.09..0.12, "Expected calm dark yellow chroma, got $darkChroma")
+
+        val blue = 0xFF21468B.toInt()
+        val blueLight = flagSchemes(blue).light.primary
+        val blueLightArgb = 0xFF shl 24 or
+            ((blueLight.red * 255).toInt() shl 16) or
+            ((blueLight.green * 255).toInt() shl 8) or
+            (blueLight.blue * 255).toInt()
+        assertTrue(OkLch.of(blueLightArgb).chroma > 0.115, "Light scheme should keep full blue saturation")
+    }
+
+    @Test
     fun toneSetsTheLuminance() {
         assertEquals(Color.White, toneColor(1.0, 0.1, 100.0))
         // CIE lightness 50 is a luminance of 0.184 for any hue.

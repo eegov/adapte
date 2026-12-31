@@ -391,6 +391,7 @@ private fun RowFlag(
             off = false,
             flagCode = row.flagCode,
             ringColor = ringColor,
+            outlineColor = ringColor,
         )
     } else {
         RoundFlag(name = row.remarks, size = size, flagCode = row.flagCode)

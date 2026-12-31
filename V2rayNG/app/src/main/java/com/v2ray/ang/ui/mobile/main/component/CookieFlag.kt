@@ -90,6 +90,7 @@ internal fun CookieFlag(
     off: Boolean = false,
     flagCode: String? = null,
     ringColor: Color? = null,
+    outlineColor: Color? = null,
 ) {
     val firmness by animateFloatAsState(
         targetValue = if (scalloped && !connecting && !off) 0f else 1f,
@@ -153,11 +154,12 @@ internal fun CookieFlag(
                 .clip(shape)
                 .drawWithContent {
                     drawContent()
-                    // Hairline outline keeps white flag bands visible on light surfaces.
-                    val strokeWidth = 1.dp.toPx()
+                    // Hairline outline separates flag bands from matching card and capsule surfaces;
+                    // the stroke is centered on the clipped path, so 1.5 dp yields a ~0.75 dp inner rim.
+                    val strokeWidth = 1.5.dp.toPx()
                     drawOutline(
                         outline = shape.createOutline(this.size, layoutDirection, this),
-                        color = colors[{ outline }].copy(alpha = 0.28f),
+                        color = (outlineColor ?: colors[{ outline }]).copy(alpha = 0.30f),
                         style = Stroke(width = strokeWidth),
                     )
                 },
