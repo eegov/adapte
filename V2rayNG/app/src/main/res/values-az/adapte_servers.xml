@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_default">Standart</string>
+    <string name="sort_name">Ada görə</string>
+    <string name="sort_country">Ölkəyə görə</string>
+    <string name="sort_menu_label">Siyahı sıralaması</string>
+    <string name="sort_flip_direction">Sıralama istiqamətini dəyiş</string>
+    <string name="server_reorder_action">Sırala</string>
+    <string name="server_reorder_save">Saxla</string>
+    <string name="server_ping_one">Gecikməni yoxla</string>
+    <string name="server_search_reset">Axtarışı sıfırla</string>
+    <string name="sub_info_details">Abunəlik məlumatı</string>
+    <string name="sub_refresh_now">Abunəliyi yenilə</string>
+    <string name="server_row_menu">Server menyusu</string>
+</resources>

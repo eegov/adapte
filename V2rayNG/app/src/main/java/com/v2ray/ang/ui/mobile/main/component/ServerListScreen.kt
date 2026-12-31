@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -16,13 +17,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -30,18 +30,14 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,10 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -73,39 +68,36 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
-import com.v2ray.ang.dto.entities.ProfileItem
-import com.v2ray.ang.ui.mobile.compose.LiveColors
+import com.v2ray.ang.ui.mobile.compose.AdapteDropdownMenu
+import com.v2ray.ang.ui.mobile.compose.AdapteSearchField
 import com.v2ray.ang.ui.mobile.compose.LocalLiveColors
-import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
-import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.compose.Themed
 import com.v2ray.ang.ui.mobile.compose.live
+import com.v2ray.ang.ui.mobile.compose.liveBackground
 import com.v2ray.ang.ui.mobile.compose.pressFeedback
-import com.v2ray.ang.ui.mobile.compose.ramp
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainUiState
+import com.v2ray.ang.ui.mobile.main.ModeButton
+import com.v2ray.ang.ui.mobile.main.PlayerPhase
 import com.v2ray.ang.ui.mobile.main.PlayerState
-import com.v2ray.ang.ui.mobile.subscriptions.SubscriptionInfoCard
+import com.v2ray.ang.ui.mobile.main.ServerSortMode
+import com.v2ray.ang.ui.mobile.subscriptions.SubscriptionCompactStrip
 import com.v2ray.ang.ui.mobile.subscriptions.SubscriptionInfoSheet
-import com.v2ray.ang.ui.mobile.subscriptions.announcementReadKey
 import com.v2ray.ang.ui.mobile.subscriptions.currentUiLocale
 import com.v2ray.ang.ui.mobile.subscriptions.formatSubscriptionInfo
 import com.v2ray.ang.ui.mobile.subscriptions.rememberSubscriptionFormatStrings
@@ -116,15 +108,25 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private val CAPSULE_MAX = 480.dp
-
 /** Neighbour groups are composed when the first one is ready, so a swipe finds them. */
 private const val NEIGHBOURS_DELAY_MS = 500L
 
+/** Utility actions kept in the mobile Servers overflow menu (sort/reorder/diagnostics live elsewhere). */
+internal val MOBILE_LIST_MENU_ACTIONS = listOf(
+    MainMoreMenuAction.UpdateSubscriptions,
+    MainMoreMenuAction.LocateSelected,
+    MainMoreMenuAction.DeleteInvalid,
+    MainMoreMenuAction.DeleteDuplicate,
+    MainMoreMenuAction.DeleteAll,
+    MainMoreMenuAction.ExportAll,
+    MainMoreMenuAction.RestartService,
+)
+
 /**
- * All servers by group. It is composed before it is opened, in small steps, and stays composed behind the main screen.
+ * All servers by group on the Servers tab.
  *
- * The list moves by itself only for a locate request, see [MainUiState.locateTarget]. */
+ * The list moves by itself only for a locate request, see [MainUiState.locateTarget].
+ */
 @Composable
 internal fun ServerListScreen(
     mainViewModel: MainViewModel,
@@ -132,16 +134,14 @@ internal fun ServerListScreen(
     player: PlayerState,
     isLoading: Boolean,
     open: Boolean,
-    sheet: ListSheetState,
     showSearch: Boolean,
     onShowSearchChange: (Boolean) -> Unit,
     onAdd: () -> Unit,
-    onClose: () -> Unit,
-    onDiagnostics: () -> Unit,
     onAction: (MainAction) -> Unit,
-    cardGuid: String?,
-    onCardChange: (String?) -> Unit,
-    modifier: Modifier = Modifier
+    cardOpen: Boolean,
+    onServerCard: (String) -> Unit,
+    bottomContentPadding: Dp = 0.dp,
+    modifier: Modifier = Modifier,
 ) {
     val groups = uiState.groups
     val colors = LocalLiveColors.current
@@ -159,42 +159,37 @@ internal fun ServerListScreen(
     var showDelAllConfirm by remember { mutableStateOf(false) }
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
     var showDelInvalidConfirm by remember { mutableStateOf(false) }
-    var showSubscriptionUpdateDialog by remember { mutableStateOf(false) }
-    var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
-        mutableStateOf<ServerDeleteTarget?>(null)
-    }
-    var shareTarget by remember { mutableStateOf<Pair<String, ProfileItem>?>(null) }
-    var readAnnouncements by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var infoGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+    var readAnnouncements by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val formatStrings = rememberSubscriptionFormatStrings()
     val locale = currentUiLocale()
     val nowMillis = remember(groups) { System.currentTimeMillis() }
     val pagerState = rememberPagerState(
         initialPage = groups.indexOfFirst { it.id == uiState.selectedGroupId }.coerceAtLeast(0),
-        pageCount = { groups.size.coerceAtLeast(1) }
+        pageCount = { groups.size.coerceAtLeast(1) },
     )
     var touchingRows by remember { mutableStateOf(false) }
-    // The capsule floats over the lists, so they need its height to scroll clear of it.
-    var capsuleHeightPx by remember { mutableIntStateOf(0) }
 
     val closeSearch = {
         onAction(MainAction.Search(""))
         onShowSearchChange(false)
     }
-    LaunchedEffect(open) { if (!open) reordering = false }
-    BackHandler(enabled = open) {
+    LaunchedEffect(open, uiState.sortMode, showSearch, uiState.selectedGroupId) {
+        if (!open || uiState.sortMode != ServerSortMode.DEFAULT || showSearch || uiState.selectedGroupId.isEmpty()) {
+            reordering = false
+        }
+    }
+    BackHandler(enabled = open && (reordering || showSearch)) {
         when {
             reordering -> reordering = false
             showSearch -> closeSearch()
-            else -> onClose()
         }
     }
 
     val target = uiState.locateTarget
     val blocked = touchingRows || showSearch || reordering ||
-        showDelAllConfirm || showDelDuplicateConfirm || showDelInvalidConfirm || showSubscriptionUpdateDialog ||
-        showRemoveConfirm != null || cardGuid != null || shareTarget != null || infoGroupId != null ||
-        uiState.shareQRCodeBitmap != null
+        showDelAllConfirm || showDelDuplicateConfirm || showDelInvalidConfirm ||
+        cardOpen || infoGroupId != null || uiState.shareQRCodeBitmap != null
     LaunchedEffect(blocked) {
         if (blocked) mainViewModel.cancelAutoReveal()
     }
@@ -205,10 +200,10 @@ internal fun ServerListScreen(
             if (blocked) return@LaunchedEffect
             val index = groupIds.indexOf(target.groupId)
             if (index < 0) return@LaunchedEffect
-            // A previous programmatic scroll may still be unwinding. Only user input opts out.
             if (open) pagerState.animateScrollToPage(index) else pagerState.scrollToPage(index)
             if (mainViewModel.uiState.value.locateTarget === target && pagerState.settledPage == index &&
-                mainViewModel.uiState.value.selectedGroupId != target.groupId) {
+                mainViewModel.uiState.value.selectedGroupId != target.groupId
+            ) {
                 onAction(MainAction.SelectGroup(target.groupId))
             }
         } else if (!touchingRows && !pagerState.isScrollInProgress) {
@@ -240,48 +235,10 @@ internal fun ServerListScreen(
             showDelInvalidConfirm = showDelInvalidConfirm,
             onDismissDelInvalid = { showDelInvalidConfirm = false },
             onConfirmDelInvalid = { showDelInvalidConfirm = false; onAction(MainAction.RemoveInvalidServers) },
-            showRemoveConfirm = showRemoveConfirm,
-            onDismissRemove = { showRemoveConfirm = null },
-            onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) }
+            showRemoveConfirm = null,
+            onDismissRemove = {},
+            onConfirmRemove = {},
         )
-        // The card of the main screen is shown from here too: this screen is composed behind it.
-        cardGuid?.let { guid ->
-            ServerCardSheet(
-                guid = guid,
-                uiState = uiState,
-                onDismiss = { onCardChange(null) },
-                onAction = onAction,
-                onShare = { profile -> shareTarget = guid to profile },
-                onRemove = { name ->
-                    // The chosen server cannot be removed, so there is nothing to confirm: the refusal comes at once.
-                    if (uiState.confirmRemove && guid != uiState.selectedGuid) showRemoveConfirm = ServerDeleteTarget(guid, name)
-                    else onAction(MainAction.RemoveServer(guid))
-                }
-            )
-        }
-        shareTarget?.let { (guid, profile) ->
-            ShareMethodDialog(
-                guid = guid,
-                profile = profile,
-                more = false,
-                onDismiss = { shareTarget = null },
-                onAction = onAction,
-                onRemove = { _, _ -> }
-            )
-        }
-        uiState.shareQRCodeBitmap?.let {
-            QRCodeDialog(bitmap = it, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
-        }
-        if (showSubscriptionUpdateDialog) {
-            SubscriptionUpdateDialog(
-                onLoadingStateChanged = { loading -> mainViewModel.setLoading(loading) },
-                onUpdated = {
-                    onAction(MainAction.RefreshGroups)
-                    mainViewModel.refreshSelectedGuid()
-                },
-                onDismiss = { showSubscriptionUpdateDialog = false }
-            )
-        }
         infoGroupId?.let { gid ->
             val group = groups.firstOrNull { it.id == gid }
             val formatted = group?.let { formatSubscriptionInfo(it.usageInfo, nowMillis, locale, formatStrings) }
@@ -300,90 +257,119 @@ internal fun ServerListScreen(
         }
     }
 
-    // Stable, so a new UI state does not recompose every visible row.
-    val latestState by rememberUpdatedState(uiState)
+    // Selecting a server when VPN is off only highlights it without starting the tunnel.
     val latestAction by rememberUpdatedState(onAction)
     val onSelectServer: (String) -> Unit = remember {
         { guid ->
             mainViewModel.cancelPendingLocate()
             latestAction(MainAction.SelectServer(guid))
-            // Choosing a server means wanting to use it, like tapping a song.
-            if (!latestState.isRunning && !latestState.isConnecting) latestAction(MainAction.ToggleService)
         }
     }
-    val latestCardChange by rememberUpdatedState(onCardChange)
-    val onServerCard: (String) -> Unit = remember { { guid -> latestCardChange(guid) } }
+    val latestServerCard by rememberUpdatedState(onServerCard)
+    val onRowCard: (String) -> Unit = remember { { guid -> latestServerCard(guid) } }
 
-    Box(modifier.fillMaxSize()) {
+    val noServersAnywhere = player.phase == PlayerPhase.NO_SERVERS ||
+        (uiState.serversVersion > 0L && groups.isEmpty())
+
+    Column(
+        modifier
+            .fillMaxSize()
+            .liveBackground(colors) { surface }
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+    ) {
         Column(
-            Modifier
-                .fillMaxSize()
-                .listSurface(sheet, colors)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
         ) {
-            Column(
-              Modifier
-                  .onSizeChanged { sheet.headerPx = it.height }
-                  .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-            ) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    if (reordering) {
+            if (noServersAnywhere) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BrandTitle()
+                    Spacer(Modifier.weight(1f))
+                    HeaderButton(R.drawable.ic_add_24dp, R.string.acc_add, onClick = onAdd)
+                }
+                LoadingLine(isLoading)
+            } else {
+                if (showSearch) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        HeaderButton(R.drawable.ic_chevron_left_24dp, R.string.acc_back, onClick = closeSearch)
+                        Themed {
+                            AdapteSearchField(
+                                query = uiState.searchQuery,
+                                onQueryChange = { onAction(MainAction.Search(it)) },
+                                placeholder = stringResource(R.string.server_search),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BrandTitle()
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { reordering = false }, Modifier.heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.server_reorder_done), live { primary }, fontSize = 16.sp)
-                        }
-                    } else {
-                        HeaderButton(R.drawable.ic_expand_more_24dp, R.string.player_collapse_list, onClick = onClose)
-                        Spacer(Modifier.weight(1f))
-                        HeaderButton(R.drawable.ic_gauge_24dp, R.string.player_ping_group, uiState.status !is MainStatus.TestProgress) {
-                            onAction(MainAction.TestRealAllServers)
-                        }
-                        HeaderButton(R.drawable.ic_search_24dp, R.string.acc_search) {
-                            if (showSearch) closeSearch() else {
-                                mainViewModel.cancelPendingLocate()
-                                onShowSearchChange(true)
-                            }
-                        }
-                        ServerListMenu(
-                            byLatency = uiState.byLatency,
-                            canTestGroup = !uiState.isTesting && uiState.selectedGroupId.isNotEmpty(),
-                            canReorder = !uiState.byLatency && !showSearch && uiState.selectedGroupId.isNotEmpty(),
-                            onDiagnostics = onDiagnostics,
-                            onTestGroup = { tcp -> mainViewModel.testReport(uiState.selectedGroupId, tcp) },
-                            onToggleLatency = mainViewModel::toggleLatencyOrder,
-                            onReorder = { reordering = true }
-                        ) { action ->
-                            when (action) {
-                                MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
-                                MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
-                                MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
-                                MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
-                                MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                                MainMoreMenuAction.LocateSelected -> {
-                                    onShowSearchChange(false)
-                                    onAction(MainAction.LocateSelectedServer)
+                        if (!reordering) {
+                            val testingGroup = uiState.status is MainStatus.TestProgress ||
+                                uiState.testingGuids.isNotEmpty()
+                            if (testingGroup) {
+                                IconButton(
+                                    onClick = { mainViewModel.stopPingFromList() },
+                                    modifier = Modifier.size(44.dp),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_stop_24dp),
+                                        tint = live { primary },
+                                        contentDescription = stringResource(R.string.action_cancel),
+                                    )
                                 }
-                                MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
-                                MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
-                                MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
-                                MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
-                                MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
+                            } else {
+                                HeaderButton(
+                                    R.drawable.ic_gauge_24dp,
+                                    R.string.player_ping_group,
+                                ) {
+                                    onAction(MainAction.TestRealAllServers)
+                                }
+                            }
+                            ServerListMenu { action ->
+                                when (action) {
+                                    MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
+                                    MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
+                                    MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
+                                    MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
+                                    MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
+                                    MainMoreMenuAction.LocateSelected -> {
+                                        onShowSearchChange(false)
+                                        onAction(MainAction.LocateSelectedServer)
+                                    }
+                                    MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
+                                    else -> Unit
+                                }
                             }
                         }
                     }
                 }
                 LoadingLine(isLoading)
-                if (showSearch) {
-                    ServerSearchField(uiState.searchQuery) { onAction(MainAction.Search(it)) }
-                } else {
+                if (!showSearch) {
                     GroupChips(
                         groups = groups,
                         selectedIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex.coerceAtLeast(0)),
                         open = open,
-                        readAnnouncements = readAnnouncements,
                         onAdd = onAdd,
-                        onEdit = { onAction(MainAction.EditGroup(it)) }
+                        onEdit = { onAction(MainAction.EditGroup(it)) },
                     ) { page ->
+                        reordering = false
                         mainViewModel.cancelPendingLocate()
                         scope.launch { pagerState.navigateToPageOptimized(targetPage = page) }
                     }
@@ -391,21 +377,27 @@ internal fun ServerListScreen(
                 (uiState.status as? MainStatus.TestProgress)?.let {
                     Text(
                         mainViewModel.formatStatus(it),
-                        modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = live { onSurfaceVariant }
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 2.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = live { onSurfaceVariant },
                     )
                 }
             }
-            if (groups.isEmpty()) {
-                EmptyGroupText(searching = false)
-                return@Column
+        }
+
+        if (noServersAnywhere) {
+            Themed {
+                EmptyServersScreen(onAdd = onAdd)
             }
-            if (!pagesReady) return@Column
-            val capsuleHeight = with(LocalDensity.current) { capsuleHeightPx.toDp() }
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+            return@Column
+        }
+        if (groups.isEmpty() || !pagesReady) return@Column
+
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         touchingRows = true
@@ -419,141 +411,238 @@ internal fun ServerListScreen(
                         }
                     }
                 },
-                userScrollEnabled = !reordering,
-                beyondViewportPageCount = if (neighboursReady) 1 else 0,
-                key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
-            ) { page ->
-                val group = groups.getOrNull(page) ?: return@HorizontalPager
-                val groupInfo = remember(group.usageInfo, nowMillis, locale, formatStrings) {
-                    formatSubscriptionInfo(group.usageInfo, nowMillis, locale, formatStrings)
+            userScrollEnabled = !reordering,
+            beyondViewportPageCount = if (neighboursReady) 1 else 0,
+            key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" },
+        ) { page ->
+            val group = groups.getOrNull(page) ?: return@HorizontalPager
+            val groupInfo = remember(group.usageInfo, nowMillis, locale, formatStrings) {
+                formatSubscriptionInfo(group.usageInfo, nowMillis, locale, formatStrings)
+            }
+            val headerContent: @Composable (rowCount: Int) -> Unit = { rowCount ->
+                val groupCanReorder = uiState.sortMode == ServerSortMode.DEFAULT &&
+                    uiState.searchQuery.isEmpty() &&
+                    group.id.isNotEmpty() &&
+                    rowCount > 1
+                LaunchedEffect(group.id, uiState.selectedGroupId, groupCanReorder, reordering) {
+                    if (reordering && group.id == uiState.selectedGroupId && !groupCanReorder) {
+                        reordering = false
+                    }
                 }
-                val groupAnnounceKey = groupInfo?.announcement?.let { announcementReadKey(group.id, it) }
-                val announcementRead = groupAnnounceKey == null || groupAnnounceKey in readAnnouncements
-                val headerContent: (@Composable () -> Unit)? = if (groupInfo != null && uiState.searchQuery.isEmpty()) {
-                    {
-                        Themed {
-                            SubscriptionInfoCard(
+                Themed {
+                    Column {
+                        if (groupInfo != null && uiState.searchQuery.isEmpty()) {
+                            val announcement = groupInfo.announcement
+                            val unread = announcement != null && readAnnouncements[group.id] != announcement
+                            SubscriptionCompactStrip(
                                 info = groupInfo,
-                                announcementRead = announcementRead,
-                                onClick = {
-                                    if (groupAnnounceKey != null && groupAnnounceKey !in readAnnouncements) {
-                                        readAnnouncements = readAnnouncements + groupAnnounceKey
+                                hasUnreadAnnouncement = unread,
+                                onOpenInfo = {
+                                    if (announcement != null) {
+                                        readAnnouncements = readAnnouncements + (group.id to announcement)
                                     }
                                     infoGroupId = group.id
                                 },
-                                modifier = Modifier.padding(bottom = 8.dp),
+                                onRefresh = {
+                                    mainViewModel.updateSubscriptionsOnly(group.id.ifEmpty { null })
+                                },
+                                refreshEnabled = !isLoading,
+                                modifier = Modifier.padding(bottom = 10.dp),
                             )
                         }
+                        ServerSortBar(
+                            sortMode = uiState.sortMode,
+                            sortReversed = uiState.sortReversed,
+                            reordering = reordering,
+                            canReorder = groupCanReorder,
+                            onSelectSortMode = { mode ->
+                                if (mode != ServerSortMode.DEFAULT) reordering = false
+                                onAction(MainAction.SetSortMode(mode))
+                            },
+                            onToggleSortDirection = { onAction(MainAction.ToggleSortDirection) },
+                            onToggleReorder = { reordering = !reordering },
+                            showSearchButton = !showSearch && !reordering,
+                            onOpenSearch = {
+                                mainViewModel.cancelPendingLocate()
+                                onShowSearchChange(true)
+                            },
+                        )
                     }
-                } else null
-                GroupPagerPage(
-                    groupId = group.id,
-                    mainViewModel = mainViewModel,
-                    selectedGuid = uiState.activeProfile?.guid ?: uiState.selectedGuid,
-                    byLatency = uiState.byLatency,
-                    latencyRevision = uiState.latencyRevision,
-                    freezeOrder = touchingRows || pagerState.isScrollInProgress || uiState.isTesting || target != null,
-                    locateVersion = uiState.locateVersion,
-                    locateTarget = target?.takeIf {
-                        !blocked && capsuleHeightPx > 0 && group.id == uiState.selectedGroupId &&
-                            page == pagerState.settledPage && !pagerState.isScrollInProgress
-                    },
-                    doubleColumnDisplay = uiState.doubleColumnDisplay,
-                    searchQuery = uiState.searchQuery,
-                    reordering = reordering,
-                    onSelectServer = onSelectServer,
-                    onServerCard = onServerCard,
-                    contentPadding = remember(capsuleHeight) { PaddingValues(bottom = capsuleHeight + 8.dp) },
-                    warmup = warmup.takeUnless { open && page == pagerState.settledPage },
-                    animateLocate = open,
-                    headerContent = headerContent,
-                )
-            }
-        }
-        ConnectionCapsule(
-            state = player,
-            sheet = sheet,
-            onAction = { action ->
-                if (action == MainAction.LocateSelectedServer) {
-                    reordering = false
-                    onShowSearchChange(false)
                 }
-                onAction(action)
-            },
-            onOpen = {
-                reordering = false
-                onClose()
-            },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .onSizeChanged { capsuleHeightPx = it.height }
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .widthIn(max = CAPSULE_MAX)
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)
+            }
+            GroupPagerPage(
+                groupId = group.id,
+                mainViewModel = mainViewModel,
+                sortMode = uiState.sortMode,
+                sortReversed = uiState.sortReversed,
+                latencyRevision = uiState.latencyRevision,
+                freezeOrder = touchingRows ||
+                    pagerState.isScrollInProgress ||
+                    (uiState.sortMode == ServerSortMode.LATENCY && uiState.testingGuids.isNotEmpty()) ||
+                    target != null,
+                locateVersion = uiState.locateVersion,
+                selectedGuid = uiState.selectedGuid,
+                activeGuid = uiState.activeProfile?.guid,
+                isRunning = uiState.isRunning,
+                isConnecting = uiState.isConnecting,
+                playerPhase = player.phase,
+                autoMode = player.mode == ModeButton.AUTO,
+                testingGuids = uiState.testingGuids,
+                locateTarget = target?.takeIf {
+                    !blocked && group.id == uiState.selectedGroupId &&
+                        page == pagerState.settledPage && !pagerState.isScrollInProgress
+                },
+                doubleColumnDisplay = uiState.doubleColumnDisplay,
+                searchQuery = uiState.searchQuery,
+                reordering = reordering,
+                onSelectServer = onSelectServer,
+                onServerCard = onRowCard,
+                onResetSearch = closeSearch,
+                contentPadding = remember(bottomContentPadding) { PaddingValues(bottom = bottomContentPadding + 8.dp) },
+                warmup = warmup.takeUnless { open && page == pagerState.settledPage },
+                animateLocate = open,
+                headerContent = headerContent,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BrandTitle() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_adapte_mark),
+            tint = live { primary },
+            contentDescription = null,
+            modifier = Modifier.size(26.dp),
         )
+        Text(
+            text = stringResource(R.string.app_name),
+            color = live { onSurface },
+            fontSize = 21.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+private fun EmptyServersScreen(onAdd: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 32.dp)
+            .padding(bottom = 80.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        CookieFlag(
+            name = "",
+            size = 68.dp,
+            scalloped = false,
+            spin = false,
+            off = true,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.player_no_servers),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.player_no_servers_hint),
+            fontSize = 14.sp,
+            color = scheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Button(
+            onClick = onAdd,
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = scheme.primary,
+                contentColor = scheme.onPrimary,
+            ),
+            modifier = Modifier.heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.player_add_subscription),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 
 @Composable
 private fun HeaderButton(icon: Int, label: Int, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, Modifier.size(48.dp), enabled = enabled) {
+    IconButton(onClick = onClick, Modifier.size(44.dp), enabled = enabled) {
         Icon(
-            painterResource(icon), live { onSurface }, stringResource(label), Modifier.alpha(if (enabled) 1f else 0.38f)
+            painterResource(icon),
+            live { onSurface },
+            stringResource(label),
+            Modifier.alpha(if (enabled) 1f else 0.38f),
         )
     }
 }
 
-@Composable
-private fun ServerSearchField(query: String, onChange: (String) -> Unit) {
-    val focus = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
-    Themed {
-        TextField(
-            value = query,
-            onValueChange = onChange,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).focusRequester(focus),
-            placeholder = { Text(stringResource(R.string.server_search)) },
-            singleLine = true,
-            shape = CircleShape,
-            colors = TextFieldDefaults.colors(
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent
-            ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
-        )
-    }
-}
-
-/** The groups and, always in reach at the end, the button that adds a subscription. */
+/** Compact Metrolist group chips with server count badges and a soft trailing fade before +. */
 @Composable
 private fun GroupChips(
     groups: List<GroupMapItem>,
     selectedIndex: Int,
     open: Boolean,
-    readAnnouncements: List<String>,
     onAdd: () -> Unit,
     onEdit: (String) -> Unit,
-    onSelect: (Int) -> Unit
+    onSelect: (Int) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier
+                .weight(1f)
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    val fadeBrush = if (rtl) {
+                        Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.12f to Color.Black,
+                            1f to Color.Black,
+                        )
+                    } else {
+                        Brush.horizontalGradient(
+                            0f to Color.Black,
+                            0.88f to Color.Black,
+                            1f to Color.Transparent,
+                        )
+                    }
+                    drawRect(brush = fadeBrush, blendMode = BlendMode.DstIn)
+                }
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 20.dp, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             groups.forEachIndexed { index, group ->
-                // "All" is a view of the other groups and has nothing to edit.
                 val edit = if (group.id.isEmpty()) null else ({ onEdit(group.id) })
-                val announce = group.usageInfo?.announce?.trim()?.takeIf { it.isNotEmpty() }
-                val hasUnreadAnnouncement = announce != null &&
-                    announcementReadKey(group.id, announce) !in readAnnouncements
                 key(group.id) {
                     GroupChip(
                         name = group.remarks,
+                        count = group.serverCount,
                         selected = index == selectedIndex,
                         open = open,
-                        hasUnreadAnnouncement = hasUnreadAnnouncement,
                         onEdit = edit,
                     ) { onSelect(index) }
                 }
@@ -566,26 +655,25 @@ private fun GroupChips(
 @Composable
 private fun GroupChip(
     name: String,
+    count: Int,
     selected: Boolean,
     open: Boolean,
-    hasUnreadAnnouncement: Boolean,
     onEdit: (() -> Unit)?,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     val colors = LocalLiveColors.current
     val chosen = animateFloatAsState(
-        if (selected) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec(), label = "Chip"
+        if (selected) 1f else 0f,
+        MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "Chip",
     )
     val bringIntoView = remember { BringIntoViewRequester() }
     var placed by remember { mutableStateOf(false) }
     var width by remember { mutableIntStateOf(0) }
     LaunchedEffect(selected, open) {
         if (!selected || !open) return@LaunchedEffect
-        // Until its first opening the list has no place at all, and a chip without a place cannot be scrolled to.
         snapshotFlow { placed }.first { it }
-        // A list that has just been opened gets its place in this frame.
         withFrameNanos { }
-        // The chip grows by its button after it is chosen.
         snapshotFlow { width }.collectLatest { bringIntoView.bringIntoView() }
     }
     Row(
@@ -600,140 +688,100 @@ private fun GroupChip(
                 role = Role.Tab,
                 onLongClickLabel = onEdit?.let { stringResource(R.string.group_edit) },
                 onLongClick = onEdit,
-                onClick = onClick
+                onClick = onClick,
             )
             .semantics { this.selected = selected }
-            .heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .heightIn(min = 38.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            name,
+            text = name,
             color = remember(colors) { ColorProducer { lerp(colors[{ onSurface }], colors[{ onPrimary }], chosen.value) } },
-            modifier = Modifier.padding(
-                start = 22.dp,
-                end = when {
-                    selected && onEdit != null -> 0.dp
-                    !selected && hasUnreadAnnouncement -> 8.dp
-                    else -> 22.dp
-                },
-            ),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
         )
-        if (!selected && hasUnreadAnnouncement) {
-            val dotDesc = stringResource(R.string.sub_new_announcement)
-            Box(
-                Modifier
-                    .padding(end = 18.dp)
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .drawBehind { drawRect(colors[{ primary }]) }
-                    .semantics { contentDescription = dotDesc }
-            )
-        }
-        if (selected && onEdit != null) IconButton(onClick = onEdit, Modifier.size(48.dp)) {
-            Icon(
-                painterResource(R.drawable.ic_edit_24dp),
-                tint = live { onPrimary },
-                contentDescription = stringResource(R.string.group_edit),
-                modifier = Modifier.size(20.dp)
+        if (count > 0) {
+            Text(
+                text = count.toString(),
+                color = remember(colors) {
+                    ColorProducer {
+                        val base = lerp(colors[{ onSurface }], colors[{ onPrimary }], chosen.value)
+                        base.copy(alpha = if (chosen.value > 0.5f) 0.78f else 0.65f)
+                    }
+                },
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                ),
+                maxLines = 1,
             )
         }
     }
 }
 
-/** The list rises out of the "Servers" bar: same color, same corners, and the finger holds its upper edge. */
-private fun Modifier.listSurface(sheet: ListSheetState, colors: LiveColors): Modifier = this
-    .graphicsLayer { translationY = ((1f - sheet.value) * sheet.travelPx).coerceAtLeast(0f) }
-    .drawBehind {
-        val part = sheet.value.coerceIn(0f, 1f)
-        val radius = (1f - part) * BAR_RADIUS.toPx()
-        drawRoundRect(
-            lerp(colors[{ surfaceContainer }], colors[{ surface }], part),
-            size = Size(size.width, size.height + radius),
-            cornerRadius = CornerRadius(radius),
-            alpha = ramp(part, 0f, 0.06f)
-        )
-    }
-    // Touches must not fall through to the main screen underneath.
-    .pointerInput(Unit) { }
-    .graphicsLayer {
-        compositingStrategy = CompositingStrategy.ModulateAlpha
-        alpha = sheet.listAlpha
-    }
-
 /** Waits a moment, because a group that is still loading looks empty too. */
 @Composable
-internal fun EmptyGroupText(searching: Boolean) {
+internal fun EmptyGroupText(
+    searching: Boolean,
+    onResetSearch: (() -> Unit)? = null,
+) {
     var settled by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(500)
         settled = true
     }
-    Box(Modifier.fillMaxSize()) {
-        if (settled) Text(
-            stringResource(if (searching) R.string.server_nothing_found else R.string.server_group_empty),
-            modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
-            style = MaterialTheme.typography.bodyLarge,
-            color = live { onSurfaceVariant }
-        )
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        if (settled) {
+            Column(
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(if (searching) R.string.server_nothing_found else R.string.server_group_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = live { onSurfaceVariant },
+                    textAlign = TextAlign.Center,
+                )
+                if (searching && onResetSearch != null) {
+                    Themed {
+                        FilledTonalButton(
+                            onClick = onResetSearch,
+                            shape = CircleShape,
+                        ) {
+                            Text(text = stringResource(R.string.server_search_reset))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun ServerListMenu(
-    byLatency: Boolean,
-    canTestGroup: Boolean,
-    canReorder: Boolean,
-    onDiagnostics: () -> Unit,
-    onTestGroup: (Boolean) -> Unit,
-    onToggleLatency: () -> Unit,
-    onReorder: () -> Unit,
-    onAction: (MainMoreMenuAction) -> Unit
+    onAction: (MainMoreMenuAction) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var chooseMethod by remember { mutableStateOf(false) }
     Box {
-        HeaderButton(R.drawable.ic_more_vert_24dp, R.string.acc_more) { chooseMethod = false; expanded = true }
+        HeaderButton(R.drawable.ic_more_vert_24dp, R.string.acc_more) { expanded = true }
         if (expanded) Themed {
-            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.by_latency)) },
-                    trailingIcon = { Checkbox(checked = byLatency, onCheckedChange = null) },
-                    modifier = Modifier.semantics {
-                        role = Role.Checkbox
-                        toggleableState = ToggleableState(byLatency)
-                    },
-                    onClick = { expanded = false; onToggleLatency() }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.server_reorder)) },
-                    enabled = canReorder,
-                    onClick = { expanded = false; onReorder() }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.diag_title)) },
-                    onClick = { expanded = false; onDiagnostics() }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.diag_full_group)) },
-                    enabled = canTestGroup,
-                    onClick = { chooseMethod = !chooseMethod }
-                )
-                if (chooseMethod) {
-                    listOf(false, true).forEach { tcp ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(stringResource(if (tcp) R.string.title_ping_all_server else R.string.title_real_ping_all_server))
-                            },
-                            enabled = canTestGroup,
-                            onClick = { expanded = false; onTestGroup(tcp) }
-                        )
-                    }
-                } else MoreMenuContent(byLatency) { action ->
-                    expanded = false
-                    onAction(action)
+            AdapteDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                MOBILE_LIST_MENU_ACTIONS.forEach { action ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(action.labelRes)) },
+                        onClick = {
+                            expanded = false
+                            onAction(action)
+                        },
+                    )
                 }
             }
         }

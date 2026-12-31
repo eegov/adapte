@@ -18,6 +18,20 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+internal fun BaseViewModel.showBatchImportResult(result: AngConfigManager.BatchImport) {
+    val update = result.update
+    when {
+        update.failureCount > 0 -> toastError(
+            getString(
+                R.string.title_update_subscription_result, update.configCount,
+                update.successCount, update.failureCount, update.skipCount,
+            )
+        )
+        result.profiles > 0 -> toast(getString(R.string.title_import_config_count, result.profiles))
+        !result.saved -> toastError(R.string.toast_failure)
+    }
+}
+
 internal fun formatSubscriptionUpdateMessage(
     result: SubscriptionUpdateResult,
     noSubscriptionsText: () -> String,

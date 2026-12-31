@@ -60,7 +60,7 @@
     <string name="settings_theme_title">থিম</string>
     <string name="settings_color_title">অ্যাপের রঙ</string>
     <string name="settings_color_flag_title">দেশের পতাকা অনুযায়ী</string>
-    <string name="settings_color_flag_sub">সার্ভারের সাথে রঙ বদলায়; VPN বন্ধ থাকলে ধূসর</string>
+    <string name="settings_color_flag_sub">সার্ভারের সাথে রঙ বদলায়</string>
     <string name="settings_color_wallpaper_title">ফোনের ওয়ালপেপার অনুযায়ী</string>
     <string name="settings_color_wallpaper_sub">Android-এর রঙ, সার্ভারের ওপর নির্ভর করে না</string>
     <string name="settings_color_wallpaper_unsupported">%1$s। %2$s</string>
@@ -145,17 +145,17 @@
 
     <string name="settings_core_title">Xray কোর</string>
     <string name="settings_core_version">সংস্করণ %1$s</string>
-    <string name="settings_core_sniff_title">ট্রাফিক থেকে সাইট শনাক্ত করুন</string>
+    <string name="settings_core_sniff_title">Sniffing</string>
     <string name="settings_core_sniff_sub">ডোমেইন নিয়মের জন্য প্রয়োজন</string>
-    <string name="settings_core_route_only_title">শুধু নিয়মের জন্য</string>
+    <string name="settings_core_route_only_title">Route only</string>
     <string name="settings_core_route_only_sub">গন্তব্য ঠিকানা বদলাবেন না</string>
     <string name="settings_core_log_title">লগের বিস্তারিত</string>
     <string name="settings_core_hop_title">Hysteria2 পোর্ট পরিবর্তন, সে.</string>
 
-    <string name="settings_log_error">ত্রুটি</string>
-    <string name="settings_log_warning">সতর্কতা</string>
-    <string name="settings_log_info">বিস্তারিত</string>
-    <string name="settings_log_debug">ডিবাগ</string>
+    <string name="settings_log_error">Error</string>
+    <string name="settings_log_warning">Warning</string>
+    <string name="settings_log_info">Info</string>
+    <string name="settings_log_debug">Debug</string>
 
     <string name="settings_tun_title">টানেল</string>
     <string name="settings_tun_mtu_title">MTU</string>

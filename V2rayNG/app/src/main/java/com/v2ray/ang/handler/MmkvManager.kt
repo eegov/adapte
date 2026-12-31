@@ -366,21 +366,21 @@ object MmkvManager {
                 decodeServerList(subscriptionId).toList()
             }
             val previousSelection = getSelectServer()
-            val selectedProfile = if (!append &&
-                previousSelection != null &&
-                previousSelection in replacedServers
-            ) {
-                decodeServerConfig(previousSelection)
-            } else {
-                null
-            }
-            val replacementSelection = ProfileReplacement.findSelectedReplacement(
-                profiles = profiles,
-                currentSelection = previousSelection,
-                selectedProfile = selectedProfile,
+            val previous = replacedServers.associateWith(::decodeServerConfig)
+            val retained = ProfileReplacement.retainedIds(
+                previous, profiles, previousSelection, rawConfigs, ::decodeServerRaw,
             )
+            val replacementSelection = if (previousSelection in retained.values) null else {
+                val candidate = ProfileReplacement.findSelectedReplacement(
+                    profiles = profiles,
+                    currentSelection = previousSelection,
+                    selectedProfile = previous[previousSelection],
+                )
+                retained[candidate] ?: candidate
+            }
 
             profiles.forEach { (guid, profile) ->
+                if (guid in retained) return@forEach
                 requireStorageWrite(
                     profileFullStorage.encode(guid, JsonUtil.toJson(profile)),
                     "Failed to save profile payload",
@@ -397,12 +397,13 @@ object MmkvManager {
                 decodeServerList(subscriptionId)
             } else {
                 ProfileReplacement.findKeptGroups(
-                    replacedProfiles = replacedServers.associateWith(::decodeServerConfig),
+                    replacedProfiles = previous,
                     profiles = profiles.values,
                 ).toMutableList()
             }
             val indexedServers = serverList.toHashSet()
-            profiles.keys.forEach { guid ->
+            profiles.keys.forEach { incoming ->
+                val guid = retained[incoming] ?: incoming
                 if (indexedServers.add(guid)) {
                     serverList.add(0, guid)
                 }
@@ -769,6 +770,19 @@ object MmkvManager {
     }
 
     internal fun hasSetting(key: String) = settingsStorage.containsKey(key)
+
+    internal fun <T> withSettingsLock(block: () -> T): T = synchronized(settingsStorage) {
+        settingsStorage.lock()
+        try {
+            block()
+        } finally {
+            settingsStorage.unlock()
+        }
+    }
+
+    internal fun removeSetting(key: String) {
+        settingsStorage.remove(key)
+    }
 
     private fun isTelevision(): Boolean {
         val app = AngApplication.application

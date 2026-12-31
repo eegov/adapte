@@ -11,7 +11,9 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
@@ -34,10 +36,14 @@ import com.v2ray.ang.ui.mobile.SubSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppColors
+import com.v2ray.ang.ui.mobile.main.component.EmbeddedSettingsHost
 import com.v2ray.ang.ui.mobile.main.component.MainDestination
 import com.v2ray.ang.ui.mobile.main.component.MainScreen
 import com.v2ray.ang.ui.mobile.settings.AdapteSettingsActivity
+import com.v2ray.ang.ui.mobile.settings.AdapteSettingsState
+import com.v2ray.ang.ui.mobile.settings.DiagnosticsActivity
 import com.v2ray.ang.ui.mobile.settings.MainDiagnosticsHost
+import com.v2ray.ang.ui.mobile.settings.SettingsExternalActions
 import com.v2ray.ang.ui.mobile.server.ProfileEditorResult
 import com.v2ray.ang.ui.mobile.server.ServerCustomConfigActivity
 import com.v2ray.ang.ui.mobile.server.ServerGroupActivity
@@ -56,11 +62,17 @@ import com.v2ray.ang.util.Base64Util
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.MainViewModel
+import com.v2ray.ang.vm.SettingsViewModel
 
 open class MainActivity : HelperBaseComponentActivity() {
 
     protected val mainViewModel: MainViewModel by viewModels {
         MainViewModel.Factory(application)
+    }
+
+    private val settingsViewModel: SettingsViewModel by viewModels()
+    private val adapteSettingsState: AdapteSettingsState by lazy {
+        AdapteSettingsState(settingsViewModel)
     }
 
     private val qrScanner = registerForActivityResult(QRCodeScanContract()) { text ->
@@ -95,12 +107,16 @@ open class MainActivity : HelperBaseComponentActivity() {
 
     protected val settingsActivityLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            val restartService = SettingsChangeManager.consumeRestartService()
-            val refreshGroups = SettingsChangeManager.consumeSetupGroupTab()
-            mainViewModel.refreshUiSettings()
-            if (refreshGroups) mainViewModel.onAction(MainAction.RefreshGroups)
-            if (restartService) restartRunningService()
+            applyPendingSettingsChanges()
         }
+
+    private fun applyPendingSettingsChanges() {
+        val restartService = SettingsChangeManager.consumeRestartService()
+        val refreshGroups = SettingsChangeManager.consumeSetupGroupTab()
+        mainViewModel.refreshUiSettings()
+        if (refreshGroups) mainViewModel.onAction(MainAction.RefreshGroups)
+        if (restartService) restartRunningService()
+    }
 
     override val drawsLiveColors: Boolean get() = true
 
@@ -154,7 +170,48 @@ open class MainActivity : HelperBaseComponentActivity() {
         onAction: (MainAction) -> Unit,
         onNavigate: (MainDestination) -> Unit
     ) {
-        MainScreen(mainViewModel, onAction, onNavigate, showServersRequested) { showServersRequested = false }
+        val settingsLoading by settingsViewModel.isLoading.collectAsStateWithLifecycle()
+        val systemVpnSettingsAvailable by settingsViewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
+        val settingsHost = remember(settingsLoading, systemVpnSettingsAvailable) {
+            EmbeddedSettingsHost(
+                stateProvider = { adapteSettingsState },
+                isLoading = settingsLoading,
+                systemVpnSettingsAvailable = systemVpnSettingsAvailable,
+                external = SettingsExternalActions(
+                    onOpenSubscriptions = { onNavigate(MainDestination.Subscriptions) },
+                    onOpenAuto = { onAction(MainAction.ConfigureAutoTiers) },
+                    onOpenApps = { onNavigate(MainDestination.PerAppProxy) },
+                    onOpenRouting = { onNavigate(MainDestination.Routing) },
+                    onOpenAssets = { onNavigate(MainDestination.UserAssets) },
+                    onOpenDiagnostics = {
+                        settingsActivityLauncher.launch(Intent(this, DiagnosticsActivity::class.java))
+                    },
+                    onOpenLogcat = { onNavigate(MainDestination.Logcat) },
+                    onOpenBackup = { onNavigate(MainDestination.BackupRestore) },
+                    onOpenCheckUpdate = {
+                        settingsActivityLauncher.launch(
+                            Intent(this, AboutActivity::class.java).putExtra(AboutActivity.EXTRA_CHECK_UPDATE, true)
+                        )
+                    },
+                    onOpenAbout = { onNavigate(MainDestination.About) },
+                    onOpenSystemVpnSettings = { settingsViewModel.openSystemVpnSettings(this) },
+                    onOpenModeHelp = { settingsViewModel.openModeHelp(this) },
+                ),
+                onSettingsResumed = {
+                    settingsViewModel.refreshSystemVpnSettingsAvailability()
+                    adapteSettingsState.refreshFromStorage()
+                },
+                onApplyPendingChanges = ::applyPendingSettingsChanges,
+            )
+        }
+        MainScreen(
+            mainViewModel = mainViewModel,
+            onAction = onAction,
+            onNavigate = onNavigate,
+            settingsHost = settingsHost,
+            showServersRequested = showServersRequested,
+            onServersShown = { showServersRequested = false },
+        )
     }
 
     private fun handleMainAction(action: MainAction) {
@@ -214,6 +271,7 @@ open class MainActivity : HelperBaseComponentActivity() {
 
     private fun handleFabAction() {
         if (mainViewModel.uiState.value.isRunning) {
+            SettingsChangeManager.consumeRestartService()
             LauncherManager.stopService(this)
         } else {
             requestServiceStart()
@@ -244,6 +302,8 @@ open class MainActivity : HelperBaseComponentActivity() {
         ) {
             checkAndRequestPermission(PermissionType.ACCESS_LOCAL_NETWORK) {}
         }
+        // A fresh start already reads the latest settings from MMKV, so drop any stale restart marker.
+        SettingsChangeManager.consumeRestartService()
         mainViewModel.cancelPendingLocate()
         mainViewModel.setConnecting(true)
         if (!LauncherManager.startService(this, showStartToast = false)) mainViewModel.setConnecting(false)

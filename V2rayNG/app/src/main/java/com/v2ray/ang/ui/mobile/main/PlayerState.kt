@@ -4,6 +4,7 @@ import com.v2ray.ang.dto.ProbeOutcome
 import com.v2ray.ang.dto.TierPhase
 import com.v2ray.ang.dto.TierStatus
 import com.v2ray.ang.handler.ExitCountryStore
+import com.v2ray.ang.ui.mobile.main.component.ServerTech
 
 /** What the main screen says about the connection. Every phase has its own text, so none depends on color. */
 enum class PlayerPhase {
@@ -38,7 +39,14 @@ sealed interface PlayerPing {
 }
 
 /** Stored facts about the selected server that the UI state does not carry. */
-data class PlayerProfile(val name: String?, val hasServers: Boolean, val exitCountry: String? = null)
+data class PlayerProfile(
+    val name: String?,
+    val hasServers: Boolean,
+    val exitCountry: String? = null,
+    val guid: String? = null,
+    val groupName: String? = null,
+    val tech: ServerTech? = null,
+)
 
 data class PlayerState(
     val phase: PlayerPhase,
@@ -49,7 +57,9 @@ data class PlayerState(
     val startedAt: Long = 0,
     val ping: PlayerPing? = null,
     val mode: ModeButton? = null,
-    val flagCode: String? = null
+    val flagCode: String? = null,
+    val groupName: String? = null,
+    val tech: ServerTech? = null,
 )
 
 /**
@@ -90,14 +100,39 @@ internal fun resolvePlayerState(
         AutoTierMode.PINNED ->
             if (phase == PlayerPhase.NO_REPLY && canReplacePinned) ModeButton.FIND_REPLACEMENT else ModeButton.PINNED
     }.takeUnless { phase == PlayerPhase.LOADING || phase == PlayerPhase.NO_SERVERS || phase == PlayerPhase.NOT_SELECTED }
-    val sameSelected = active == null || !active.missing && active.guid == state.selectedGuid
-    val resolvedName = active?.name?.ifEmpty { null }
-        ?: profile?.name?.takeIf { sameSelected }.orEmpty()
-    val resolvedExitCountry = active?.exitCountry
-        ?: profile?.exitCountry?.takeIf { sameSelected }
-    val resolvedFlagCode = if (phase == PlayerPhase.LOADING || phase == PlayerPhase.NO_SERVERS ||
-        phase == PlayerPhase.NOT_SELECTED || active?.missing == true
-    ) {
+    val profileMatchesSelected = profile?.guid == null || profile.guid == state.selectedGuid
+    val sameSelected = profileMatchesSelected &&
+        (active == null || (!active.missing && active.guid == state.selectedGuid))
+    val connectingTarget = state.isConnecting &&
+        !state.selectedGuid.isNullOrEmpty() &&
+        profile?.name != null &&
+        profileMatchesSelected
+    val resolvedName = if (connectingTarget) {
+        profile.name.orEmpty()
+    } else {
+        active?.name?.ifEmpty { null }
+            ?: profile?.name?.takeIf { sameSelected }.orEmpty()
+    }
+    val resolvedExitCountry = if (connectingTarget) {
+        profile.exitCountry
+    } else {
+        active?.exitCountry
+            ?: profile?.exitCountry?.takeIf { sameSelected }
+    }
+    val resolvedGroupName = if (connectingTarget) {
+        profile.groupName
+    } else {
+        active?.groupName?.ifEmpty { null }
+            ?: profile?.groupName?.takeIf { sameSelected }
+    }
+    val resolvedTech = if (connectingTarget) {
+        profile.tech
+    } else {
+        active?.tech ?: profile?.tech?.takeIf { sameSelected }
+    }
+    val hideMeta = phase == PlayerPhase.LOADING || phase == PlayerPhase.NO_SERVERS ||
+        phase == PlayerPhase.NOT_SELECTED || (!connectingTarget && active?.missing == true)
+    val resolvedFlagCode = if (hideMeta) {
         null
     } else {
         ExitCountryStore.resolveFlagCode(resolvedName, resolvedExitCountry)
@@ -115,7 +150,9 @@ internal fun resolvePlayerState(
             else -> PlayerPing.Unknown
         },
         mode = button,
-        flagCode = resolvedFlagCode
+        flagCode = resolvedFlagCode,
+        groupName = if (hideMeta) null else resolvedGroupName?.takeIf { it.isNotBlank() },
+        tech = if (hideMeta) null else resolvedTech,
     )
 }
 

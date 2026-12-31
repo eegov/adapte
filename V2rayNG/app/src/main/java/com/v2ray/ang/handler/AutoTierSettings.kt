@@ -7,10 +7,10 @@ import com.v2ray.ang.util.LogUtil
 
 @Keep
 internal data class AutoTierSettings(
-    val intervalSeconds: Int = 30,
+    val intervalSeconds: Int = 15,
     val retrySeconds: Int = 5,
     val timeoutSeconds: Int = 5,
-    val recoverySeconds: Int = 90,
+    val recoverySeconds: Int = 45,
     val downloadSeconds: Int = 300,
     val minKibPerSecond: Int = 16,
     val groupIds: List<String> = emptyList(),

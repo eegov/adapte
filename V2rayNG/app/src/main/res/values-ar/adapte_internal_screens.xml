@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_enable_toggle">اختيار التطبيقات</string>
+    <string name="apps_mode_bypass">تجاوز VPN</string>
+    <string name="apps_mode_proxy">عبر VPN</string>
+    <string name="apps_changed_banner">تغيرت قائمة التطبيقات</string>
+    <string name="apps_empty_search">لا توجد تطبيقات مطابقة</string>
+    <string name="vpn_apply_now">تطبيق</string>
+    <string name="routing_changed_banner">تغيرت القواعد</string>
+    <string name="routing_everything_else">كل شيء آخر</string>
+    <string name="routing_outbound_proxy">عبر VPN</string>
+    <string name="routing_outbound_direct">مباشر</string>
+    <string name="routing_outbound_block">حظر</string>
+    <string name="routing_presets_title">الإعدادات المسبقة</string>
+    <string name="routing_rule_direction">الإجراء</string>
+    <string name="routing_rule_domains">النطاقات</string>
+    <string name="routing_rule_ips">عناوين IP</string>
+    <string name="routing_rule_ports">المنافذ</string>
+    <string name="routing_rule_network">الشبكة</string>
+    <string name="routing_rule_protocols">البروتوكولات</string>
+    <string name="routing_rule_apps">التطبيقات</string>
+    <string name="routing_rule_locked_short">الاحتفاظ عند الاستيراد</string>
+    <string name="routing_rule_delete">حذف القاعدة</string>
+    <string name="routing_rule_custom_server">اختر خادماً…</string>
+    <string name="routing_rule_any">أي</string>
+    <string name="routing_network_any">أي</string>
+    <string name="assets_update_files">تحديث الملفات</string>
+    <string name="assets_updating">جارٍ التحديث…</string>
+    <string name="assets_add_url">إضافة عبر رابط</string>
+    <string name="assets_choose_file">اختيار ملف</string>
+    <string name="assets_scan_qr">مسح رمز QR</string>
+    <string name="assets_source_title">مصدر الملفات الجغرافية</string>
+    <string name="assets_delete_source">حذف المصدر</string>
+</resources>

@@ -1,0 +1,82 @@
+name: Adapté quality
+
+on:
+  pull_request:
+    branches: [dev, master]
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Target branch or commit
+        default: origin/dev
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adapte-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality report (advisory)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Test the report generator
+        run: python -m unittest discover -s quality
+
+      - name: Download the pinned Android core
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git submodule update --init AndroidLibXrayLite
+          tag=$(git -C AndroidLibXrayLite describe --tags --exact-match)
+          gh release download "$tag" --repo 2dust/AndroidLibXrayLite --pattern libv2ray.aar --dir V2rayNG/app/libs
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+
+      - name: Analyze the proposed merge
+        id: analyze
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
+        run: python quality/check.py --base "$BASE"
+
+      - name: Summarize the run
+        if: always()
+        env:
+          OUTCOME: ${{ steps.analyze.outcome }}
+        run: |
+          if [ "$OUTCOME" = success ]; then
+            head -n 12 V2rayNG/app/build/reports/quality/review.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Quality checks incomplete. See the failed step.' >> "$GITHUB_STEP_SUMMARY"
+            echo '::warning::Quality checks incomplete'
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: quality-report
+          path: |
+            V2rayNG/app/build/reports/quality/review.md
+            V2rayNG/app/build/reports/quality/review.json
+          if-no-files-found: warn
+          retention-days: 7

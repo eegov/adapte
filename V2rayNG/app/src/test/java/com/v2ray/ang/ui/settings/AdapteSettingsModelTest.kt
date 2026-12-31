@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.settings
 
 import android.app.Application
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.handler.LocalProxyCredentials
 import com.v2ray.ang.handler.MmkvTestStorage
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
@@ -19,6 +20,7 @@ import com.v2ray.ang.ui.mobile.settings.formatRootAutoSummary
 import com.v2ray.ang.ui.mobile.settings.formatRootSubscriptionsSummary
 import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.vm.SettingsViewModel
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -102,6 +104,48 @@ class AdapteSettingsModelTest {
         state.updateUiModeNight("2")
         assertEquals("2", ThemeManager.themeMode.value)
         assertFalse(SettingsChangeManager.consumeRestartService())
+    }
+
+    @Test
+    fun togglingSpeedInNotificationNotifiesDaemonWithoutRestartingVpn() {
+        val viewModel = SettingsViewModel(mock<Application>())
+        val notified = mutableListOf<Boolean>()
+        val state = AdapteSettingsState(
+            viewModel,
+            dynamicColorSupported = true,
+            onSpeedSettingChanged = { notified.add(it) },
+        )
+
+        state.updateSpeedEnabled(true)
+        assertEquals(true, settingsBools[AppConfig.PREF_SPEED_ENABLED])
+        assertFalse(SettingsChangeManager.consumeRestartService())
+        assertEquals(listOf(true), notified)
+
+        state.updateSpeedEnabled(false)
+        assertEquals(false, settingsBools[AppConfig.PREF_SPEED_ENABLED])
+        assertFalse(SettingsChangeManager.consumeRestartService())
+        assertEquals(listOf(true, false), notified)
+    }
+
+    @Test
+    fun credentialChangesMarkRestartOnlyAfterSavingAndDisableAndroidHttpProxy() = runBlocking {
+        val state = AdapteSettingsState(SettingsViewModel(mock<Application>()), dynamicColorSupported = true)
+        state.updateUseHevTun(false)
+        assertTrue(state.deps.copy(root = true).localProxyForced)
+        assertTrue(state.deps.copy(sharing = true).localProxyForced)
+        assertFalse(state.deps.localProxyForced)
+        SettingsChangeManager.consumeRestartService()
+        val draft = LocalProxyCredentials.generate()
+        assertFalse(SettingsChangeManager.consumeRestartService())
+        assertTrue(state.updateCredentials(draft))
+        assertTrue(SettingsChangeManager.consumeRestartService())
+        assertFalse(state.deps.httpProxyAvailable)
+        state.updateAppendHttpProxy(true)
+        assertFalse(state.appendHttpProxy)
+        assertTrue(state.updateCredentials(draft))
+        assertFalse(SettingsChangeManager.consumeRestartService())
+        assertTrue(state.updateCredentials(LocalProxyCredentials("", "")))
+        assertTrue(state.deps.httpProxyAvailable)
     }
 
     @Test

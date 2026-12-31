@@ -9,16 +9,15 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
-import android.os.PowerManager
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.CoreServiceManager
+import com.v2ray.ang.dto.TrafficStatsSnapshot
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.extension.delay
-import com.v2ray.ang.extension.toSpeedString
 import com.v2ray.ang.helper.NotificationHelper
 import com.v2ray.ang.service.CoreVpnService
 import com.v2ray.ang.ui.mobile.main.MainActivity
@@ -30,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 object NotificationManager {
@@ -38,16 +36,13 @@ object NotificationManager {
     private const val NOTIFICATION_PENDING_INTENT_CONTENT = 0
     private const val NOTIFICATION_PENDING_INTENT_STOP_V2RAY = 1
     private const val NOTIFICATION_PENDING_INTENT_SERVERS = 2
-    private const val QUERY_INTERVAL_MS = 3000L
     private const val SWITCHED_VISIBLE_MS = 60_000L
     private val DEFAULT_COLOR = Color.rgb(67, 79, 164)
 
     /** The round flag of one country with the notification color taken from it. */
     private class FlagArt(val code: String, val bitmap: Bitmap, val color: Int?)
 
-    private var lastQueryTime = 0L
     private var mBuilder: NotificationCompat.Builder? = null
-    private var speedNotificationJob: Job? = null
     private var switchedJob: Job? = null
     private var flagJob: Job? = null
     private var flagArt: FlagArt? = null
@@ -55,17 +50,21 @@ object NotificationManager {
     private var nonVpnNotificationScope: CoroutineScope? = null
     private var status = NotificationStatus()
     private var mNotificationManager: NotificationManager? = null
+    private var speedAllowed: Boolean = false
+    private var speedGeneration: Long = 0L
 
     private fun notificationScope(service: Service): CoroutineScope =
         (service as? CoreVpnService)?.vpnScope ?: nonVpnNotificationScope
             ?: CoroutineScope(SupervisorJob() + Dispatchers.IO).also { nonVpnNotificationScope = it }
 
+    /**
+     * Confirms the connected title and switch-expiry timer once the core is running
+     * or after the screen wakes up.
+     */
     @Synchronized
-    fun startSpeedNotification() {
+    fun onCoreRunning() {
         val service = getService() ?: return
         if (mBuilder == null) return
-        // showNotification can precede startLoop. Confirm the daemon before showing a connected title,
-        // even when speed sampling is disabled or a previous loop is still active.
         val now = SystemClock.elapsedRealtime()
         var next = status.clearExpiredSwitch(now)
         if (next.switchedFrom == null && status.switchedFrom != null) {
@@ -75,25 +74,36 @@ object NotificationManager {
             // Re-arm after deep sleep: delay() uses monotonic uptime while switchedUntil uses elapsedRealtime.
             scheduleSwitchedExpiry(service)
         }
-        if (!next.connected && CoreServiceManager.isRunning()) next = next.copy(connected = true)
+        if (!next.connected && CoreServiceManager.isSessionActive()) next = next.copy(connected = true)
         if (next != status) publish(next)
-        if (speedNotificationJob?.isActive == true) return
-        if (service.getSystemService(PowerManager::class.java)?.isInteractive == false) return
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) != true) return
-        if (!CoreServiceManager.isRunning()) return
+    }
 
-        speedNotificationJob = notificationScope(service).launch {
-            while (isActive) {
-                delay(QUERY_INTERVAL_MS)
-                try {
-                    updateSpeedNotificationOnce(coroutineContext[Job] ?: return@launch)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    LogUtil.w(AppConfig.TAG, "Speed notification: failed to update traffic counters", e)
-                }
-            }
+    /** Updates the notification with a split Proxy/Direct snapshot from [com.v2ray.ang.core.TrafficStatsCollector]. */
+    @Synchronized
+    fun onTrafficSnapshot(snapshot: TrafficStatsSnapshot, generation: Long) {
+        val service = getService() ?: return
+        if (mBuilder == null || !snapshot.hasSample || !speedAllowed || generation != speedGeneration) return
+        val now = SystemClock.elapsedRealtime()
+        val expired = status.switchedFrom != null && now >= status.switchedUntil
+        if (snapshot.isIdle && status.idle && status.speed != null && !expired) return
+        val formatted = NotificationSpeed.from(snapshot, texts(service))
+        val base = if (expired) {
+            switchedJob?.cancel()
+            switchedJob = null
+            status.copy(switchedFrom = null, switchedUntil = 0L)
+        } else {
+            status
         }
+        val next = base.copy(
+            connected = base.connected || CoreServiceManager.isSessionActive(),
+            speed = formatted,
+            idle = snapshot.isIdle,
+        )
+        if (next.isSpeedHidden(now)) {
+            status = next
+            return
+        }
+        publish(next)
     }
 
     @Synchronized
@@ -118,9 +128,7 @@ object NotificationManager {
     ) {
         val service = getService() ?: return
 
-        // Reset last query time to avoid querying stats too soon after showing the notification
         val now = SystemClock.elapsedRealtime()
-        lastQueryTime = now
         currentGuid = guid
         val replacedName = replaced?.let(::remarksOf)
         val keepExistingSwitch = !manualSwitch && replaced == null && status.switchedFrom != null && now < status.switchedUntil
@@ -210,8 +218,6 @@ object NotificationManager {
     @Synchronized
     fun cancelNotification() {
         mBuilder = null
-        speedNotificationJob?.cancel()
-        speedNotificationJob = null
         switchedJob?.cancel()
         switchedJob = null
         flagJob?.cancel()
@@ -220,6 +226,8 @@ object NotificationManager {
         currentGuid = null
         nonVpnNotificationScope?.cancel()
         nonVpnNotificationScope = null
+        speedAllowed = false
+        speedGeneration++
         status = NotificationStatus()
         mNotificationManager = null
         getService()?.stopForeground(Service.STOP_FOREGROUND_REMOVE)
@@ -243,15 +251,21 @@ object NotificationManager {
     }
 
     /**
-     * Stops the speed notification.
+     * Enables or suppresses speed display in the notification.
+     * Disabling increments [speedGeneration] so any in-flight snapshot from a worker is dropped.
      */
     @Synchronized
-    fun stopSpeedNotification() {
-        speedNotificationJob?.let {
-            it.cancel()
-            speedNotificationJob = null
-            publish(status.withoutSpeed())
+    fun setSpeedAllowed(allowed: Boolean): Long {
+        if (!allowed) {
+            speedAllowed = false
+            speedGeneration++
+            if (mBuilder != null && (status.speed != null || status.idle)) {
+                publish(status.withoutSpeed())
+            }
+        } else {
+            speedAllowed = true
         }
+        return speedGeneration
     }
 
     /**
@@ -352,12 +366,24 @@ object NotificationManager {
         searching = service.getString(R.string.notification_searching),
         unresponsive = { service.getString(R.string.notification_unresponsive, it) },
         switched = { service.getString(R.string.notification_switched, it) },
+        speedCollapsed = { proxyDown, directDown ->
+            service.getString(R.string.notification_speed_collapsed, proxyDown, directDown)
+        },
+        speedExpanded = { proxyDown, proxyUp, directDown, directUp ->
+            service.getString(R.string.notification_speed_expanded, proxyDown, proxyUp, directDown, directUp)
+        },
     )
 
     private fun applyStatus(next: NotificationStatus) {
         val service = getService() ?: return
+        val builder = mBuilder ?: return
         val lines = next.lines(SystemClock.elapsedRealtime(), texts(service))
-        mBuilder?.setContentTitle(lines.title)?.setContentText(lines.text)
+        builder.setContentTitle(lines.title).setContentText(lines.text)
+        if (lines.expandedText != null) {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(lines.expandedText))
+        } else {
+            builder.setStyle(null)
+        }
     }
 
     private fun publish(next: NotificationStatus) {
@@ -381,54 +407,6 @@ object NotificationManager {
             mNotificationManager = service.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         }
         return mNotificationManager
-    }
-
-    private fun updateSpeedNotificationOnce(job: Job) {
-        val queryTime = SystemClock.elapsedRealtime()
-        val (builder, sinceLastQueryIn) = synchronized(this) {
-            if (job !== speedNotificationJob || !job.isActive) return
-            val elapsed = queryTime - lastQueryTime
-            if (elapsed < QUERY_INTERVAL_MS) return
-            (mBuilder ?: return) to elapsed
-        }
-        val sinceLastQueryInSeconds = sinceLastQueryIn / 1000.0
-
-        var proxyUplink = 0L
-        var proxyDownlink = 0L
-
-        // The call also resets every counter, so direct traffic is read and dropped.
-        CoreServiceManager.queryAllOutboundTrafficStats().forEach { stat ->
-            // Accumulate stats for all proxy outbounds (including custom subscription tags)
-            if (stat.tag != AppConfig.TAG_DIRECT && stat.tag != AppConfig.TAG_BLOCKED) {
-                when (stat.direction) {
-                    AppConfig.UPLINK -> proxyUplink += stat.value
-                    AppConfig.DOWNLINK -> proxyDownlink += stat.value
-                }
-            }
-        }
-
-        val zeroSpeed = proxyUplink + proxyDownlink == 0L
-        synchronized(this) {
-            if (builder !== mBuilder || job !== speedNotificationJob || !job.isActive) return
-            lastQueryTime = queryTime
-            val expired = status.switchedFrom != null && queryTime >= status.switchedUntil
-            if (zeroSpeed && status.idle && !expired) return
-            val speed = "↓ ${(proxyDownlink / sinceLastQueryInSeconds).toLong().toSpeedString()}" +
-                "   ↑ ${(proxyUplink / sinceLastQueryInSeconds).toLong().toSpeedString()}"
-            val base = if (expired) {
-                switchedJob?.cancel()
-                switchedJob = null
-                status.copy(switchedFrom = null, switchedUntil = 0L)
-            } else {
-                status
-            }
-            val next = base.copy(speed = speed, idle = zeroSpeed)
-            if (next.isSpeedHidden(queryTime)) {
-                status = next
-                return
-            }
-            publish(next)
-        }
     }
 
     /**

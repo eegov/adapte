@@ -259,6 +259,30 @@ class AutoTierEngineTest {
     }
 
     @Test
+    fun `manual backup start waits for both primary checks without a network change`() =
+        pauseTest("r") { clock, env, _ ->
+            clock.advanceUntil(44_999)
+            assertFalse(env.probeLog.any { it.second == "a" && it.third })
+            clock.advanceUntil(54_999)
+            assertEquals("r", env.active)
+            clock.advanceUntil(55_000)
+            assertEquals(listOf(Triple(55_000L, "r", "a")), env.switches)
+        }
+
+    @Test
+    fun `same network failure requires two misses before moving to the reserve`() =
+        pauseTest("a") { clock, env, _ ->
+            env.probeHandler = { _, guid, _ ->
+                if (guid == "a" && clock.now > 0) TierSample(-1L, ProbeOutcome.ERROR)
+                else TierSample(100L, ProbeOutcome.OK)
+            }
+            clock.advanceUntil(19_999)
+            assertEquals("a", env.active)
+            clock.advanceUntil(20_000)
+            assertEquals(listOf(Triple(20_000L, "a", "r")), env.switches)
+        }
+
+    @Test
     fun `a pinned server is never probed or replaced even when it is dead and the network changes`() =
         pauseTest("a", pauseSettings.copy(paused = true)) { clock, env, journal ->
             env.probeHandler = { _, guid, _ ->
@@ -412,7 +436,7 @@ class AutoTierEngineTest {
             assertEquals(TierPhase.WAITING, idle.status.phase)
             assertEquals(1, idle.status.currentTier)
             assertEquals(TierDiscoveryCoverage(1, 1, 1, 0, 1), idle.status.discovery)
-            assertEquals(TierNextCheck(TierCheckKind.ACTIVE_CYCLE, 30_100L, TierWaitReason.CACHE_EXPIRY), idle.status.nextCheck)
+            assertEquals(TierNextCheck(TierCheckKind.ACTIVE_CYCLE, 15_100L, TierWaitReason.CACHE_EXPIRY), idle.status.nextCheck)
             assertEquals(TierProbeResult(200, ProbeOutcome.TLS), idle.status.lastProbe)
             assertEquals(250L, idle.status.respondedAtElapsedMs)
             env.setNetwork(null, false)
@@ -1347,13 +1371,13 @@ class AutoTierEngineTest {
         val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
         val job = launch { engine.run(this, env.signals) }
         try {
-            clock.advanceBy(30_000L)
+            clock.advanceBy(15_000L)
             assertTrue(env.switches.isEmpty())
-            assertTrue(env.probeLog.contains(Triple(30_000L, "p1", false)))
+            assertTrue(env.probeLog.contains(Triple(15_000L, "p1", false)))
             clock.advanceBy(5_000L)
-            assertTrue(env.probeLog.contains(Triple(35_000L, "p1", true)))
-            assertTrue(env.probeLog.contains(Triple(35_000L, "b1", true)))
-            assertEquals(listOf(Triple(35_000L, "p1", "b1")), env.switches)
+            assertTrue(env.probeLog.contains(Triple(20_000L, "p1", true)))
+            assertTrue(env.probeLog.contains(Triple(20_000L, "b1", true)))
+            assertEquals(listOf(Triple(20_000L, "p1", "b1")), env.switches)
         } finally {
             job.cancelAndJoin()
         }
@@ -1402,11 +1426,11 @@ class AutoTierEngineTest {
             env.probeHandler = { _, guid, _ ->
                 if (guid == "a") TierSample(-1L, ProbeOutcome.ERROR) else TierSample(100L, ProbeOutcome.OK)
             }
-            clock.advanceBy(35_000L)
-            assertEquals(listOf(Triple(35_000L, "a", "b")), env.switches)
+            clock.advanceBy(20_000L)
+            assertEquals(listOf(Triple(20_000L, "a", "b")), env.switches)
             assertDownload("b", ProbeMethod.DOWNLOAD_NATIVE)
             env.startCore()
-            clock.advanceBy(30_000L)
+            clock.advanceBy(15_000L)
             assertDownload("b", ProbeMethod.DOWNLOAD_LOCAL_PROXY)
         } finally {
             job.cancelAndJoin()
@@ -1558,7 +1582,8 @@ class AutoTierEngineTest {
     fun `fast recovery beats backup speed optimization and backup optimization preserves recovery timer`() = runBlocking {
         val clock = VirtualClock()
         val groups = listOf(TierGroup("primary", listOf("p1")), TierGroup("backup", listOf("b1", "b2")))
-        val env = FakeAutoTierEnv(clock, AutoTierSettings(groupIds = listOf("primary", "backup")), groups, "b1", "mobile")
+        val settings = AutoTierSettings(groupIds = listOf("primary", "backup"), recoverySeconds = 90)
+        val env = FakeAutoTierEnv(clock, settings, groups, "b1", "mobile")
         env.probeHandler = { net, guid, _ ->
             when {
                 net == "mobile" && guid == "p1" -> TierSample(-1L, ProbeOutcome.TIMEOUT)
@@ -1837,7 +1862,7 @@ class AutoTierEngineTest {
             clock.advanceBy(35_000)
             assertEquals(2, env.limiter.inFlight)
             val plan = journal.reply(TierCursor(), clock::now).status.nextCheck
-            assertEquals(TierNextCheck(TierCheckKind.ACTIVE_CYCLE, 60_000, TierWaitReason.SLOTS_BUSY), plan)
+            assertEquals(TierNextCheck(TierCheckKind.ACTIVE_CYCLE, 45_000, TierWaitReason.SLOTS_BUSY), plan)
             assertTrue(env.probeLog.any { it.second == "a" && it.first >= 30_000 })
         } finally {
             gate.complete(Unit)
@@ -1878,7 +1903,7 @@ class AutoTierEngineTest {
     }
 
     @Test
-    fun `five plus 196 profiles rotate beyond cached leaders within the existing probe budget`() = runBlocking {
+    fun `five plus 196 profiles rotate beyond cached leaders within the default probe budget`() = runBlocking {
         val clock = VirtualClock()
         val primary = (1..5).map { "p$it" }
         val backup = (1..196).map { "b$it" }
@@ -1921,17 +1946,17 @@ class AutoTierEngineTest {
             }
             assertEquals(
                 listOf(
-                    Reading(2, Coverage(5, 119L, 5), Coverage(121, 120L, 121), 4),
-                    Reading(10, Coverage(5, 150L, 5), Coverage(133, 600L, 133), 9),
-                    Reading(60, Coverage(5, 90L, 5), Coverage(196, 3_578L, 24), 44)
+                    Reading(2, Coverage(5, 75L, 5), Coverage(121, 120L, 121), 4),
+                    Reading(10, Coverage(5, 60L, 5), Coverage(133, 600L, 133), 9),
+                    Reading(60, Coverage(5, 45L, 5), Coverage(196, 3_578L, 24), 44)
                 ),
                 readings
             )
             assertTrue("b196" in ranked)
             assertTrue(env.switches.isEmpty())
             assertFalse(env.probeLog.any { it.third && it.second != "b1" })
-            // 41 ranking rounds, 40 recovery rounds, 120 initial and 40 two-slot discovery batches.
-            assertEquals(41 * 3 + 40 * 3 + 120 + 40 * 2, env.probeLog.count { it.second != "b1" })
+            // 41 ranking rounds, 80 recovery rounds, 120 initial and 40 two-slot discovery batches.
+            assertEquals(41 * 3 + 80 * 3 + 120 + 40 * 2, env.probeLog.count { it.second != "b1" })
             assertTrue(env.maxObservedNativeConcurrency.get() <= AutoTierPolicy.MAX_CANDIDATES)
         } finally {
             job.cancelAndJoin()
@@ -2043,7 +2068,7 @@ class AutoTierEngineTest {
         assertTrue(steadyProbes.any { it.second == "p10" }, "Failed node p10 must be rechecked periodically")
         assertTrue(env.maxObservedNativeConcurrency.get() <= AutoTierPolicy.MAX_CANDIDATES)
         assertTrue(initialTotalChecks in 98..105, "Initial total checks=$initialTotalChecks")
-        assertTrue(steadyActiveChecks in 100..125, "Steady active checks=$steadyActiveChecks")
+        assertTrue(steadyActiveChecks in 215..240, "Steady active checks=$steadyActiveChecks")
         assertTrue(steadyActiveDownloads in 10..14, "Steady active downloads=$steadyActiveDownloads")
         assertEquals(1, env.switches.size)
         job.cancelAndJoin()

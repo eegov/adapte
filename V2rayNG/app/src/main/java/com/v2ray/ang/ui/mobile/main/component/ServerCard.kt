@@ -1,25 +1,13 @@
 package com.v2ray.ang.ui.mobile.main.component
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -35,14 +23,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.AppConfig
@@ -53,7 +37,10 @@ import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.fmt.OutboundSummary
 import com.v2ray.ang.handler.ExitCountryStore
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.ui.mobile.compose.AdapteActionRow
+import com.v2ray.ang.ui.mobile.compose.AdapteSettingGroup
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
+import androidx.annotation.StringRes
 import com.v2ray.ang.ui.mobile.compose.PingLevel
 import com.v2ray.ang.ui.mobile.compose.ProtocolColor
 import com.v2ray.ang.ui.mobile.compose.Themed
@@ -82,6 +69,8 @@ internal data class ServerFact(@param:StringRes val label: Int, val value: Strin
  */
 internal fun MainUiState.playerServer(phase: PlayerPhase): String? = when {
     phase == PlayerPhase.LOADING || phase == PlayerPhase.NO_SERVERS || phase == PlayerPhase.NOT_SELECTED -> null
+    phase == PlayerPhase.CONNECTING -> selectedGuid?.ifEmpty { null }
+        ?: activeProfile?.guid?.takeUnless { activeProfile.missing || it.isEmpty() }
     activeProfile != null -> activeProfile.guid.takeUnless { activeProfile.missing || it.isEmpty() }
     isRunning -> null
     else -> selectedGuid?.ifEmpty { null }
@@ -161,24 +150,49 @@ internal fun ServerCardSheet(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                    CardFacts(shown, ping, Modifier.padding(top = 20.dp, bottom = 20.dp))
+                    CardFacts(shown, ping, Modifier.padding(top = 20.dp, bottom = 4.dp))
                 }
-                CardButtons { size ->
-                    // The card closes first, so an editor or a dialog never opens under it.
-                    CardButton(R.drawable.ic_edit_24dp, R.string.action_edit, size, Modifier.weight(1f)) {
-                        onDismiss()
-                        onAction(MainAction.EditServer(guid, shown.profile))
+                AdapteSettingGroup {
+                    row { shape ->
+                        AdapteActionRow(
+                            title = stringResource(R.string.server_ping_one),
+                            shape = shape,
+                            onClick = {
+                                onDismiss()
+                                onAction(MainAction.TestSingleServer(guid))
+                            },
+                        )
                     }
-                    CardButton(R.drawable.ic_share_24dp, R.string.action_share, size, Modifier.weight(1f)) {
-                        onDismiss()
-                        onShare(shown.profile)
+                    row { shape ->
+                        AdapteActionRow(
+                            title = stringResource(R.string.action_share),
+                            shape = shape,
+                            onClick = {
+                                onDismiss()
+                                onShare(shown.profile)
+                            },
+                        )
                     }
-                    CardButton(
-                        R.drawable.ic_delete_24dp, R.string.action_delete, size, Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.error
-                    ) {
-                        onDismiss()
-                        onRemove(shown.profile.remarks)
+                    row { shape ->
+                        AdapteActionRow(
+                            title = stringResource(R.string.action_edit),
+                            shape = shape,
+                            onClick = {
+                                onDismiss()
+                                onAction(MainAction.EditServer(guid, shown.profile))
+                            },
+                        )
+                    }
+                    row { shape ->
+                        AdapteActionRow(
+                            title = stringResource(R.string.action_delete),
+                            danger = true,
+                            shape = shape,
+                            onClick = {
+                                onDismiss()
+                                onRemove(shown.profile.remarks)
+                            },
+                        )
                     }
                 }
             }
@@ -209,7 +223,7 @@ private fun CardFacts(card: ServerCard, ping: Long, modifier: Modifier) = Column
     if (ping != 0L) Fact(
         R.string.server_card_latency,
         if (ping < 0) stringResource(R.string.player_ping_none) else stringResource(R.string.server_test_delay_value, ping),
-        PingLevel.of(ping).color
+        if (ping < 0) MaterialTheme.colorScheme.onSurfaceVariant else PingLevel.of(ping).color
     )
     card.facts.forEach { Fact(it.label, it.value) }
 }
@@ -224,41 +238,4 @@ private fun Fact(@StringRes label: Int, value: String, color: Color = Color.Unsp
         fontSize = 16.sp, lineHeight = 22.sp
     )
     Text(value, Modifier.weight(0.62f), color, fontSize = 16.sp, lineHeight = 22.sp)
-}
-
-/** Three buttons share the width. A label that does not fit makes all of them smaller, so they still look alike. */
-@Composable
-private fun CardButtons(content: @Composable RowScope.(TextUnit) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val labels = listOf(R.string.action_edit, R.string.action_share, R.string.action_delete).map { stringResource(it) }
-    val style = LocalTextStyle.current.merge(fontSize = 15.sp, fontWeight = FontWeight.Medium)
-    val measurer = rememberTextMeasurer()
-    val room = with(LocalDensity.current) { ((maxWidth - BUTTON_GAP * 2) / 3 - BUTTON_PADDING * 2).toPx() }
-    val widest = remember(labels, style, measurer) { labels.maxOf { measurer.measure(it, style, maxLines = 1).size.width } }
-    Row(horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP)) {
-        content(style.fontSize * (room / (widest + 1)).coerceIn(0.5f, 1f))
-    }
-}
-
-private val BUTTON_GAP = 8.dp
-private val BUTTON_PADDING = 6.dp
-
-@Composable
-private fun CardButton(
-    @DrawableRes icon: Int,
-    @StringRes label: Int,
-    size: TextUnit,
-    modifier: Modifier,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-    onClick: () -> Unit
-) = FilledTonalButton(
-    onClick = onClick,
-    modifier = modifier.heightIn(min = 64.dp),
-    shape = RoundedCornerShape(24.dp),
-    colors = ButtonDefaults.filledTonalButtonColors(MaterialTheme.colorScheme.surfaceContainerHighest, color),
-    contentPadding = PaddingValues(horizontal = BUTTON_PADDING, vertical = 8.dp)
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
-        Text(stringResource(label), fontSize = size, fontWeight = FontWeight.Medium, maxLines = 1)
-    }
 }

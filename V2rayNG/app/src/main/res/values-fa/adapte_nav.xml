@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_traffic">ترافیک</string>
+    <string name="capsule_open_traffic">باز کردن برگه ترافیک</string>
+    <string name="traffic_session_total">نشست: %1$s</string>
+    <string name="traffic_speed_unavailable">سرعت در دسترس نیست</string>
+    <string name="traffic_turn_on_hint">برای مشاهده Proxy و Direct، VPN را روشن کنید.</string>
+    <string name="traffic_searching_hint">در حال یافتن سرور فعال</string>
+    <string name="traffic_no_data">انتقال داده‌ای وجود ندارد</string>
+    <string name="traffic_no_data_hint">روی یافتن جایگزین بزنید یا سرور دیگری انتخاب کنید.</string>
+    <string name="traffic_proxy_session">Proxy در این نشست</string>
+    <string name="traffic_direct_session">Direct در این نشست</string>
+    <string name="traffic_download">دریافت</string>
+    <string name="traffic_upload">ارسال</string>
+    <string name="traffic_total">مجموع</string>
+    <string name="traffic_direct_note">ترافیک مسیریابی‌شده با قواعد Xray محاسبه می‌شود. برنامه‌های مستثنا از VPN از Xray عبور نمی‌کنند و شامل نمی‌شوند.</string>
+    <string name="traffic_events_section">رویدادها</string>
+    <string name="traffic_events_empty">هنوز جابه‌جایی خودکاری ثبت نشده است</string>
+    <string name="traffic_journal">گزارش</string>
+</resources>

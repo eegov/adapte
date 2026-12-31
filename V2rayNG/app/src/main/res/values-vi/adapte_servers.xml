@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_default">Mặc định</string>
+    <string name="sort_name">Theo tên</string>
+    <string name="sort_country">Theo quốc gia</string>
+    <string name="sort_menu_label">Sắp xếp danh sách</string>
+    <string name="sort_flip_direction">Đảo chiều sắp xếp</string>
+    <string name="server_reorder_action">Sắp xếp lại</string>
+    <string name="server_reorder_save">Lưu</string>
+    <string name="server_ping_one">Kiểm tra độ trễ</string>
+    <string name="server_search_reset">Xóa tìm kiếm</string>
+    <string name="sub_info_details">Thông tin đăng ký</string>
+    <string name="sub_refresh_now">Cập nhật đăng ký</string>
+    <string name="server_row_menu">Menu máy chủ</string>
+</resources>

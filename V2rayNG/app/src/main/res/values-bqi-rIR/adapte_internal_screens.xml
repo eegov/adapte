@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_enable_toggle">گُزینِش برنامه‌یا</string>
+    <string name="apps_mode_bypass">بی VPN</string>
+    <string name="apps_mode_proxy">وا VPN</string>
+    <string name="apps_changed_banner">لیست برنامه‌یا آلِشت وَست</string>
+    <string name="apps_empty_search">برنامه‌ای جُسته نَوید</string>
+    <string name="vpn_apply_now">اِعمال</string>
+    <string name="routing_changed_banner">قانون‌یا آلِشت وَست</string>
+    <string name="routing_everything_else">بقیه همه‌چیز</string>
+    <string name="routing_outbound_proxy">وا VPN</string>
+    <string name="routing_outbound_direct">مُستقیم</string>
+    <string name="routing_outbound_block">بستن</string>
+    <string name="routing_presets_title">دَسته‌یا آماده</string>
+    <string name="routing_rule_direction">کار</string>
+    <string name="routing_rule_domains">دامنه‌یا</string>
+    <string name="routing_rule_ips">آدرس‌یا IP</string>
+    <string name="routing_rule_ports">پورت‌یا</string>
+    <string name="routing_rule_network">شَبَکه</string>
+    <string name="routing_rule_protocols">پروتکل‌یا</string>
+    <string name="routing_rule_apps">برنامه‌یا</string>
+    <string name="routing_rule_locked_short">نگه داشتن</string>
+    <string name="routing_rule_delete">پاک کردن قانون</string>
+    <string name="routing_rule_custom_server">انتخاب سرور…</string>
+    <string name="routing_rule_any">هر کُدوم</string>
+    <string name="routing_network_any">هر کُدوم</string>
+    <string name="assets_update_files">به‌روزرسانی فایل‌یا</string>
+    <string name="assets_updating">به‌روزرسانی…</string>
+    <string name="assets_add_url">اِضافه وا لینک</string>
+    <string name="assets_choose_file">انتخاب فایل</string>
+    <string name="assets_scan_qr">اِسکن QR</string>
+    <string name="assets_source_title">منبع فایل‌یا جغرافیایی</string>
+    <string name="assets_delete_source">پاک کردن منبع</string>
+</resources>

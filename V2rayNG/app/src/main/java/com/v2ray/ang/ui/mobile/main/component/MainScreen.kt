@@ -1,19 +1,38 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -22,14 +41,17 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -37,10 +59,16 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.v2ray.ang.AngApplication
+import com.v2ray.ang.R
 import com.v2ray.ang.dto.TierStatus
+import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.ExitCountryStore
 import com.v2ray.ang.ui.mobile.compose.AppColors
+import com.v2ray.ang.ui.mobile.compose.AppMotion
+import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.LocalLiveColors
+import com.v2ray.ang.ui.mobile.compose.NotificationBottomInsetEffect
+import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.Themed
 import com.v2ray.ang.ui.mobile.compose.liveBackground
 import com.v2ray.ang.ui.mobile.main.AutoTierMode
@@ -49,6 +77,9 @@ import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.PlayerPhase
 import com.v2ray.ang.ui.mobile.main.PlayerState
 import com.v2ray.ang.ui.mobile.main.resolvePlayerState
+import com.v2ray.ang.ui.mobile.settings.AdapteSettingsScreen
+import com.v2ray.ang.ui.mobile.settings.AdapteSettingsState
+import com.v2ray.ang.ui.mobile.settings.SettingsExternalActions
 import com.v2ray.ang.ui.mobile.subscriptions.AdapteAddSheet
 import com.v2ray.ang.ui.mobile.subscriptions.AutoIntroSheet
 import com.v2ray.ang.ui.mobile.subscriptions.ManualCreateScreen
@@ -60,54 +91,94 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private const val TIER_POLL_MS = 2_000L
-private const val LIST_DELAY_MS = 300L
+private const val TRAFFIC_POLL_MS = 1_500L
 private const val SERVICE_ANSWER_MS = 700L
+private val CAPSULE_MAX_WIDTH = 480.dp
+
+/** Bottom navigation tabs of the mobile Adapté shell. */
+internal enum class MainTab { SERVERS, TRAFFIC, SETTINGS }
+
+internal fun shouldShowFloatingCapsule(tab: MainTab, phase: PlayerPhase): Boolean =
+    tab != MainTab.TRAFFIC && phase != PlayerPhase.NO_SERVERS && phase != PlayerPhase.LOADING
+
+internal fun shouldApplySettingsOnTabSwitch(current: MainTab, next: MainTab): Boolean =
+    current != next && current == MainTab.SETTINGS
+
+internal data class EmbeddedSettingsHost(
+    val stateProvider: () -> AdapteSettingsState,
+    val isLoading: Boolean,
+    val systemVpnSettingsAvailable: Boolean,
+    val external: SettingsExternalActions,
+    val onSettingsResumed: suspend () -> Unit,
+    val onApplyPendingChanges: () -> Unit,
+)
 
 @Composable
-fun MainScreen(
+internal fun MainScreen(
     mainViewModel: MainViewModel,
     onAction: (MainAction) -> Unit,
     onNavigate: (MainDestination) -> Unit,
+    settingsHost: EmbeddedSettingsHost? = null,
     showServersRequested: Boolean = false,
     onServersShown: () -> Unit = {},
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     var diagnostics by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
-    var showList by rememberSaveable { mutableStateOf(false) }
-    // The active server is shown once per app opening. The player has no list, so the first opened list does it.
-    var revealOnList by rememberSaveable { mutableStateOf(false) }
+    var selectedTabName by rememberSaveable { mutableStateOf(MainTab.SERVERS.name) }
+    val selectedTab = MainTab.entries.firstOrNull { it.name == selectedTabName } ?: MainTab.SERVERS
+    var revealOnServers by rememberSaveable { mutableStateOf(false) }
     val screens = rememberSaveableStateHolder()
     val activity = LocalActivity.current
     var started by remember { mutableStateOf(false) }
     val currentDiagnostics by rememberUpdatedState(diagnostics)
     val currentShowSearch by rememberUpdatedState(showSearch)
-    val currentShowList by rememberUpdatedState(showList)
+    val currentTab by rememberUpdatedState(selectedTab)
+    val currentSettingsHost by rememberUpdatedState(settingsHost)
+    val currentOnServersShown by rememberUpdatedState(onServersShown)
+
+    // Plain lambda reading live MutableState so Compose strong skipping never pins a stale tab.
+    val switchTab: (MainTab) -> Unit = { next ->
+        val current = MainTab.entries.firstOrNull { it.name == selectedTabName } ?: MainTab.SERVERS
+        if (next != current) {
+            if (shouldApplySettingsOnTabSwitch(current, next)) {
+                currentSettingsHost?.onApplyPendingChanges?.invoke()
+            }
+            selectedTabName = next.name
+            if (next == MainTab.SERVERS && revealOnServers) {
+                mainViewModel.onAppOpened()
+                revealOnServers = false
+            }
+        }
+    }
 
     LifecycleStartEffect(mainViewModel) {
         started = true
         val visible = !currentDiagnostics
         val fromBackground = (activity?.application as? AngApplication)?.consumeMainReveal() == true
-        if (visible && fromBackground && !(currentShowList && currentShowSearch)) {
+        if (visible && fromBackground && !(currentTab == MainTab.SERVERS && currentShowSearch)) {
             mainViewModel.onAppOpened()
-            revealOnList = !currentShowList
+            revealOnServers = currentTab != MainTab.SERVERS
         }
         mainViewModel.setMainVisible(visible)
         onStopOrDispose {
             started = false
-            if (activity?.isChangingConfigurations != true) mainViewModel.setMainVisible(false)
+            if (activity?.isChangingConfigurations != true) {
+                if (currentTab == MainTab.SETTINGS) {
+                    currentSettingsHost?.onApplyPendingChanges?.invoke()
+                }
+                mainViewModel.setMainVisible(false)
+            }
         }
     }
+
     LaunchedEffect(showServersRequested) {
         if (!showServersRequested) return@LaunchedEffect
         diagnostics = false
-        if (!showList) {
-            showList = true
-            if (revealOnList) mainViewModel.onAppOpened()
-            revealOnList = false
-        }
-        onServersShown()
+        switchTab(MainTab.SERVERS)
+        currentOnServersShown()
     }
+
     LaunchedEffect(diagnostics) {
         if (started) mainViewModel.setMainVisible(!diagnostics)
     }
@@ -120,17 +191,14 @@ fun MainScreen(
             MainScreenContent(
                 mainViewModel = mainViewModel,
                 uiState = uiState,
-                showList = showList,
-                onShowListChange = { show ->
-                    showList = show
-                    if (show && revealOnList) mainViewModel.onAppOpened()
-                    revealOnList = false
-                },
+                selectedTab = selectedTab,
+                onSelectTab = switchTab,
                 showSearch = showSearch,
                 onShowSearchChange = { showSearch = it },
                 onDiagnostics = { diagnostics = true },
                 onAction = onAction,
                 onNavigate = onNavigate,
+                settingsHost = settingsHost,
             )
         }
     }
@@ -140,17 +208,20 @@ fun MainScreen(
 private fun MainScreenContent(
     mainViewModel: MainViewModel,
     uiState: MainUiState,
-    showList: Boolean,
-    onShowListChange: (Boolean) -> Unit,
+    selectedTab: MainTab,
+    onSelectTab: (MainTab) -> Unit,
     showSearch: Boolean,
     onShowSearchChange: (Boolean) -> Unit,
     onDiagnostics: () -> Unit,
     onAction: (MainAction) -> Unit,
     onNavigate: (MainDestination) -> Unit,
+    settingsHost: EmbeddedSettingsHost?,
 ) {
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
+    val traffic by mainViewModel.trafficStats.collectAsStateWithLifecycle()
     val active = uiState.activeProfile
     val lifecycle = LocalLifecycleOwner.current
+
     LaunchedEffect(lifecycle, active?.guid) {
         if (active == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -161,37 +232,54 @@ private fun MainScreenContent(
             }
         }
     }
-    val player = rememberPlayerState(mainViewModel, uiState)
-    val hintAllowed = !showList && (player.phase == PlayerPhase.OFF || player.phase == PlayerPhase.CONNECTED)
-    val hint = rememberModeHint(player.mode.takeIf { hintAllowed })
 
-    val sheet = rememberListSheetState(showList)
-    LaunchedEffect(showList) { sheet.follow(showList) }
-    val setList: (Boolean) -> Unit = { open ->
-        if (!open && showSearch) {
-            onAction(MainAction.Search(""))
-            onShowSearchChange(false)
+    LaunchedEffect(lifecycle, uiState.isRunning) {
+        if (!uiState.isRunning) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                mainViewModel.requestTrafficStats()
+                delay(TRAFFIC_POLL_MS)
+            }
         }
-        if (open != showList) onShowListChange(open)
     }
-    // The gesture outlives many recompositions, so it must not keep the first version of this.
-    val latestSetList by rememberUpdatedState(setList)
-    val flight = rememberModeFlight(player.mode, player.name, enabled = !showList && !sheet.cover.isEmpty)
-    // Composing the list takes long, so it is ready before the first tap but after the first frames.
-    var listWanted by remember { mutableStateOf(showList) }
-    LaunchedEffect(uiState.serversVersion > 0) {
-        if (uiState.serversVersion == 0L || listWanted) return@LaunchedEffect
-        delay(LIST_DELAY_MS)
-        listWanted = true
+
+    LaunchedEffect(lifecycle, selectedTab, settingsHost) {
+        if (selectedTab != MainTab.SETTINGS || settingsHost == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            settingsHost.onSettingsResumed()
+        }
     }
+
+    val player = rememberPlayerState(
+        mainViewModel = mainViewModel,
+        uiState = uiState,
+        pollHistoryAlways = selectedTab == MainTab.TRAFFIC,
+    )
+    val capsuleVisible = shouldShowFloatingCapsule(selectedTab, player.phase)
+    var capsuleHeightPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val capsuleBottomPadding = if (capsuleVisible) {
+        with(density) { capsuleHeightPx.toDp() }.coerceAtLeast(76.dp)
+    } else {
+        0.dp
+    }
+
     val scope = rememberCoroutineScope()
-    val screens = rememberSaveableStateHolder()
+    val tabStates = rememberSaveableStateHolder()
     var cardGuid by rememberSaveable { mutableStateOf<String?>(null) }
+    var shareTarget by remember { mutableStateOf<Pair<String, ProfileItem>?>(null) }
+    var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
+        mutableStateOf<ServerDeleteTarget?>(null)
+    }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var showManualCreate by rememberSaveable { mutableStateOf(false) }
     val stringListSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
     var autoIntroIds by rememberSaveable(stateSaver = stringListSaver) { mutableStateOf<List<String>>(emptyList()) }
     var autoIntroNames by rememberSaveable(stateSaver = stringListSaver) { mutableStateOf<List<String>>(emptyList()) }
+
+    BackHandler(enabled = selectedTab != MainTab.SERVERS) {
+        onSelectTab(MainTab.SERVERS)
+    }
 
     val handleAction: (MainAction) -> Unit = { action ->
         if (action == MainAction.RequestEnableAutoTiers) {
@@ -226,17 +314,19 @@ private fun MainScreenContent(
         return
     }
 
-    if (showAdd) Themed {
-        AdapteAddSheet(
-            onPasteClipboard = { onAction(MainAction.ImportClipboard) },
-            onScanQr = { onAction(MainAction.ImportQRcode) },
-            onChooseFile = { onAction(MainAction.ImportConfigLocal) },
-            onCreateManually = { showManualCreate = true },
-            onDismiss = { showAdd = false },
-        )
-    }
-    if (autoIntroIds.isNotEmpty() && autoIntroNames.isNotEmpty()) {
-        Themed {
+    NotificationBottomInsetEffect(if (capsuleVisible) 88.dp + capsuleBottomPadding else 88.dp)
+
+    Themed {
+        if (showAdd) {
+            AdapteAddSheet(
+                onPasteClipboard = { onAction(MainAction.ImportClipboard) },
+                onScanQr = { onAction(MainAction.ImportQRcode) },
+                onChooseFile = { onAction(MainAction.ImportConfigLocal) },
+                onCreateManually = { showManualCreate = true },
+                onDismiss = { showAdd = false },
+            )
+        }
+        if (autoIntroIds.isNotEmpty() && autoIntroNames.isNotEmpty()) {
             AutoIntroSheet(
                 proposedGroupIds = autoIntroIds,
                 proposedGroupNames = autoIntroNames,
@@ -248,15 +338,57 @@ private fun MainScreenContent(
                 },
             )
         }
+        cardGuid?.let { guid ->
+            ServerCardSheet(
+                guid = guid,
+                uiState = uiState,
+                onDismiss = { cardGuid = null },
+                onAction = handleAction,
+                onShare = { profile -> shareTarget = guid to profile },
+                onRemove = { name ->
+                    if (uiState.confirmRemove && guid != uiState.selectedGuid) {
+                        showRemoveConfirm = ServerDeleteTarget(guid, name)
+                    } else {
+                        handleAction(MainAction.RemoveServer(guid))
+                    }
+                },
+            )
+        }
+        shareTarget?.let { (guid, profile) ->
+            ShareMethodDialog(
+                guid = guid,
+                profile = profile,
+                more = false,
+                onDismiss = { shareTarget = null },
+                onAction = handleAction,
+                onRemove = { _, _ -> },
+            )
+        }
+        showRemoveConfirm?.let { target ->
+            DeleteConfirmDialog(
+                message = stringResource(R.string.confirm_delete_profile),
+                itemName = target.profileName,
+                onConfirm = {
+                    showRemoveConfirm = null
+                    handleAction(MainAction.RemoveServer(target.guid))
+                },
+                onDismiss = { showRemoveConfirm = null },
+            )
+        }
+        uiState.shareQRCodeBitmap?.let {
+            QRCodeDialog(bitmap = it, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
+        }
     }
 
     val colors = LocalLiveColors.current
+    val capsuleServerKey = uiState.activeProfile?.guid ?: uiState.selectedGuid.orEmpty()
+
     CompositionLocalProvider(
         LocalTextStyle provides LocalTextStyle.current.copy(letterSpacing = 0.sp),
-        LocalContentColor provides MaterialTheme.colorScheme.onSurface
+        LocalContentColor provides MaterialTheme.colorScheme.onSurface,
     ) {
-        Box(
-            Modifier
+        Column(
+            modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(mainViewModel) {
                     awaitEachGesture {
@@ -264,78 +396,166 @@ private fun MainScreenContent(
                         mainViewModel.cancelPendingLocate()
                     }
                 }
-                .liveBackground(colors) { surface }
-                .sheetRoot(sheet)
-                .sheetDrag(sheet, enabled = listWanted, onReleased = { latestSetList(it) })
+                .liveBackground(colors) { surface },
         ) {
-            PlayerScreen(
-                state = player,
-                hint = hint,
-                isLoading = isLoading,
-                onAction = handleAction,
-                onMenu = { onNavigate(MainDestination.Settings) },
-                onAdd = { showAdd = true },
-                onOpenList = { setList(true) },
-                modifier = Modifier.placedWhen { sheet.playerShown },
-                onServerCard = uiState.playerServer(player.phase)?.let { guid -> { cardGuid = guid } },
-                sheet = sheet,
-                flight = flight
-            )
-            if (listWanted || showList) screens.SaveableStateProvider("list") {
-                ServerListScreen(
-                    mainViewModel = mainViewModel,
-                    uiState = uiState,
-                    player = player,
-                    isLoading = isLoading,
-                    open = showList,
-                    sheet = sheet,
-                    showSearch = showSearch,
-                    onShowSearchChange = onShowSearchChange,
-                    onAdd = { showAdd = true },
-                    onClose = { setList(false) },
-                    onDiagnostics = onDiagnostics,
-                    onAction = handleAction,
-                    cardGuid = cardGuid,
-                    onCardChange = { cardGuid = it },
-                    modifier = Modifier.placedWhen { sheet.listShown }
+            Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                AnimatedContent(
+                    targetState = selectedTab,
+                    transitionSpec = {
+                        (fadeIn(AppMotion.defaultEffectsSpec()) +
+                            scaleIn(initialScale = 0.96f, animationSpec = AppMotion.defaultSpatialSpec()))
+                            .togetherWith(
+                                fadeOut(AppMotion.fastEffectsSpec()) +
+                                    scaleOut(targetScale = 0.96f, animationSpec = AppMotion.fastSpatialSpec())
+                            )
+                    },
+                    label = "MainTabTransition",
+                ) { tab ->
+                    tabStates.SaveableStateProvider(tab.name) {
+                        when (tab) {
+                            MainTab.SERVERS -> {
+                                ServerListScreen(
+                                    mainViewModel = mainViewModel,
+                                    uiState = uiState,
+                                    player = player,
+                                    isLoading = isLoading,
+                                    open = selectedTab == MainTab.SERVERS,
+                                    showSearch = showSearch,
+                                    onShowSearchChange = onShowSearchChange,
+                                    onAdd = { showAdd = true },
+                                    onAction = handleAction,
+                                    cardOpen = cardGuid != null || shareTarget != null || showRemoveConfirm != null,
+                                    onServerCard = { cardGuid = it },
+                                    bottomContentPadding = capsuleBottomPadding,
+                                )
+                            }
+
+                            MainTab.TRAFFIC -> {
+                                Themed {
+                                    TrafficTabScreen(
+                                        mainViewModel = mainViewModel,
+                                        uiState = uiState,
+                                        state = player,
+                                        traffic = traffic,
+                                        isLoading = isLoading,
+                                        onAction = handleAction,
+                                        onAdd = { showAdd = true },
+                                        onChooseServer = { onSelectTab(MainTab.SERVERS) },
+                                        onOpenDiagnostics = onDiagnostics,
+                                        onServerCard = uiState.playerServer(player.phase)?.let { guid -> { cardGuid = guid } },
+                                    )
+                                }
+                            }
+
+                            MainTab.SETTINGS -> {
+                                if (settingsHost != null) {
+                                    val settingsState = remember(settingsHost) { settingsHost.stateProvider() }
+                                    Themed {
+                                        AdapteSettingsScreen(
+                                            state = settingsState,
+                                            isLoading = settingsHost.isLoading,
+                                            systemVpnSettingsAvailable = settingsHost.systemVpnSettingsAvailable,
+                                            external = settingsHost.external,
+                                            onClose = { onSelectTab(MainTab.SERVERS) },
+                                            onApplyPendingChanges = settingsHost.onApplyPendingChanges,
+                                            embedded = true,
+                                            bottomPadding = capsuleBottomPadding,
+                                        )
+                                    }
+                                } else {
+                                    LaunchedEffect(Unit) { onNavigate(MainDestination.Settings) }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = capsuleVisible,
+                    enter = fadeIn(AppMotion.defaultEffectsSpec()) + slideInVertically(AppMotion.fastSpatialSpec()) { it / 2 },
+                    exit = fadeOut(AppMotion.fastEffectsSpec()) + slideOutVertically(AppMotion.fastSpatialSpec()) { it / 2 },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .onSizeChanged { capsuleHeightPx = it.height }
+                        .widthIn(max = CAPSULE_MAX_WIDTH)
+                        .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                ) {
+                    Themed {
+                        FloatingConnectionCapsule(
+                            state = player,
+                            traffic = traffic,
+                            serverKey = capsuleServerKey,
+                            onAction = handleAction,
+                            onOpenTraffic = { onSelectTab(MainTab.TRAFFIC) },
+                            onLocateServer = {
+                                onShowSearchChange(false)
+                                onSelectTab(MainTab.SERVERS)
+                                handleAction(MainAction.LocateSelectedServer)
+                            },
+                            onChooseServer = { onSelectTab(MainTab.SERVERS) },
+                        )
+                    }
+                }
+            }
+
+            Themed {
+                MainBottomNavigationBar(
+                    selectedTab = selectedTab,
+                    onSelectTab = onSelectTab,
                 )
             }
-            // Both move in root coordinates, which start at the left in every language.
-            FlyingCover(player, sheet, flight, Modifier.align(AbsoluteAlignment.TopLeft))
-            ModeBadge(flight, sheet, Modifier.align(AbsoluteAlignment.TopLeft))
         }
     }
 }
 
-/** The flag of the main screen on its way to the flag of the capsule. Lies above both and never takes touches. */
 @Composable
-private fun FlyingCover(player: PlayerState, sheet: ListSheetState, flight: ModeFlight, modifier: Modifier) {
-    if (sheet.cover.isEmpty) return
-    val side = with(LocalDensity.current) { sheet.cover.width.toDp() }
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    FlagCover(
-        name = player.name,
-        phase = player.phase,
-        pinned = player.mode.isPinned,
-        visible = sheet.coverShown,
-        atRest = sheet.atPlayer,
-        round = { sheet.fold },
-        flagCode = player.flagCode,
-        modifier = modifier
-            .placedWhen { sheet.coverShown }
-            .size(side)
-            .graphicsLayer {
-                val place = sheet.flagPlace(CAPSULE_FLAG_INSET.toPx(), CAPSULE_FLAG_FACE.toPx(), rtl)
-                translationX = place.center.x - size.width / 2
-                translationY = place.center.y - size.height / 2
-                val zoom = place.width / sheet.cover.width * flight.coverScale
-                scaleX = zoom
-                scaleY = zoom
-                rotationZ = flight.coverTurn
-                // Hands over to the exact flag of the capsule.
-                alpha = sheet.coverAlpha
-            }
+private fun MainBottomNavigationBar(
+    selectedTab: MainTab,
+    onSelectTab: (MainTab) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val itemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = scheme.onSecondaryContainer,
+        selectedTextColor = scheme.primary,
+        indicatorColor = scheme.secondaryContainer,
+        unselectedIconColor = scheme.onSurfaceVariant,
+        unselectedTextColor = scheme.onSurfaceVariant,
     )
+    NavigationBar(
+        containerColor = scheme.surface,
+        tonalElevation = 0.dp,
+        windowInsets = WindowInsets.navigationBars,
+    ) {
+        MainTab.entries.forEach { tab ->
+            val selected = tab == selectedTab
+            val (iconRes, labelRes) = when (tab) {
+                MainTab.SERVERS -> R.drawable.ic_nav_servers_24dp to R.string.player_servers
+                MainTab.TRAFFIC -> R.drawable.ic_nav_traffic_24dp to R.string.nav_traffic
+                MainTab.SETTINGS -> R.drawable.ic_tune_24dp to R.string.title_settings
+            }
+            val label = stringResource(labelRes)
+            NavigationBarItem(
+                selected = selected,
+                onClick = { onSelectTab(tab) },
+                icon = {
+                    Icon(
+                        painter = painterResource(iconRes),
+                        contentDescription = null,
+                    )
+                },
+                label = {
+                    Text(
+                        text = label,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                colors = itemColors,
+            )
+        }
+    }
 }
 
 /**
@@ -371,7 +591,11 @@ private fun ServerColors(mainViewModel: MainViewModel) {
 }
 
 @Composable
-private fun rememberPlayerState(mainViewModel: MainViewModel, uiState: MainUiState): PlayerState {
+private fun rememberPlayerState(
+    mainViewModel: MainViewModel,
+    uiState: MainUiState,
+    pollHistoryAlways: Boolean = false,
+): PlayerState {
     val mode by mainViewModel.autoTierMode.collectAsStateWithLifecycle()
     val canReplacePinned by mainViewModel.canReplacePinned.collectAsStateWithLifecycle()
     val profile by mainViewModel.playerProfile.collectAsStateWithLifecycle()
@@ -379,7 +603,7 @@ private fun rememberPlayerState(mainViewModel: MainViewModel, uiState: MainUiSta
         // Version zero means that the groups were not read yet.
         if (uiState.serversVersion > 0) mainViewModel.loadPlayerProfile(uiState.selectedGuid)
     }
-    val tier = rememberTierStatus(mainViewModel, uiState.isRunning, mode)
+    val tier = rememberTierStatus(mainViewModel, uiState.isRunning, mode, pollHistoryAlways)
     return remember(uiState, profile, mode, tier, canReplacePinned) {
         resolvePlayerState(uiState, profile, mode, tier, canReplacePinned)
     }
@@ -387,11 +611,16 @@ private fun rememberPlayerState(mainViewModel: MainViewModel, uiState: MainUiSta
 
 /** Asks the daemon what failover is doing. A reply kept from an earlier visit says nothing about now. */
 @Composable
-private fun rememberTierStatus(mainViewModel: MainViewModel, running: Boolean, mode: AutoTierMode?): TierStatus? {
+private fun rememberTierStatus(
+    mainViewModel: MainViewModel,
+    running: Boolean,
+    mode: AutoTierMode?,
+    pollHistoryAlways: Boolean = false,
+): TierStatus? {
     val state by mainViewModel.tierState.collectAsStateWithLifecycle()
     var visitStartedAt by remember { mutableStateOf<Long?>(null) }
     val lifecycle = LocalLifecycleOwner.current
-    val poll = running && (mode == AutoTierMode.AUTO || mode == AutoTierMode.PINNED)
+    val poll = running && (pollHistoryAlways || mode == AutoTierMode.AUTO || mode == AutoTierMode.PINNED)
     LaunchedEffect(lifecycle, poll) {
         if (!poll) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

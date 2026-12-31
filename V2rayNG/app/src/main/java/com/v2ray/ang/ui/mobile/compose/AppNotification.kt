@@ -31,8 +31,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -114,7 +119,21 @@ fun AppNotificationBridge() {
 private val NotificationTopOffset = 64.dp
 
 // Bottom offset (80.dp) to elevate card above navigation bar and bottom action bars
-private val NotificationBottomOffset = 80.dp
+internal val DefaultNotificationBottomOffset = 80.dp
+
+/** Extra bottom inset shared between screens and the sibling [AppNotificationBridge] inside [AppTheme]. */
+internal val LocalNotificationBottomOffset = compositionLocalOf<MutableState<Dp>> {
+    mutableStateOf(DefaultNotificationBottomOffset)
+}
+
+@Composable
+internal fun NotificationBottomInsetEffect(offset: Dp) {
+    val state = LocalNotificationBottomOffset.current
+    SideEffect { state.value = offset }
+    DisposableEffect(state) {
+        onDispose { state.value = DefaultNotificationBottomOffset }
+    }
+}
 
 private class NotificationColors(
     val container: Color,
@@ -173,9 +192,10 @@ fun AppNotificationHost(
             InternalNotificationPosition.BOTTOM -> Alignment.BottomCenter
         }
 
+        val bottomOffset = LocalNotificationBottomOffset.current.value
         val containerPadding = when (targetPosition) {
             InternalNotificationPosition.TOP -> Modifier.padding(top = NotificationTopOffset + statusBarHeight)
-            InternalNotificationPosition.BOTTOM -> Modifier.padding(bottom = NotificationBottomOffset + navigationBarHeight)
+            InternalNotificationPosition.BOTTOM -> Modifier.padding(bottom = bottomOffset + navigationBarHeight)
             InternalNotificationPosition.CENTER -> Modifier.padding(horizontal = 16.dp)
         }
 
@@ -206,15 +226,16 @@ fun AppNotificationHost(
                         modifier = Modifier
                             .fillMaxWidth(0.92f)
                             .widthIn(max = 420.dp)
-                            .heightIn(max = maxNotificationCardHeight)
-                            .clickable { onDismiss() },
+                            .heightIn(max = maxNotificationCardHeight),
                         shape = RoundedCornerShape(20.dp),
                         color = colors.container,
                         contentColor = colors.content,
                         shadowElevation = 6.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .clickable { onDismiss() }
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.Top
                         ) {
                             Box(

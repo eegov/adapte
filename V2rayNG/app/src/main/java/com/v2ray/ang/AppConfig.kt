@@ -218,6 +218,8 @@ object AppConfig {
     const val MSG_TIER_HISTORY = 90
     const val MSG_TIER_PAUSE = 91
     const val MSG_EXIT_COUNTRY_UPDATED = 92
+    const val MSG_TRAFFIC_STATS = 93
+    const val MSG_SPEED_SETTING_CHANGED = 94
 
     /** Notification channel IDs and names. */
     // Use a new ID because Android does not let an app raise an existing channel's importance.

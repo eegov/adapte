@@ -40,22 +40,22 @@ class UrlSchemeViewModel(application: Application) : BaseViewModel(application) 
                 return@launch
             }
 
-            val imported = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 val decoded = try {
                     URLDecoder.decode(text, "UTF-8")
                 } catch (e: IllegalArgumentException) {
                     LogUtil.e(AppConfig.TAG, "Malformed encoding in external import", e)
-                    return@withContext false
+                    return@withContext AngConfigManager.BatchImport(0, 0)
                 }
                 val fragment = uri?.fragment.takeIf { source.action == Intent.ACTION_VIEW }
                 val config = if (!fragment.isNullOrEmpty() && Uri.parse(decoded).fragment.isNullOrEmpty()) {
                     "$decoded#$fragment"
                 } else decoded
-                val (profiles, subscriptions) = AngConfigManager.importBatchConfig(config, "", false)
-                profiles > 0 || subscriptions > 0
+                AngConfigManager.importBatchWithStatus(config, "", false)
             }
-            toast(if (imported) R.string.import_subscription_success else R.string.import_subscription_failure)
-            _viewModelEvent.send(UrlSchemeViewModelEvent.ImportFinished(imported))
+            if (result.update.failureCount > 0) showBatchImportResult(result)
+            else toast(if (result.saved) R.string.import_subscription_success else R.string.import_subscription_failure)
+            _viewModelEvent.send(UrlSchemeViewModelEvent.ImportFinished(result.saved))
         }
     }
 }

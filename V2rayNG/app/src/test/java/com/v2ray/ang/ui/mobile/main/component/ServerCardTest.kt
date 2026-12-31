@@ -50,6 +50,7 @@ class ServerCardTest {
     @Test
     fun mainScreenOpensTheRunningServer() {
         assertEquals("running", switched.playerServer(PlayerPhase.CONNECTED))
+        assertEquals("chosen", switched.copy(isConnecting = true).playerServer(PlayerPhase.CONNECTING))
         assertEquals("chosen", MainUiState(selectedGuid = "chosen").playerServer(PlayerPhase.OFF))
         assertNull(MainUiState(isRunning = true, selectedGuid = "chosen").playerServer(PlayerPhase.CONNECTED))
         assertNull(

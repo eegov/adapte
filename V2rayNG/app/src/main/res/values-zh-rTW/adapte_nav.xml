@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_traffic">流量</string>
+    <string name="capsule_open_traffic">開啟流量分頁</string>
+    <string name="traffic_session_total">本次連線：%1$s</string>
+    <string name="traffic_speed_unavailable">無法顯示速率</string>
+    <string name="traffic_turn_on_hint">開啟 VPN 以查看 Proxy 與 Direct。</string>
+    <string name="traffic_searching_hint">正在尋找可用伺服器</string>
+    <string name="traffic_no_data">無資料傳輸</string>
+    <string name="traffic_no_data_hint">點擊尋找替代或選擇其他伺服器。</string>
+    <string name="traffic_proxy_session">本次連線 Proxy</string>
+    <string name="traffic_direct_session">本次連線 Direct</string>
+    <string name="traffic_download">下載</string>
+    <string name="traffic_upload">上傳</string>
+    <string name="traffic_total">總計</string>
+    <string name="traffic_direct_note">統計依 Xray 路由規則處理的直連流量。排除於 VPN 外的應用程式不經過 Xray，不計入此處。</string>
+    <string name="traffic_events_section">事件</string>
+    <string name="traffic_events_empty">尚無自動切換紀錄</string>
+    <string name="traffic_journal">日誌</string>
+</resources>

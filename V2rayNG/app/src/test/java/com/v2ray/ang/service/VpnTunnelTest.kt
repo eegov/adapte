@@ -90,6 +90,17 @@ class VpnTunnelTest {
     }
 
     @Test
+    fun `Android cannot advertise an authenticated listener even when requested`() {
+        for (flags in 0..7) {
+            assertEquals(flags == 3, VpnTunnel.allowHttpProxy(flags and 1 != 0, flags and 2 != 0, flags and 4 != 0))
+        }
+        val httpOnly = original.copy(hev = null, socks = null)
+        val config = """{"inbounds":[{"protocol":"tun"},{"protocol":"socks","port":32451,
+            "settings":{"auth":"password"}}]}"""
+        assertEquals("HTTP proxy requires authentication", httpOnly.coreMismatch(config))
+    }
+
+    @Test
     fun `HTTP proxy requires a configured or forced local listener`() {
         for (flags in 0..15) {
             val listener = SettingsManager.needsLocalProxy(

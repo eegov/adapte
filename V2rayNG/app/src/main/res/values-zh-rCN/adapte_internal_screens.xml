@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_enable_toggle">选择应用</string>
+    <string name="apps_mode_bypass">绕过 VPN</string>
+    <string name="apps_mode_proxy">通过 VPN</string>
+    <string name="apps_changed_banner">应用列表已更改</string>
+    <string name="apps_empty_search">未找到匹配应用</string>
+    <string name="vpn_apply_now">应用</string>
+    <string name="routing_changed_banner">规则已更改</string>
+    <string name="routing_everything_else">其他所有流量</string>
+    <string name="routing_outbound_proxy">通过 VPN</string>
+    <string name="routing_outbound_direct">直连</string>
+    <string name="routing_outbound_block">阻止</string>
+    <string name="routing_presets_title">预设规则</string>
+    <string name="routing_rule_direction">操作</string>
+    <string name="routing_rule_domains">域名</string>
+    <string name="routing_rule_ips">IP 地址</string>
+    <string name="routing_rule_ports">端口</string>
+    <string name="routing_rule_network">网络</string>
+    <string name="routing_rule_protocols">协议</string>
+    <string name="routing_rule_apps">应用</string>
+    <string name="routing_rule_locked_short">导入时保留</string>
+    <string name="routing_rule_delete">删除规则</string>
+    <string name="routing_rule_custom_server">选择服务器…</string>
+    <string name="routing_rule_any">任意</string>
+    <string name="routing_network_any">任意</string>
+    <string name="assets_update_files">更新文件</string>
+    <string name="assets_updating">正在更新…</string>
+    <string name="assets_add_url">通过链接添加</string>
+    <string name="assets_choose_file">选择文件</string>
+    <string name="assets_scan_qr">扫描二维码</string>
+    <string name="assets_source_title">地理文件源</string>
+    <string name="assets_delete_source">删除源</string>
+</resources>

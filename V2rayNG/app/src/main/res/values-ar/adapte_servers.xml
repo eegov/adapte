@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_default">افتراضي</string>
+    <string name="sort_name">بالاسم</string>
+    <string name="sort_country">بالبلد</string>
+    <string name="sort_menu_label">فرز القائمة</string>
+    <string name="sort_flip_direction">عكس ترتيب الفرز</string>
+    <string name="server_reorder_action">إعادة الترتيب</string>
+    <string name="server_reorder_save">حفظ</string>
+    <string name="server_ping_one">فحص زمن الاستجابة</string>
+    <string name="server_search_reset">إعادة ضبط البحث</string>
+    <string name="sub_info_details">معلومات الاشتراك</string>
+    <string name="sub_refresh_now">تحديث الاشتراك</string>
+    <string name="server_row_menu">قائمة الخادم</string>
+</resources>

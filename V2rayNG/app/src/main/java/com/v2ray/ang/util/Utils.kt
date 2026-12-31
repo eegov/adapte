@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
+import android.os.PersistableBundle
 import android.provider.Settings
 import android.util.Base64
 import android.util.Patterns
@@ -72,6 +73,12 @@ object Utils {
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to set clipboard content", e)
         }
+    }
+
+    internal fun setSensitiveClipboard(context: Context, content: String, label: String? = null) {
+        val clip = ClipData.newPlainText(label, content)
+        clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        checkNotNull(context.getSystemService(ClipboardManager::class.java)).setPrimaryClip(clip)
     }
 
     /**

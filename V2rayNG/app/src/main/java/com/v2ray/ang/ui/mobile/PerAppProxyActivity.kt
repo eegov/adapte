@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.AppInfo
+import com.v2ray.ang.ui.mobile.apps.AdaptePerAppProxyScreen
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppDivider
 import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
@@ -48,6 +49,8 @@ import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
+import com.v2ray.ang.ui.mobile.compose.applyPendingVpnRestart
+import com.v2ray.ang.ui.mobile.compose.rememberCanApplyVpnRestart
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.PerAppProxyViewModel
 
@@ -76,16 +79,26 @@ class PerAppProxyActivity : BaseComponentActivity() {
         val perAppProxyEnabled by viewModel.perAppProxyEnabled.collectAsStateWithLifecycle()
         val bypassApps by viewModel.bypassApps.collectAsStateWithLifecycle()
         val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+        val hasPendingChanges by viewModel.hasPendingChanges.collectAsStateWithLifecycle()
+        val canApplyRestart = rememberCanApplyVpnRestart()
 
-        PerAppProxyScreen(
+        AdaptePerAppProxyScreen(
             apps = apps,
             isLoading = isLoading,
             blacklist = blacklist,
             perAppProxyEnabled = perAppProxyEnabled,
             bypassApps = bypassApps,
             searchQuery = searchQuery,
+            showApplyBanner = hasPendingChanges && canApplyRestart,
             onBackClick = { finish() },
-            onPerAppProxyChanged = { viewModel.setPerAppProxyEnabled(it) },
+            onApplyRestart = {
+                val generation = viewModel.beginApply()
+                applyPendingVpnRestart(this) { viewModel.clearPendingChangesIfUnchanged(generation) }
+            },
+            onPerAppProxyChanged = { enabled ->
+                if (!enabled) viewModel.filterApps("")
+                viewModel.setPerAppProxyEnabled(enabled)
+            },
             onBypassAppsChanged = { viewModel.setBypassAppsEnabled(it) },
             onToggleApp = { viewModel.toggle(it) },
             onSearch = { viewModel.filterApps(it) },
@@ -93,7 +106,7 @@ class PerAppProxyActivity : BaseComponentActivity() {
             onInvertSelection = { viewModel.invertSelection() },
             onSelectProxyAuto = { viewModel.selectProxyAppAuto() },
             onImportProxyApp = { viewModel.importProxyApp() },
-            onExportProxyApp = { viewModel.exportProxyApp() }
+            onExportProxyApp = { viewModel.exportProxyApp() },
         )
     }
 }

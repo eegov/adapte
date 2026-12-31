@@ -14,6 +14,7 @@ import com.v2ray.ang.dto.entities.RulesetItem
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.handler.AutoTierSettings
+import com.v2ray.ang.handler.LocalProxyCredentials
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MmkvTestStorage
 import com.v2ray.ang.service.AutoTierEngine
@@ -84,6 +85,31 @@ class PrimaryOutboundTest {
         assertEquals(speedtest, config.inbounds.isEmpty())
         assertEquals(speedtest, config.routing.rules.isEmpty())
         check(config)
+    }
+
+    @Test
+    fun localAndSharedHevListenersKeepTheGeneratedAccount() {
+        LocalProxyCredentials.initialize()
+        val saved = requireNotNull(LocalProxyCredentials.current())
+        MmkvManager.encodeSettings(AppConfig.PREF_ENABLE_LOCAL_PROXY, false)
+        MmkvManager.encodeSettings(AppConfig.PREF_USE_HEV_TUNNEL, true)
+        for (sharing in listOf(false, true)) {
+            MmkvManager.encodeSettings(AppConfig.PREF_PROXY_SHARING, sharing)
+            build(server) { result, speedtest ->
+                assertTrue(result.status, result.errorMessage)
+                if (speedtest) {
+                    assertFalse(result.content.contains(saved.password))
+                    return@build
+                }
+                val config = requireNotNull(JsonUtil.fromJson(result.content, V2rayConfig::class.java))
+                val listener = config.inbounds.single { it.protocol == "socks" }
+                assertEquals(!sharing, listener.listen == AppConfig.LOOPBACK)
+                assertEquals(AppConfig.PORT_SOCKS.toInt(), SubscriptionListener.port(result.content))
+                assertEquals("password", listener.settings?.auth)
+                val account = requireNotNull(listener.settings?.accounts).single()
+                assertTrue(saved.username == account.user && saved.password == account.pass)
+            }
+        }
     }
 
     @Test

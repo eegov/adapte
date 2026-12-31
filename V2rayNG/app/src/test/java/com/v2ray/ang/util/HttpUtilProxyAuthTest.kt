@@ -1,12 +1,22 @@
 package com.v2ray.ang.util
 
+import com.v2ray.ang.dto.entities.SubscriptionCache
+import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.LocalProxyCredentials
+import com.v2ray.ang.handler.MmkvTestStorage
+import com.v2ray.ang.handler.SubscriptionDownload
+import com.v2ray.ang.service.runSubscriptionUpdateBatch
+import com.v2ray.ang.vm.runManualSubscriptionUpdate
+import kotlinx.coroutines.runBlocking
 import okhttp3.Credentials
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -54,6 +64,87 @@ class HttpUtilProxyAuthTest {
         val field = LogUtil::class.java.getDeclaredField("cachedMinPriority")
         field.isAccessible = true
         field.setInt(LogUtil, previousLogPriority)
+    }
+
+    @Test
+    fun `subscription CONNECT uses the proxy once and a rotated password cannot trigger a system retry`() {
+        MmkvTestStorage.resetAndBind()
+        val original = LocalProxyCredentials("fixture", "saved")
+        val auth = Credentials.basic(original.username, original.password)
+        assertTrue(LocalProxyCredentials.update(original))
+        withLocalTlsTrust { ssl ->
+            HttpsTargetServer(ssl, "subscription").use { target ->
+                val url = "https://127.0.0.1:${target.port}/sub"
+                val sub = SubscriptionItem(url = url)
+                LocalProxyFixture(auth).use { proxy ->
+                    assertEquals("subscription", SubscriptionDownload.fetch(url, sub, proxy.port)?.content)
+                    assertEquals(listOf(auth), proxy.connectAuthHeaders.toList())
+                    assertTrue(target.receivedHeaders.single().none { it.first.equals("Proxy-Authorization", true) })
+                    assertTrue(LocalProxyCredentials.update(LocalProxyCredentials("fixture", "rotated")))
+                    assertRejectedUpdates(sub, proxy.port)
+                    assertEquals(3, proxy.connectAuthHeaders.size)
+                    assertEquals(1, target.receivedHeaders.size)
+                }
+                assertEquals("subscription", SubscriptionDownload.fetch(url, sub, 0)?.content)
+                assertEquals(2, target.receivedHeaders.size)
+                assertTrue(target.receivedHeaders.last().none { it.first.equals("Proxy-Authorization", true) })
+            }
+        }
+    }
+
+    private fun assertRejectedUpdates(sub: SubscriptionItem, port: Int) = runBlocking {
+        val group = SubscriptionCache("test", sub)
+        val result = runManualSubscriptionUpdate("test", { listOf(group) }, {
+            AngConfigManager.fetchSubscription(it, sub.url, port)
+        }) { _, _ -> error("Rejected manual update") }
+        assertEquals(1, result.failureCount)
+        val batch = AngConfigManager.BatchImport(0, 1, result)
+        assertTrue(batch.saved)
+        assertFalse(batch.successful)
+        var notices = 0
+        runSubscriptionUpdateBatch(
+            subIds = listOf("test"), forcedUpdate = true, decodeSubscription = { sub },
+            shouldUpdate = { true }, shouldAutoTest = { true }, shouldAutoRemoveInvalid = { true },
+            shouldAutoSort = { true }, updateSubscription = { AngConfigManager.fetchSubscription(it, sub.url, port) },
+            onFilteredEmpty = { _, _, _ -> error("No filter") }, testServers = { error("Unavailable") },
+            removeInvalidServers = { error("Unavailable") }, sortServers = { error("Unavailable") },
+            onUpdateFailed = { notices++ },
+        )
+        assertEquals(1, notices)
+    }
+
+    @Test
+    fun `a 407 inside a TLS tunnel cannot obtain proxy credentials`() {
+        MmkvTestStorage.resetAndBind()
+        LocalProxyCredentials.initialize()
+        val pair = requireNotNull(LocalProxyCredentials.current())
+        withLocalTlsTrust { ssl ->
+            HttpsTargetServer(ssl, "", "407 Proxy Authentication Required").use { target ->
+                val sub = SubscriptionItem(url = "https://127.0.0.1:${target.port}/sub")
+                LocalProxyFixture(Credentials.basic(pair.username, pair.password)).use { proxy ->
+                    val result = AngConfigManager.fetchSubscription(SubscriptionCache("test", sub), sub.url, proxy.port)
+                    assertEquals(1, result.failureCount)
+                    assertEquals(1, proxy.connectAuthHeaders.size)
+                    assertTrue(target.receivedHeaders.single().none { it.first.equals("Proxy-Authorization", true) })
+                }
+            }
+        }
+    }
+
+    @Test
+    fun redirectStopsWhenVpnStartsAfterDirectRequest() {
+        HttpTargetServer("unexpected").use { destination ->
+            val location = "http://127.0.0.1:${destination.port}/next"
+            HttpTargetServer("", 302, listOf("Location" to location)).use { first ->
+                val sub = SubscriptionItem(url = "http://127.0.0.1:${first.port}/start")
+                assertThrows(IOException::class.java) {
+                    SubscriptionDownload.fetch(sub.url, sub, 0, currentPort = { 10808 })
+                }
+                assertEquals(1, first.receivedHeaders.size)
+                assertTrue(destination.receivedHeaders.isEmpty())
+                assertEquals("unexpected", SubscriptionDownload.fetch(sub.url, sub, 0, currentPort = { 0 })?.content)
+            }
+        }
     }
 
     @Test
@@ -394,7 +485,8 @@ class HttpUtilProxyAuthTest {
 
     private class HttpsTargetServer(
         sslContext: SSLContext,
-        private val responseBody: String
+        private val responseBody: String,
+        private val status: String = "200 OK",
     ) : Closeable {
         private val serverSocket = (sslContext.serverSocketFactory.createServerSocket(
             0,
@@ -431,7 +523,7 @@ class HttpUtilProxyAuthTest {
                                 receivedHeaders.add(headers)
                                 val bodyBytes = responseBody.toByteArray(StandardCharsets.UTF_8)
                                 val response = buildString {
-                                    append("HTTP/1.1 200 OK\r\n")
+                                    append("HTTP/1.1 $status\r\n")
                                     append("Content-Type: text/plain; charset=utf-8\r\n")
                                     append("Content-Length: ").append(bodyBytes.size).append("\r\n")
                                     append("Connection: close\r\n\r\n")

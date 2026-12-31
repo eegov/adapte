@@ -60,7 +60,7 @@
     <string name="settings_theme_title">主题</string>
     <string name="settings_color_title">应用颜色</string>
     <string name="settings_color_flag_title">按国家国旗</string>
-    <string name="settings_color_flag_sub">颜色随服务器变化，关闭 VPN 时为灰色</string>
+    <string name="settings_color_flag_sub">颜色随服务器变化</string>
     <string name="settings_color_wallpaper_title">按手机壁纸</string>
     <string name="settings_color_wallpaper_sub">使用 Android 系统颜色，不随服务器变化</string>
     <string name="settings_color_wallpaper_unsupported">%1$s。%2$s</string>
@@ -145,17 +145,17 @@
 
     <string name="settings_core_title">Xray 内核</string>
     <string name="settings_core_version">版本 %1$s</string>
-    <string name="settings_core_sniff_title">从流量识别域名</string>
+    <string name="settings_core_sniff_title">Sniffing</string>
     <string name="settings_core_sniff_sub">域名路由规则需要开启</string>
-    <string name="settings_core_route_only_title">仅用于路由规则</string>
+    <string name="settings_core_route_only_title">Route only</string>
     <string name="settings_core_route_only_sub">不修改目标地址</string>
     <string name="settings_core_log_title">日志详细程度</string>
     <string name="settings_core_hop_title">Hysteria2 端口跳跃（秒）</string>
 
-    <string name="settings_log_error">错误</string>
-    <string name="settings_log_warning">警告</string>
-    <string name="settings_log_info">详细</string>
-    <string name="settings_log_debug">调试</string>
+    <string name="settings_log_error">Error</string>
+    <string name="settings_log_warning">Warning</string>
+    <string name="settings_log_info">Info</string>
+    <string name="settings_log_debug">Debug</string>
 
     <string name="settings_tun_title">隧道</string>
     <string name="settings_tun_mtu_title">MTU</string>

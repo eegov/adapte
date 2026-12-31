@@ -55,6 +55,7 @@ import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.helper.QRCodeScanContract
+import com.v2ray.ang.ui.mobile.assets.AdapteUserAssetScreen
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -104,7 +105,7 @@ class UserAssetActivity : HelperBaseComponentActivity() {
         val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
         val geoFilesSource by viewModel.geoFilesSource.collectAsStateWithLifecycle()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-        UserAssetScreen(
+        AdapteUserAssetScreen(
             uiState = uiState,
             isLoading = isLoading,
             geoFilesSource = geoFilesSource,
@@ -120,7 +121,7 @@ class UserAssetActivity : HelperBaseComponentActivity() {
             },
             onRemoveAsset = { guid, name ->
                 viewModel.removeAsset(guid, name, extDir)
-            }
+            },
         )
     }
 

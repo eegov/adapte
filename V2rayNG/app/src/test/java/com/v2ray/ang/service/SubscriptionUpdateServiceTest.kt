@@ -274,11 +274,13 @@ class SubscriptionUpdateServiceTest {
             removeInvalidServers = { events.add("remove:${it.guid}") },
             sortServers = { events.add("sort:${it.guid}") },
             onFinished = { events.add("finished:${it.guid}") },
+            onUpdateFailed = { events.add("failed:$it") },
         )
 
         assertEquals(
             listOf(
                 "update:sub-net-err",
+                "failed:${filteredEmptyNotificationTag("sub-net-err")}",
                 "finished:sub-net-err",
                 "update:sub-skip",
                 "finished:sub-skip",

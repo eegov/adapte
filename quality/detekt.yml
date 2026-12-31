@@ -1,0 +1,61 @@
+complexity:
+  active: true
+  LargeClass:
+    active: true
+    allowedLines: 400
+  LongMethod:
+    active: true
+    allowedLines: 50
+  CognitiveComplexMethod:
+    active: true
+    allowedComplexity: 10
+  CyclomaticComplexMethod:
+    active: true
+    allowedComplexity: 10
+  NestedBlockDepth:
+    active: true
+    allowedDepth: 3
+
+coroutines:
+  active: true
+  GlobalCoroutineUsage:
+    active: true
+  SleepInsteadOfDelay:
+    active: true
+  SuspendFunSwallowedCancellation:
+    active: true
+  SuspendFunInFinallySection:
+    active: true
+  SuspendFunWithFlowReturnType:
+    active: true
+
+potential-bugs:
+  active: true
+  EqualsWithHashCodeExist:
+    active: true
+  InvalidRange:
+    active: true
+  NullCheckOnMutableProperty:
+    active: true
+  UnreachableCatchBlock:
+    active: true
+  UnreachableCode:
+    active: true
+
+performance:
+  active: true
+  UnnecessaryTemporaryInstantiation:
+    active: true
+
+Compose:
+  active: true
+  ModifierNotUsedAtRoot:
+    active: true
+  ModifierReused:
+    active: true
+  ModifierClickableOrder:
+    active: true
+  LambdaParameterInRestartableEffect:
+    active: true
+  MutableStateParam:
+    active: true

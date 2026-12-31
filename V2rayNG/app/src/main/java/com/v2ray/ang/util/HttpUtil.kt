@@ -6,10 +6,12 @@ import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.dto.UrlContentRequest
 import okhttp3.Credentials
 import okhttp3.Headers
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.net.IDN
@@ -147,77 +149,56 @@ object HttpUtil {
     fun getUrlContentWithUserAgent(
         request: UrlContentRequest,
         onResponseHeaders: ((Headers) -> Unit)? = null
+    ): String = getUrlContentWithUserAgent(request, {}, onResponseHeaders)
+
+    internal fun getUrlContentWithUserAgent(
+        request: UrlContentRequest,
+        beforeRedirect: () -> Unit,
+        onResponseHeaders: ((Headers) -> Unit)?
     ): String {
-        var currentUrl = request.url
-        var redirects = 0
-        val maxRedirects = 3
-
-        // Store origin
-        val originalUrl = requireNotNull(request.url).toHttpUrl()
+        var currentUrl = requireNotNull(request.url)
+        val originalUrl = currentUrl.toHttpUrl()
         val headersMap = JsonUtil.parseHeadersToMap(request.requestHeaders)
-
-        while (redirects++ < maxRedirects) {
-            if (currentUrl == null) continue
+        val agent = request.userAgent?.takeIf { it.isNotBlank() } ?: "v2rayNG/${BuildConfig.V2RAYNG_VERSION}"
+        repeat(3) { attempt ->
+            if (attempt > 0) beforeRedirect()
             val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = false)
-            val finalUserAgent = if (request.userAgent.isNullOrBlank()) {
-                "v2rayNG/${BuildConfig.V2RAYNG_VERSION}"
-            } else {
-                request.userAgent
-            }
-            val requestBuilder = Request.Builder()
-                .url(currentUrl)
-                .get()
-                .header("User-agent", finalUserAgent)
-                .header("Connection", "close")
-
-            val targetUrl = currentUrl.toHttpUrl()
-            val sameOrigin =
-                targetUrl.scheme == originalUrl.scheme &&
-                        targetUrl.host == originalUrl.host &&
-                        targetUrl.port == originalUrl.port
-
-            if (sameOrigin) {
-                applyEmbeddedBasicAuthHeader(currentUrl, requestBuilder)
-
-                for ((key, value) in headersMap) {
-                    LogUtil.d(AppConfig.TAG, "Adding custom header: $key")
-                    try {
-                        requestBuilder.header(key, value)
-                    } catch (_: IllegalArgumentException) {
-                    }
+            val nextRequest = subscriptionRequest(currentUrl, originalUrl, agent, headersMap)
+            client.newCall(nextRequest).execute().use { response ->
+                if (response.isSuccessful) {
+                    onResponseHeaders?.invoke(response.headers)
+                    return response.body?.string().orEmpty()
                 }
-            }
-            client.newCall(requestBuilder.build()).execute().use { response ->
-                when {
-                    response.isRedirect -> {
-                        val location = response.header("Location")
-                        if (location.isNullOrEmpty()) {
-                            throw IOException("Redirect location not found")
-                        }
-                        val nextUrl = resolveLocation(currentUrl, location)
-                            ?.toHttpUrlOrNull()
-                            ?: throw IOException("Failed to resolve redirect location")
-
-                        if (targetUrl.isHttps && !nextUrl.isHttps) {
-                            throw IOException("HTTPS to HTTP redirect is not allowed")
-                        }
-
-                        currentUrl = nextUrl.toString()
-                        continue
-                    }
-
-                    response.isSuccessful -> {
-                        onResponseHeaders?.invoke(response.headers)
-                        return response.body?.string() ?: ""
-                    }
-
-                    else -> {
-                        throw IOException("Request failed with status code ${response.code}")
-                    }
-                }
+                if (!response.isRedirect) throw IOException("Request failed with status code ${response.code}")
+                currentUrl = redirectTarget(currentUrl, response)
             }
         }
         throw IOException("Too many redirects")
+    }
+
+    private fun subscriptionRequest(url: String, origin: HttpUrl, agent: String, headers: Map<String, String>): Request {
+        val builder = Request.Builder().url(url).get().header("User-agent", agent).header("Connection", "close")
+        val target = url.toHttpUrl()
+        if (target.scheme == origin.scheme && target.host == origin.host && target.port == origin.port) {
+            applyEmbeddedBasicAuthHeader(url, builder)
+            for ((key, value) in headers) {
+                try {
+                    builder.header(key, value)
+                } catch (_: IllegalArgumentException) {
+                    LogUtil.w(AppConfig.TAG, "Invalid subscription header ignored")
+                }
+            }
+        }
+        return builder.build()
+    }
+
+    private fun redirectTarget(url: String, response: Response): String {
+        val location = response.header("Location")
+        if (location.isNullOrEmpty()) throw IOException("Redirect location not found")
+        val next = resolveLocation(url, location)?.toHttpUrlOrNull()
+            ?: throw IOException("Failed to resolve redirect location")
+        if (response.request.isHttps && !next.isHttps) throw IOException("HTTPS to HTTP redirect is not allowed")
+        return next.toString()
     }
 
     private fun applyEmbeddedBasicAuthHeader(rawUrl: String, requestBuilder: Request.Builder) {
@@ -259,7 +240,9 @@ object HttpUtil {
             }
             if (!proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
                 builder.proxyAuthenticator { _, response ->
-                    if (response.request.header("Proxy-Authorization") != null) {
+                    if ((response.request.isHttps && response.request.method != "CONNECT") ||
+                        response.request.header("Proxy-Authorization") != null
+                    ) {
                         null
                     } else {
                         response.request.newBuilder()

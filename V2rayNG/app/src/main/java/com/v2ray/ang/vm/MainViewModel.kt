@@ -25,6 +25,7 @@ import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.RunningProfile
 import com.v2ray.ang.dto.TestServiceMessage
 import com.v2ray.ang.dto.TierHistory
+import com.v2ray.ang.dto.TrafficStatsSnapshot
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.ServersCache
@@ -50,8 +51,12 @@ import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.PlayerProfile
+import com.v2ray.ang.ui.mobile.main.ServerSortMode
+import com.v2ray.ang.ui.mobile.main.sortServerRows
+import java.util.Locale
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
+import com.v2ray.ang.ui.mobile.main.component.ServerTech
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
 import com.v2ray.ang.ui.mobile.subscriptions.AutoTierRememberedGroups
 import com.v2ray.ang.util.CountryFlag
@@ -367,6 +372,26 @@ class MainViewModel(
         tierModel.request { known, receive -> MessageHelper.requestTierHistory(app, known, receive) }
     }
 
+    private val _trafficStats = MutableStateFlow(TrafficStatsSnapshot())
+    internal val trafficStats: StateFlow<TrafficStatsSnapshot> = _trafficStats.asStateFlow()
+    private var trafficStatsRequestSeq = 0L
+
+    internal fun requestTrafficStats() {
+        if (!uiState.value.isRunning) return
+        val seq = ++trafficStatsRequestSeq
+        MessageHelper.requestTrafficStats(app) { snapshot ->
+            if (seq < trafficStatsRequestSeq || !uiState.value.isRunning) return@requestTrafficStats
+            if (snapshot != null) {
+                _trafficStats.value = snapshot
+            }
+        }
+    }
+
+    private fun clearTrafficStats() {
+        trafficStatsRequestSeq++
+        _trafficStats.value = TrafficStatsSnapshot()
+    }
+
     private val autoTierModel = AutoTierModeModel(
         viewModelScope, ioDispatcher,
         store = {
@@ -422,6 +447,7 @@ class MainViewModel(
                 updateRunningState(true, event.started || changed, guid)
                 setConnecting(false)
                 _uiState.update { it.copy(startedAt = event.profile.startedAt) }
+                requestTrafficStats()
                 autoTierModel.runningChanged(event.profile)
                 event.profile.switchErrorRes?.let { toastError(it) }
                 if (event.profile.switchErrorRes != null || changed || profileJob?.isActive != true) {
@@ -451,6 +477,13 @@ class MainViewModel(
             is MainServiceEvent.MeasureConfigSuccess -> {
                 val request = testRequests.bulk?.takeIf { it.id == event.requestId } ?: return
                 val result = event.result
+                _uiState.update { state ->
+                    if (result.guid in state.testingGuids) {
+                        state.copy(testingGuids = state.testingGuids - result.guid)
+                    } else {
+                        state
+                    }
+                }
                 if (result.reportMethod != null) {
                     if (lastReport.value == request) {
                         reportResults[result.guid] = ServerAffiliationInfo(
@@ -510,18 +543,21 @@ class MainViewModel(
         val updates = cacheMutex.withLock {
             val drained = pendingTestResults.toMap()
             pendingTestResults.clear()
-            groupDataCache[request.groupId]?.let { cached ->
-                groupDataCache[request.groupId] = applyTestDelayResults(cached, drained)
+            groupDataCache.entries.forEach { (gid, cached) ->
+                val updated = applyTestDelayResults(cached, drained)
+                if (updated !== cached) groupDataCache[gid] = updated
             }
             drained
         }
         if (updates.isEmpty()) return
         if (testRequests.bulk?.id != request.id) return
-        mutableServerGroupState(request.groupId).update { current ->
-            current.copy(
-                servers = applyTestDelayResults(current.servers, updates),
-                rows = applyTestDelayResultsToRows(current.rows, updates),
-            )
+        groupUiFlows.values.forEach { flow ->
+            flow.update { current ->
+                val nextServers = applyTestDelayResults(current.servers, updates)
+                val nextRows = applyTestDelayResultsToRows(current.rows, updates)
+                if (nextServers === current.servers && nextRows === current.rows) current
+                else current.copy(servers = nextServers, rows = nextRows)
+            }
         }
     }
 
@@ -585,6 +621,9 @@ class MainViewModel(
             MainAction.RefreshGroups -> setupGroupTab(forceRefresh = true)
             MainAction.TestAllServers -> testAllRealPing(true)
             MainAction.TestRealAllServers -> testAllRealPing()
+            is MainAction.TestSingleServer -> testSingleServer(action.guid)
+            is MainAction.SetSortMode -> setSortMode(action.mode)
+            MainAction.ToggleSortDirection -> toggleSortDirection()
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
@@ -830,6 +869,7 @@ class MainViewModel(
                         id = it.guid,
                         remarks = it.subscription.remarks,
                         usageInfo = it.subscription.usageInfo,
+                        serverCount = getServerGuidList(it.guid).size,
                     )
                 }
                 val selectedGroup = resolveSelectedGroup(groups)
@@ -951,18 +991,11 @@ class MainViewModel(
         launchLoading {
             withContext(ioDispatcher) {
                 try {
-                    val (count, countSub) = importBatchConfigFromText(
+                    val result = AngConfigManager.importBatchWithStatus(
                         configText, uiState.value.selectedGroupId, true
                     )
-                    when {
-                        count > 0 -> {
-                            toast(getString(R.string.title_import_config_count, count))
-                            setupGroupTab(forceRefresh = true)
-                        }
-
-                        countSub > 0 -> setupGroupTab(forceRefresh = true)
-                        else -> toastError(R.string.toast_failure)
-                    }
+                    if (result.saved) setupGroupTab(forceRefresh = true)
+                    showBatchImportResult(result)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
@@ -1215,7 +1248,7 @@ class MainViewModel(
         val groupId = action.groupId
         val groupFlow = groupUiFlows[groupId] ?: return
         val current = groupFlow.value
-        if (uiState.value.byLatency || !current.canReorder(groupId, uiState.value.searchQuery)) return
+        if (uiState.value.sortMode != ServerSortMode.DEFAULT || uiState.value.byLatency || !current.canReorder(groupId, uiState.value.searchQuery)) return
         groupFlow.value = current.moveServer(action.fromGuid, action.toGuid) ?: return
         // Keep immediate D-pad feedback, but apply queued moves by GUID to the stored index.
         val previousPersistenceJob = serverOrderPersistenceJobs[groupId]
@@ -1250,12 +1283,18 @@ class MainViewModel(
     }
 
     // ---------- Testing ----------
+    fun stopPingFromList() {
+        testRequests.bulk?.let { onTestsFinished(it.id, cancelled = true) }
+        cancelAllPing()
+    }
+
     fun cancelAllPing() {
         bulkTestJob?.cancel()
         bulkTestJob = null
         testRequests.cancelBulk()
         testRequests.invalidateCurrent()
         cancelPendingTestResults()
+        _uiState.update { it.copy(testingGuids = emptySet()) }
         resetTestStatus()
         cancelAllPingService()
     }
@@ -1275,15 +1314,46 @@ class MainViewModel(
     internal val reportRun = lastReport.asStateFlow()
 
     fun toggleLatencyOrder() {
-        _uiState.update { it.copy(byLatency = !it.byLatency) }
+        _uiState.update { state ->
+            val nextByLatency = !state.byLatency
+            state.copy(
+                byLatency = nextByLatency,
+                sortMode = if (nextByLatency) ServerSortMode.LATENCY else ServerSortMode.DEFAULT,
+                sortReversed = false,
+            )
+        }
     }
 
-    internal suspend fun latencyOrder(rows: List<ServerRowUiModel>) = withContext(ioDispatcher) {
-        ServerReport(rows.map { row ->
-            ensureActive()
-            ReportRow(row.guid, row.remarks, decodeAffiliationInfo(row.guid) ?: ServerAffiliationInfo())
-        }).displayOrder()
+    fun setSortMode(mode: ServerSortMode) {
+        _uiState.update { state ->
+            state.copy(
+                sortMode = mode,
+                sortReversed = if (mode == ServerSortMode.DEFAULT) false else state.sortReversed,
+                byLatency = mode == ServerSortMode.LATENCY,
+            )
+        }
     }
+
+    fun toggleSortDirection() {
+        _uiState.update { state ->
+            if (state.sortMode == ServerSortMode.DEFAULT) state
+            else state.copy(sortReversed = !state.sortReversed)
+        }
+    }
+
+    /** Zero-MMKV display sorting computed off the main thread strictly from loaded rows. */
+    internal suspend fun sortedOrder(
+        rows: List<ServerRowUiModel>,
+        mode: ServerSortMode,
+        reversed: Boolean,
+        locale: Locale,
+    ): List<String> = withContext(defaultDispatcher) {
+        if (mode == ServerSortMode.DEFAULT) emptyList()
+        else sortServerRows(rows, mode, reversed, locale).map { it.guid }
+    }
+
+    internal suspend fun latencyOrder(rows: List<ServerRowUiModel>) =
+        sortedOrder(rows, ServerSortMode.LATENCY, reversed = false, locale = Locale.getDefault())
 
     internal suspend fun readReport(group: String, run: MainTestRequests.Bulk?): ServerReport = withContext(ioDispatcher) {
         ServerReport(getServerGuidList(group).distinct().map { id ->
@@ -1326,6 +1396,7 @@ class MainViewModel(
                 return@launch
             }
             val resetGuids = serverGuids.toHashSet()
+            _uiState.update { it.copy(testingGuids = resetGuids) }
             mutableServerGroupState(groupId).update { current ->
                 val reset = resetGuids.associateWith { 0L }
                 current.copy(
@@ -1352,6 +1423,32 @@ class MainViewModel(
             }
             sendMsg2TestService(message, request.id)
         }
+    }
+
+    /**
+     * Tests latency for a single server without triggering subscription-wide auto-remove or auto-sort.
+     */
+    fun testSingleServer(guid: String) {
+        if (guid.isBlank()) return
+        cancelAllPing()
+        val groupId = uiState.value.selectedGroupId
+        val request = testRequests.beginBulk(groupId, filtered = true, singleServer = true)
+        _uiState.update {
+            it.copy(
+                isTesting = true,
+                testingGuids = setOf(guid),
+                status = MainStatus.Testing,
+            )
+        }
+        val message = TestServiceMessage(
+            key = AppConfig.MSG_MEASURE_CONFIG_START,
+            // Blank subscriptionId ensures CoreTestService persists this server's delay without
+            // running auto-remove or auto-sort on the whole subscription.
+            subscriptionId = "",
+            serverGuids = listOf(guid),
+            onlyTcp = false,
+        )
+        sendMsg2TestService(message, request.id)
     }
 
     private fun cancelPendingTestResults() {
@@ -1385,11 +1482,18 @@ class MainViewModel(
         val completed = testRequests.completeBulk(requestId) ?: return
         // The service may have saved results that the UI hasn't flushed yet.
         if (cancelled) cancelPendingTestResults()
-        if (!completed.reportOnly) _uiState.update { it.copy(latencyRevision = it.latencyRevision + 1) }
+        _uiState.update { state ->
+            state.copy(
+                testingGuids = emptySet(),
+                latencyRevision = if (!completed.reportOnly) state.latencyRevision + 1 else state.latencyRevision,
+            )
+        }
         resetTestStatus()
-        viewModelScope.launch(ioDispatcher) {
-            cacheMutex.withLock { groupDataCache.clear() }
-            reloadAllGroups(_uiState.value.groups.map { it.id })
+        if (!completed.singleServer) {
+            viewModelScope.launch(ioDispatcher) {
+                cacheMutex.withLock { groupDataCache.clear() }
+                reloadAllGroups(_uiState.value.groups.map { it.id })
+            }
         }
     }
 
@@ -1464,10 +1568,20 @@ class MainViewModel(
         val revBeforeRead = exitCountryTracker.snapshotRevision()
         val loaded = withContext(ioDispatcher) {
             val config = guid?.let(::decodeServerConfig)
+            val groupName = config?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
+                ?.let { decodeSubscription(it)?.remarks }
+            val tech = if (guid != null && config != null) {
+                ServerTech.of(config, OutboundSummary.load(guid, config.configType))
+            } else {
+                null
+            }
             PlayerProfile(
                 name = config?.remarks,
                 hasServers = getServerGuidList("").isNotEmpty(),
                 exitCountry = if (guid != null && config != null) ExitCountryStore.loadCountry(guid, config) else null,
+                guid = guid,
+                groupName = groupName,
+                tech = tech,
             )
         }
         val mergedExit = if (guid != null && loaded.name != null) {
@@ -1561,24 +1675,31 @@ class MainViewModel(
         profileJob = viewModelScope.launch {
             val selectionBeforeRead = uiState.value.selectedGuid
             val exitRevBeforeRead = exitCountryTracker.snapshotRevision()
-            val (profile, selected, exitCountry) = withContext(ioDispatcher) {
+            val loaded = withContext(ioDispatcher) {
                 val decoded = decodeServerConfig(guid)
-                Triple(decoded, getSelectServer(), decoded?.let { ExitCountryStore.loadCountry(guid, it) })
+                val groupId = decoded?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }.orEmpty()
+                val groupName = groupId.takeIf { it.isNotEmpty() }?.let { decodeSubscription(it)?.remarks }
+                val tech = decoded?.let { ServerTech.of(it, OutboundSummary.load(guid, it.configType)) }
+                val exitCountry = decoded?.let { ExitCountryStore.loadCountry(guid, it) }
+                ResolvedActiveProfile(decoded, getSelectServer(), exitCountry, groupId, groupName, tech)
             }
             _uiState.update { state ->
                 if (state.activeProfile?.guid != guid) state
                 else {
-                    val resolvedExit = if (profile == null) null else {
-                        exitCountryTracker.mergeSingle(guid, exitCountry, exitRevBeforeRead)
+                    val resolvedExit = if (loaded.profile == null) null else {
+                        exitCountryTracker.mergeSingle(guid, loaded.exitCountry, exitRevBeforeRead)
                     }
                     state.copy(
                         activeProfile = ActiveProfile(
-                            guid, profile?.remarks.orEmpty(),
-                            profile?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }.orEmpty(),
-                            missing = profile == null,
-                            exitCountry = resolvedExit
+                            guid = guid,
+                            name = loaded.profile?.remarks.orEmpty(),
+                            groupId = loaded.groupId,
+                            missing = loaded.profile == null,
+                            exitCountry = resolvedExit,
+                            groupName = loaded.groupName,
+                            tech = loaded.tech,
                         ),
-                        selectedGuid = if (selectionBeforeRead == state.selectedGuid) selected else state.selectedGuid
+                        selectedGuid = if (selectionBeforeRead == state.selectedGuid) loaded.selected else state.selectedGuid
                     )
                 }
             }
@@ -1592,6 +1713,7 @@ class MainViewModel(
             snapshotTimeoutJob?.cancel()
             snapshotTimeoutJob = null
             tierModel.reset()
+            clearTrafficStats()
             autoTierModel.runningChanged(null)
             profileJob?.cancel()
             clearLocateTarget()
@@ -1621,6 +1743,15 @@ class MainViewModel(
         unregisterServiceReceiver()
         super.onCleared()
     }
+
+    private data class ResolvedActiveProfile(
+        val profile: ProfileItem?,
+        val selected: String?,
+        val exitCountry: String?,
+        val groupId: String,
+        val groupName: String?,
+        val tech: ServerTech?,
+    )
 
     // ---------- Encapsulated Storage Helpers ----------
     private fun getSelectedSubscriptionId(): String =
@@ -1709,13 +1840,6 @@ class MainViewModel(
     private fun sortByTestResultsForSub(subId: String) {
         AngConfigManager.sortByTestResultsForSub(subId)
     }
-
-    private fun importBatchConfigFromText(
-        server: String?,
-        subscriptionId: String,
-        updateUI: Boolean
-    ): Pair<Int, Int> = AngConfigManager.importBatchConfig(server, subscriptionId, updateUI)
-
 
     private fun shareNonCustomConfigsToClipboard(guids: List<String>): Int =
         AngConfigManager.shareNonCustomConfigsToClipboard(app, guids)

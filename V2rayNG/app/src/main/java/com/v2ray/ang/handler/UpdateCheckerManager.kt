@@ -254,15 +254,12 @@ object UpdateCheckerManager {
         if (direct is UpdateHttpResult.Response && direct.code in 200..299 && direct.body.isNotBlank()) {
             return direct
         }
-        val httpPort = SettingsManager.getHttpPort()
-        if (httpPort !in 1..65535) {
-            return direct
-        }
+        val proxy = ActiveLocalProxy.current() ?: return direct
         val proxied = fetchOnce(
             url = url,
-            httpPort = httpPort,
-            proxyUsername = SettingsManager.getSocksUsername(),
-            proxyPassword = SettingsManager.getSocksPassword()
+            httpPort = proxy.port,
+            proxyUsername = proxy.credentials?.username,
+            proxyPassword = proxy.credentials?.password
         )
         return if (proxied is UpdateHttpResult.Response) proxied else direct
     }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_default">預設順序</string>
+    <string name="sort_name">依名稱</string>
+    <string name="sort_country">依國家</string>
+    <string name="sort_menu_label">清單排序</string>
+    <string name="sort_flip_direction">反轉排序方向</string>
+    <string name="server_reorder_action">調整順序</string>
+    <string name="server_reorder_save">儲存</string>
+    <string name="server_ping_one">測試延遲</string>
+    <string name="server_search_reset">重設搜尋</string>
+    <string name="sub_info_details">訂閱資訊</string>
+    <string name="sub_refresh_now">更新訂閱</string>
+    <string name="server_row_menu">伺服器選單</string>
+</resources>

@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -48,6 +49,7 @@ import com.v2ray.ang.ui.mobile.compose.AdapteInfoRow
 import com.v2ray.ang.ui.mobile.compose.AdapteLazyPageScaffold
 import com.v2ray.ang.ui.mobile.compose.AdapteNavRow
 import com.v2ray.ang.ui.mobile.compose.AdapteSettingGroup
+import com.v2ray.ang.ui.mobile.compose.AdapteSubpageTransition
 import com.v2ray.ang.ui.mobile.compose.SheetChoice
 import com.v2ray.ang.ui.mobile.compose.adapteRows
 import com.v2ray.ang.ui.mobile.main.MainUiState
@@ -68,7 +70,7 @@ private const val PAGE_SERVERS = "servers"
 private const val PAGE_CHANGE = "change:"
 
 /** What the pages need to turn journal entries into text. */
-private class JournalTexts(
+internal class JournalTexts(
     val names: Map<String, String>,
     val groups: Map<String, String>,
     val locale: Locale,
@@ -83,15 +85,16 @@ private class JournalTexts(
 internal fun DiagnosticsScreen(vm: MainViewModel, state: MainUiState, close: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(PAGE_MAIN) }
     val pageStates = rememberSaveableStateHolder()
-    fun back() {
+    val currentClose by rememberUpdatedState(close)
+    val back: () -> Unit = {
         if (page == PAGE_MAIN) {
-            close()
+            currentClose()
         } else {
             pageStates.removeState(page)
             page = PAGE_MAIN
         }
     }
-    BackHandler(onBack = ::back)
+    BackHandler(onBack = back)
 
     val tierState by vm.tierState.collectAsStateWithLifecycle()
     val history = tierState.history
@@ -148,14 +151,23 @@ internal fun DiagnosticsScreen(vm: MainViewModel, state: MainUiState, close: () 
         if (changeKey != null && openedChange == null && answered) back()
     }
 
-    pageStates.SaveableStateProvider(page) {
-        when {
-            page == PAGE_CHECKS -> ChecksPage(state, summary, journal, texts, ::back)
-            page == PAGE_SERVERS -> ServerTestsPage(vm, state, ::back)
-            openedChange != null -> ChangePage(openedChange, texts, ::back)
-            // The service missed one reply. The change returns with the next one.
-            changeKey != null -> MissingChangePage(tierState.noResponse, ::back)
-            else -> MainPage(state, tierState.noResponse, summary, changes, texts, close) { page = it }
+    AdapteSubpageTransition(
+        targetState = page,
+        depth = { if (it == PAGE_MAIN) 1 else 2 },
+        contentKey = { it },
+        label = "DiagnosticsSubpageTransition",
+    ) { targetPage ->
+        val targetChangeKey = targetPage.takeIf { it.startsWith(PAGE_CHANGE) }?.removePrefix(PAGE_CHANGE)
+        val targetOpenedChange = targetChangeKey?.let { key -> changes.find { it.key == key } }
+        pageStates.SaveableStateProvider(targetPage) {
+            when {
+                targetPage == PAGE_CHECKS -> ChecksPage(state, summary, journal, texts, back)
+                targetPage == PAGE_SERVERS -> ServerTestsPage(vm, state, back)
+                targetOpenedChange != null -> ChangePage(targetOpenedChange, texts, back)
+                // The service missed one reply. The change returns with the next one.
+                targetChangeKey != null -> MissingChangePage(tierState.noResponse, back)
+                else -> MainPage(state, tierState.noResponse, summary, changes, texts, currentClose) { page = it }
+            }
         }
     }
 }
@@ -241,7 +253,7 @@ private fun MainPage(
 
 /** A failed attempt starts with the failure: its server never came into use. */
 @Composable
-private fun changeTitle(change: TierChange, texts: JournalTexts): String =
+internal fun changeTitle(change: TierChange, texts: JournalTexts): String =
     if (change.presented.entry.changeKind == TierChangeKind.SWITCH_FAILED) {
         stringResource(change.presented.entry.title)
     } else {
@@ -262,7 +274,7 @@ private fun timeAndServer(change: TierChange, texts: JournalTexts): String {
 }
 
 @Composable
-private fun changeReason(change: TierChange, texts: JournalTexts): String {
+internal fun changeReason(change: TierChange, texts: JournalTexts): String {
     val event = change.presented.event
     val entry = change.presented.entry
     val group = texts.groups[event.groupId]?.takeIf { it.isNotBlank() }
@@ -473,18 +485,18 @@ private fun JournalRow(presented: PresentedTierEvent, texts: JournalTexts, shape
 }
 
 @Composable
-private fun eventTime(presented: PresentedTierEvent, texts: JournalTexts): String =
+internal fun eventTime(presented: PresentedTierEvent, texts: JournalTexts): String =
     if (presented.event.time > 0L) texts.exact.format(Date(presented.event.time))
     else stringResource(R.string.diag_date_unknown)
 
-private fun rankAndGroup(presented: PresentedTierEvent, texts: JournalTexts): String? = listOfNotNull(
+internal fun rankAndGroup(presented: PresentedTierEvent, texts: JournalTexts): String? = listOfNotNull(
     presented.event.rank.takeIf { it > 0 }?.let { "#$it" },
     texts.groups[presented.event.groupId]?.takeIf { it.isNotBlank() },
 ).joinToString(" · ").ifEmpty { null }
 
 /** Durations of the event and its error, one line each. */
 @Composable
-private fun measurementLines(presented: PresentedTierEvent, texts: JournalTexts): List<String> = buildList {
+internal fun measurementLines(presented: PresentedTierEvent, texts: JournalTexts): List<String> = buildList {
     presented.entry.lines.forEach { line ->
         val value = stringResource(R.string.server_test_delay_value, line.millis)
         val before = line.from?.let { stringResource(R.string.server_test_delay_value, it) + " → " }.orEmpty()
@@ -505,7 +517,7 @@ private fun measurementLines(presented: PresentedTierEvent, texts: JournalTexts)
 }
 
 @Composable
-private fun formatProfileLabel(label: ProfileLabel): String = when (label) {
+internal fun formatProfileLabel(label: ProfileLabel): String = when (label) {
     is ProfileLabel.Named -> label.name
     ProfileLabel.Missing -> stringResource(R.string.diag_unknown_profile)
 }

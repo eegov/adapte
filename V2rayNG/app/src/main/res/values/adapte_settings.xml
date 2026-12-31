@@ -60,7 +60,7 @@
     <string name="settings_theme_title">Theme</string>
     <string name="settings_color_title">App color</string>
     <string name="settings_color_flag_title">By country flag</string>
-    <string name="settings_color_flag_sub">Colors change with the server; gray while VPN is off</string>
+    <string name="settings_color_flag_sub">Colors change with the server</string>
     <string name="settings_color_wallpaper_title">By phone wallpaper</string>
     <string name="settings_color_wallpaper_sub">Android colors, independent of the server</string>
     <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
@@ -145,16 +145,16 @@
 
     <string name="settings_core_title">Xray core</string>
     <string name="settings_core_version">Version %1$s</string>
-    <string name="settings_core_sniff_title">Detect site from traffic</string>
-    <string name="settings_core_sniff_sub">Needed for domain routing rules</string>
-    <string name="settings_core_route_only_title">For rules only</string>
+    <string name="settings_core_sniff_title">Sniffing</string>
+    <string name="settings_core_sniff_sub">Detect domain from traffic for routing rules</string>
+    <string name="settings_core_route_only_title">Route only</string>
     <string name="settings_core_route_only_sub">Do not replace destination address</string>
     <string name="settings_core_log_title">Log detail</string>
     <string name="settings_core_hop_title">Hysteria2 port hop, s</string>
 
-    <string name="settings_log_error">Errors</string>
-    <string name="settings_log_warning">Warnings</string>
-    <string name="settings_log_info">Detailed</string>
+    <string name="settings_log_error">Error</string>
+    <string name="settings_log_warning">Warning</string>
+    <string name="settings_log_info">Info</string>
     <string name="settings_log_debug">Debug</string>
 
     <string name="settings_tun_title">Tunnel</string>

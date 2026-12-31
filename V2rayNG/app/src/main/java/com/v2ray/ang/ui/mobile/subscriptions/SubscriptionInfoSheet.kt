@@ -6,21 +6,27 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +95,127 @@ internal fun currentUiLocale(): Locale {
 }
 
 /**
+ * Compact subscription strip placed above the sort bar inside the server list scroll.
+ * Shows traffic, expiry, a thin 3 dp progress bar, and quick Info + Refresh icon actions.
+ * Provider announcement text stays inside [SubscriptionInfoSheet] rather than cluttering the list.
+ */
+@Composable
+internal fun SubscriptionCompactStrip(
+    info: FormattedSubscriptionInfo,
+    onOpenInfo: () -> Unit,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    hasUnreadAnnouncement: Boolean = info.announcement != null,
+    refreshEnabled: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val summaryLeft = info.trafficText ?: if (info.expiryText == null) stringResource(R.string.sub_from_provider) else null
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = scheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (summaryLeft != null) {
+                        Text(
+                            text = summaryLeft,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                    if (summaryLeft != null && info.expiryText != null) {
+                        Text(
+                            text = "\u00B7",
+                            fontSize = 13.sp,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    if (info.expiryText != null) {
+                        Text(
+                            text = info.expiryText,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = if (info.expirySoon) scheme.error else scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onOpenInfo,
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_info_24dp),
+                            contentDescription = stringResource(
+                                if (hasUnreadAnnouncement) R.string.sub_new_announcement else R.string.sub_info_details
+                            ),
+                            tint = if (hasUnreadAnnouncement) scheme.primary else scheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = refreshEnabled,
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_refresh_24dp),
+                            contentDescription = stringResource(R.string.sub_refresh_now),
+                            tint = scheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+            if (info.progress != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, end = 8.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(scheme.surfaceContainerHighest),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(info.progress)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(scheme.primary),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
  * Compact subscription card placed above servers in the server list.
  * Shows traffic, expiry, progress bar, and an unread announcement preview.
  */
@@ -104,16 +231,14 @@ internal fun SubscriptionInfoCard(
     val showFallbackLabel = !showHeader && !showAnnouncementPreview
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             if (showHeader) {

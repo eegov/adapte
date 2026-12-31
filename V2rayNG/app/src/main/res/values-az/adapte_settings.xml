@@ -60,7 +60,7 @@
     <string name="settings_theme_title">Mövzu</string>
     <string name="settings_color_title">Tətbiq rəngi</string>
     <string name="settings_color_flag_title">Ölkə bayrağına görə</string>
-    <string name="settings_color_flag_sub">Rənglər serverlə birlikdə dəyişir, VPN olmadan boz olur</string>
+    <string name="settings_color_flag_sub">Rənglər serverlə birlikdə dəyişir</string>
     <string name="settings_color_wallpaper_title">Telefon divar kağızına görə</string>
     <string name="settings_color_wallpaper_sub">Android rəngləri, serverdən asılı deyil</string>
     <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
@@ -145,17 +145,17 @@
 
     <string name="settings_core_title">Xray nüvəsi</string>
     <string name="settings_core_version">Versiya %1$s</string>
-    <string name="settings_core_sniff_title">Trafikdən saytı müəyyən et</string>
+    <string name="settings_core_sniff_title">Sniffing</string>
     <string name="settings_core_sniff_sub">Domen qaydaları üçün lazımdır</string>
-    <string name="settings_core_route_only_title">Yalnız qaydalar üçün</string>
+    <string name="settings_core_route_only_title">Route only</string>
     <string name="settings_core_route_only_sub">Təyinat ünvanını dəyişmə</string>
     <string name="settings_core_log_title">Jurnal təfərrüatı</string>
     <string name="settings_core_hop_title">Hysteria2 port dəyişməsi, s</string>
 
-    <string name="settings_log_error">Xətalar</string>
-    <string name="settings_log_warning">Xəbərdarlıqlar</string>
-    <string name="settings_log_info">Ətraflı</string>
-    <string name="settings_log_debug">Sazlama</string>
+    <string name="settings_log_error">Error</string>
+    <string name="settings_log_warning">Warning</string>
+    <string name="settings_log_info">Info</string>
+    <string name="settings_log_debug">Debug</string>
 
     <string name="settings_tun_title">Tunel</string>
     <string name="settings_tun_mtu_title">MTU</string>

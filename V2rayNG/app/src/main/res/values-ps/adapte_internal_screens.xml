@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_enable_toggle">اپلیکیشنونه وټاکئ</string>
+    <string name="apps_mode_bypass">له VPN پرته</string>
+    <string name="apps_mode_proxy">د VPN له لارې</string>
+    <string name="apps_changed_banner">د اپلیکیشنونو لېست بدل شو</string>
+    <string name="apps_empty_search">هېڅ اپلیکیشن ونه موندل شو</string>
+    <string name="vpn_apply_now">پلي کول</string>
+    <string name="routing_changed_banner">قواعد بدل شول</string>
+    <string name="routing_everything_else">نور هر څه</string>
+    <string name="routing_outbound_proxy">د VPN له لارې</string>
+    <string name="routing_outbound_direct">مستقیم</string>
+    <string name="routing_outbound_block">بندول</string>
+    <string name="routing_presets_title">چمتو ټولګې</string>
+    <string name="routing_rule_direction">کړنه</string>
+    <string name="routing_rule_domains">ډومېنونه</string>
+    <string name="routing_rule_ips">IP پتې</string>
+    <string name="routing_rule_ports">پورټونه</string>
+    <string name="routing_rule_network">شبکه</string>
+    <string name="routing_rule_protocols">پروتوکولونه</string>
+    <string name="routing_rule_apps">اپلیکیشنونه</string>
+    <string name="routing_rule_locked_short">په واردولو کې ساتل</string>
+    <string name="routing_rule_delete">قاعده ړنګول</string>
+    <string name="routing_rule_custom_server">سرور وټاکئ…</string>
+    <string name="routing_rule_any">هر یو</string>
+    <string name="routing_network_any">هره یوه</string>
+    <string name="assets_update_files">فایلونه تازه کول</string>
+    <string name="assets_updating">تازه کېږي…</string>
+    <string name="assets_add_url">د لینک له لارې اضافه کول</string>
+    <string name="assets_choose_file">فایل وټاکئ</string>
+    <string name="assets_scan_qr">QR کوډ سکین کړئ</string>
+    <string name="assets_source_title">د جغرافیایي فایلونو سرچینه</string>
+    <string name="assets_delete_source">سرچینه ړنګول</string>
+</resources>

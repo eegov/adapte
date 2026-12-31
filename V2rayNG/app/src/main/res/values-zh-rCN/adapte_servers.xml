@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_default">默认顺序</string>
+    <string name="sort_name">按名称</string>
+    <string name="sort_country">按国家</string>
+    <string name="sort_menu_label">列表排序</string>
+    <string name="sort_flip_direction">反转排序方向</string>
+    <string name="server_reorder_action">调整顺序</string>
+    <string name="server_reorder_save">保存</string>
+    <string name="server_ping_one">测试延迟</string>
+    <string name="server_search_reset">重置搜索</string>
+    <string name="sub_info_details">订阅信息</string>
+    <string name="sub_refresh_now">更新订阅</string>
+    <string name="server_row_menu">服务器菜单</string>
+</resources>

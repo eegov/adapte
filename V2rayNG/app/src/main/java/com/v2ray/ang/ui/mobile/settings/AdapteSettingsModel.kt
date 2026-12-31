@@ -37,11 +37,15 @@ data class SettingsDependencies(
     val enableLocalProxy: Boolean,
     val dynamicSocksPort: Boolean,
     val fragment: Boolean,
+    val root: Boolean = false,
+    val sharing: Boolean = false,
+    val authenticated: Boolean = false,
 ) {
     val isVpn: Boolean get() = mode == AppConfig.VPN
     val hevTunEnabled: Boolean get() = isVpn && useHevTun
-    val localProxyForced: Boolean get() = hevTunEnabled
+    val localProxyForced: Boolean get() = hevTunEnabled || root || sharing
     val effectiveLocalProxy: Boolean get() = enableLocalProxy || localProxyForced
+    val httpProxyAvailable: Boolean get() = effectiveLocalProxy && !authenticated
     val localDnsEnabled: Boolean get() = isVpn
     val fakeDnsEnabled: Boolean get() = isVpn && localDns
     val vpnDnsEnabled: Boolean get() = isVpn && !localDns

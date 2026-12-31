@@ -7,6 +7,7 @@ import android.content.Intent
 import android.provider.Settings
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -39,6 +40,10 @@ class SettingsViewModel(application: Application) : BaseViewModel(application) {
 
     fun openModeHelp(context: Context) {
         Utils.openUri(context, AppConfig.APP_WIKI_MODE)
+    }
+
+    fun notifySpeedSettingChanged(enabled: Boolean) {
+        MessageHelper.sendSpeedSettingChanged(getApplication(), enabled)
     }
 
     private fun reportSystemVpnSettingsFailure(error: RuntimeException) {

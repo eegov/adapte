@@ -1,6 +1,7 @@
 package com.v2ray.ang.core
 
 import android.app.Activity
+import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -9,8 +10,11 @@ import android.os.Bundle
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.contracts.ServiceControl
+import com.v2ray.ang.dto.OutboundTrafficStat
 import com.v2ray.ang.dto.TierCursor
 import com.v2ray.ang.dto.TierHistoryReply
+import com.v2ray.ang.dto.TrafficStatsSnapshot
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.service.CoreVpnService
@@ -179,6 +183,122 @@ class ServiceReceiversTest {
                 verify(service).unregisterReceiver(commands.firstValue)
                 verifyNoMoreInteractions(service)
             }
+        }
+    }
+
+    @Test
+    fun orderedTrafficStatsRequestRepliesInNonVpnModeWithoutStartingNativeCore() {
+        val proxyService = mock<Service>()
+        val proxyControl = mock<ServiceControl>()
+        whenever(proxyControl.getService()).thenReturn(proxyService)
+        val proxyReceivers = CoreServiceManager.ServiceReceivers(proxyService, "Proxy")
+        val commands = mockConstruction(IntentFilter::class.java).use {
+            mockStatic(ContextCompat::class.java).use { compat ->
+                proxyReceivers.register { proxyControl }
+                val captor = argumentCaptor<BroadcastReceiver>()
+                compat.verify {
+                    ContextCompat.registerReceiver(
+                        eq(proxyService), captor.capture(), any(), eq(ContextCompat.RECEIVER_NOT_EXPORTED)
+                    )
+                }
+                captor.firstValue
+            }
+        }
+
+        var nativeCoreChecks = 0
+        val fakeHooks = object : TrafficStatsCollector.Hooks {
+            override fun isSessionActive(): Boolean = true
+            override fun isCoreLive(): Boolean {
+                nativeCoreChecks++
+                error("BroadcastReceiver main thread must never call native isCoreLive()")
+            }
+            override fun queryStatsOrNull(): List<OutboundTrafficStat>? = null
+            override fun isNotificationSpeedEnabled(): Boolean = false
+            override fun isScreenInteractive(service: Service): Boolean = false
+            override fun elapsedRealtime(): Long = 1_000L
+            override fun onCoreRunning() = Unit
+            override fun setNotificationSpeedAllowed(allowed: Boolean): Long = 1L
+            override fun onTrafficSnapshot(snapshot: TrafficStatsSnapshot, generation: Long) = Unit
+        }
+        val previousHooks = TrafficStatsCollector.hooks
+        TrafficStatsCollector.hooks = fakeHooks
+        try {
+            TrafficStatsCollector.onCoreStarted(proxyService, sessionStartedAt = 1_000L, nowElapsedMs = 1_000L)
+            val client = mock<Context>()
+            var received: TrafficStatsSnapshot? = null
+            val resultCaptor = argumentCaptor<BroadcastReceiver>()
+            val request = mockConstruction(Intent::class.java).use { intents ->
+                MessageHelper.requestTrafficStats(client) { received = it }
+                intents.constructed().single().also { req ->
+                    verify(req).setPackage(AppConfig.ANG_PACKAGE)
+                    verify(req).putExtra("key", AppConfig.MSG_TRAFFIC_STATS)
+                    verify(client).sendOrderedBroadcast(
+                        eq(req), isNull(), resultCaptor.capture(), isNull(), eq(Activity.RESULT_CANCELED), isNull(), isNull()
+                    )
+                    whenever(req.action).thenReturn(AppConfig.BROADCAST_ACTION_SERVICE)
+                    whenever(req.getIntExtra("key", 0)).thenReturn(AppConfig.MSG_TRAFFIC_STATS)
+                }
+            }
+            val completion = spy(resultCaptor.firstValue)
+            val receiver = spy(commands)
+            doReturn(false, true).whenever(receiver).isOrderedBroadcast
+            doNothing().whenever(receiver).setResult(any(), isNull(), any())
+            mockConstruction(Bundle::class.java).use { bundles ->
+                receiver.onReceive(proxyService, request)
+                assertEquals(0, bundles.constructed().size)
+
+                receiver.onReceive(proxyService, request)
+                val extras = bundles.constructed().single()
+                val expected = TrafficStatsCollector.snapshot()
+                verify(extras).putSerializable("content", expected)
+                verify(receiver).setResult(Activity.RESULT_OK, null, extras)
+
+                whenever(extras.serializable<TrafficStatsSnapshot>("content")).thenReturn(expected)
+                doReturn(Activity.RESULT_OK).whenever(completion).resultCode
+                doReturn(extras).whenever(completion).getResultExtras(false)
+                completion.onReceive(proxyService, request)
+                assertEquals(expected, received)
+                assertEquals(1_000L, received?.sessionId)
+                assertEquals(0, nativeCoreChecks)
+            }
+        } finally {
+            TrafficStatsCollector.onExplicitStop()
+            TrafficStatsCollector.hooks = previousHooks
+        }
+    }
+
+    @Test
+    fun speedSettingCommandClearsNotificationSpeedWhenDisabled() {
+        val (commands, _) = register()
+        whenever(service.getService()).thenReturn(service)
+        val allowedCalls = mutableListOf<Boolean>()
+        val fakeHooks = object : TrafficStatsCollector.Hooks {
+            override fun isSessionActive(): Boolean = false
+            override fun isCoreLive(): Boolean = error("Main thread must not call native isCoreLive()")
+            override fun queryStatsOrNull(): List<OutboundTrafficStat>? = null
+            override fun isNotificationSpeedEnabled(): Boolean = false
+            override fun isScreenInteractive(service: Service): Boolean = true
+            override fun elapsedRealtime(): Long = 2_000L
+            override fun onCoreRunning() = Unit
+            override fun setNotificationSpeedAllowed(allowed: Boolean): Long {
+                allowedCalls.add(allowed)
+                return allowedCalls.size.toLong()
+            }
+            override fun onTrafficSnapshot(snapshot: TrafficStatsSnapshot, generation: Long) = Unit
+        }
+        val previousHooks = TrafficStatsCollector.hooks
+        TrafficStatsCollector.hooks = fakeHooks
+        try {
+            val request = mock<Intent>()
+            whenever(request.action).thenReturn(AppConfig.BROADCAST_ACTION_SERVICE)
+            whenever(request.getIntExtra("key", 0)).thenReturn(AppConfig.MSG_SPEED_SETTING_CHANGED)
+            whenever(request.serializable<Boolean>("content")).thenReturn(false)
+
+            commands.onReceive(service, request)
+            assertEquals(listOf(false), allowedCalls)
+        } finally {
+            TrafficStatsCollector.onExplicitStop()
+            TrafficStatsCollector.hooks = previousHooks
         }
     }
 }
