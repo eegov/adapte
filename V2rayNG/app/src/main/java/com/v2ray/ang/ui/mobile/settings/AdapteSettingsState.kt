@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.handler.AppLocaleManager
+import com.v2ray.ang.handler.DelayTimeout
 import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.LocalProxyCredentials
 import com.v2ray.ang.handler.MmkvManager
@@ -431,13 +432,12 @@ class AdapteSettingsState(
     }
 
     private fun readPingTimeout(): String =
-        readString(AppConfig.PREF_REAL_PING_TIMEOUT, "0").toLongOrNull()
-            ?.takeIf { it > 0 }?.coerceAtMost(60)?.toString() ?: "12"
+        DelayTimeout.seconds(readString(AppConfig.PREF_REAL_PING_TIMEOUT, "0").toLongOrNull() ?: 0L).toString()
 
     fun updateRealPingTimeout(value: String): Boolean {
         val seconds = value.trim().ifEmpty { "0" }.toIntOrNull() ?: return false
         if (seconds !in 0..60) return false
-        val effective = if (seconds == 0) "12" else seconds.toString()
+        val effective = DelayTimeout.seconds(seconds.toLong()).toString()
         if (realPingTimeout == effective) return true
         persistString(AppConfig.PREF_REAL_PING_TIMEOUT, seconds.toString())
         realPingTimeout = effective

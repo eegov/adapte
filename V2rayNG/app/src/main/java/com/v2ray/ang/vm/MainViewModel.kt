@@ -42,6 +42,7 @@ import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.ExitCountryBatchResolver
 import com.v2ray.ang.handler.ExitCountryStore
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.DelayTimeout
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.helper.MessageHelper
@@ -1476,7 +1477,7 @@ class MainViewModel(
         }
         delayDeadline?.cancel()
         delayDeadline = viewModelScope.launch {
-            kotlinx.coroutines.delay(28_000)
+            kotlinx.coroutines.delay(DelayTimeout.currentDeadlineMs(SettingsManager.getRealPingTimeout()))
             if (testRequests.completeCurrent(request.id)) {
                 val result = ConnectionTestResult(-1)
                 _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(result), lastTest = result) }
