@@ -82,6 +82,8 @@ The cache helps decide who to test first. Switching requires fresh measurements.
 
 ### Probe limits
 
+Under **Settings → Server check**, the real-delay test timeout defaults to 12 seconds. Set it to 1-60 seconds. A shorter timeout can also rule out slower Auto candidates. Auto keeps its own time limit and stops at the earlier deadline.
+
 * At 16 KiB/s a 64 KiB download gets up to 4 seconds. A shorter configured timeout takes precedence. At 300-second intervals, scheduled tests alone use about 18 MiB per day, excluding overhead, retries and backup checks.
 * Through its private listener, Adapté reads the first 64 KiB without compression. Routing rules affect the path. For candidates and without that listener, the library reports only the HTTP time including the entire body. Adapté uses the same time threshold. The response size is unknown, so a large file can make the estimated speed too low.
 * A JNI call can keep running after a timeout or network change. Adapté discards late results without caching them. At most three native Auto probes can run at once, including background checks. Each holds its slot until it finishes, so waiting for a slot can extend the search.

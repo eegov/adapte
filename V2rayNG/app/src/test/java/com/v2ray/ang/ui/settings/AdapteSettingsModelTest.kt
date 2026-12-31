@@ -50,6 +50,30 @@ class AdapteSettingsModelTest {
     }
 
     @Test
+    fun delayTimeoutUsesTheNativeDefaultAndValidatesBeforeSaving() {
+        val vm = SettingsViewModel(mock<Application>())
+        val state = AdapteSettingsState(vm, dynamicColorSupported = true)
+        assertEquals("12", state.realPingTimeout)
+        assertTrue(state.updateRealPingTimeout("12"))
+        assertFalse(SettingsChangeManager.consumeRestartService())
+        for (value in listOf("1", "60")) {
+            assertTrue(state.updateRealPingTimeout(value))
+            assertTrue(SettingsChangeManager.consumeRestartService())
+            assertEquals(value, settingsStrings[AppConfig.PREF_REAL_PING_TIMEOUT])
+            assertEquals(value, AdapteSettingsState(vm, dynamicColorSupported = true).realPingTimeout)
+        }
+        for (value in listOf("-1", "61", "bad")) {
+            assertFalse(state.updateRealPingTimeout(value))
+            assertEquals("60", settingsStrings[AppConfig.PREF_REAL_PING_TIMEOUT])
+        }
+        assertFalse(SettingsChangeManager.consumeRestartService())
+        assertTrue(state.updateRealPingTimeout(""))
+        assertEquals("0", settingsStrings[AppConfig.PREF_REAL_PING_TIMEOUT])
+        assertEquals("12", state.realPingTimeout)
+        assertTrue(SettingsChangeManager.consumeRestartService())
+    }
+
+    @Test
     fun dynamicColorDefaultsToFalseSoFlagColorsWorkByDefault() {
         assertFalse(ThemeManager.DEFAULT_DYNAMIC_COLOR)
         assertFalse(ThemeManager.dynamicColorEnabled.value)

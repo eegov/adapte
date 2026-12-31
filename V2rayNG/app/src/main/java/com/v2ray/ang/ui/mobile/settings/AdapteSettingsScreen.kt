@@ -579,6 +579,7 @@ fun AdapteSettingsScreen(
             SettingsPageId.ServerCheck -> {
                 val delayUrlTitle = stringResource(R.string.settings_delay_url_title)
                 val concurrencyTitle = stringResource(R.string.settings_concurrency_title)
+                val editTimeout = pingTimeoutEditor(state, ::openTextInput)
                 val ipUrlTitle = stringResource(R.string.settings_ip_url_title)
 
                 AdapteSettingGroup(title = stringResource(R.string.settings_check_after_section)) {
@@ -613,6 +614,14 @@ fun AdapteSettingsScreen(
                                     keyboardType = KeyboardType.Uri,
                                 ) { state.updateDelayTestUrl(it.trim()); null }
                             },
+                        )
+                    }
+                    row { shape ->
+                        AdapteValueRow(
+                            title = stringResource(R.string.title_pref_real_ping_timeout),
+                            value = state.realPingTimeout,
+                            shape = shape,
+                            onClick = editTimeout,
                         )
                     }
                     row { shape ->
@@ -1583,6 +1592,11 @@ private fun SettingsSearchResults(
             onOpenTextInput(delayUrlTitle, state.delayTestUrl, null, KeyboardType.Uri, true) { state.updateDelayTestUrl(it.trim()); null }
         }
         val concurrencyTitle = stringResource(R.string.settings_concurrency_title)
+        addValue(
+            "check.timeout", stringResource(R.string.title_pref_real_ping_timeout), null,
+            checkTitle, "ping timeout seconds", state.realPingTimeout,
+            onClick = pingTimeoutEditor(state, onOpenTextInput),
+        )
         addValue("check.dpar", concurrencyTitle, null, checkTitle, "concurrency ping parallel", formatOptionalValue(state.realPingConcurrency, notSet)) {
             onOpenTextInput(concurrencyTitle, state.realPingConcurrency, null, KeyboardType.Number, true) { state.updateRealPingConcurrency(it.trim()); null }
         }
@@ -1714,6 +1728,20 @@ private fun SettingsSearchResults(
             matches.forEach { item ->
                 row { shape -> item.render(shape) }
             }
+        }
+    }
+}
+
+@Composable
+private fun pingTimeoutEditor(
+    state: AdapteSettingsState,
+    open: (String, String, String?, KeyboardType, Boolean, (String) -> String?) -> Unit,
+): () -> Unit {
+    val title = stringResource(R.string.title_pref_real_ping_timeout)
+    val invalid = stringResource(R.string.acc_invalid_field_value)
+    return {
+        open(title, state.realPingTimeout, "1-60", KeyboardType.Number, true) {
+            if (state.updateRealPingTimeout(it)) null else invalid
         }
     }
 }

@@ -73,6 +73,8 @@ class AdapteSettingsState(
         private set
     var delayTestUrl by mutableStateOf(readString(AppConfig.PREF_DELAY_TEST_URL, ""))
         private set
+    var realPingTimeout by mutableStateOf(readPingTimeout())
+        private set
     var realPingConcurrency by mutableStateOf(readString(AppConfig.PREF_REAL_PING_CONCURRENCY, "16"))
         private set
     var ipApiUrl by mutableStateOf(readString(AppConfig.PREF_IP_API_URL, ""))
@@ -262,6 +264,7 @@ class AdapteSettingsState(
         autoSortAfterTest = readBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
         autoRemoveInvalidAfterTest = readBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
         delayTestUrl = readString(AppConfig.PREF_DELAY_TEST_URL, "")
+        realPingTimeout = readPingTimeout()
         realPingConcurrency = readString(AppConfig.PREF_REAL_PING_CONCURRENCY, "16")
         ipApiUrl = readString(AppConfig.PREF_IP_API_URL, "")
 
@@ -425,6 +428,20 @@ class AdapteSettingsState(
         if (delayTestUrl == value) return
         delayTestUrl = value
         persistString(AppConfig.PREF_DELAY_TEST_URL, value)
+    }
+
+    private fun readPingTimeout(): String =
+        readString(AppConfig.PREF_REAL_PING_TIMEOUT, "0").toLongOrNull()
+            ?.takeIf { it > 0 }?.coerceAtMost(60)?.toString() ?: "12"
+
+    fun updateRealPingTimeout(value: String): Boolean {
+        val seconds = value.trim().ifEmpty { "0" }.toIntOrNull() ?: return false
+        if (seconds !in 0..60) return false
+        val effective = if (seconds == 0) "12" else seconds.toString()
+        if (realPingTimeout == effective) return true
+        persistString(AppConfig.PREF_REAL_PING_TIMEOUT, seconds.toString())
+        realPingTimeout = effective
+        return true
     }
 
     fun updateRealPingConcurrency(value: String) {
