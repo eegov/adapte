@@ -8,18 +8,22 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
@@ -31,6 +35,7 @@ import com.v2ray.ang.ui.mobile.compose.AdapteNavRow
 import com.v2ray.ang.ui.mobile.compose.AdaptePageScaffold
 import com.v2ray.ang.ui.mobile.compose.AdapteSearchField
 import com.v2ray.ang.ui.mobile.compose.AdapteSettingGroup
+import com.v2ray.ang.ui.mobile.compose.AdapteSubpageTransition
 import com.v2ray.ang.ui.mobile.compose.AdapteSwitchRow
 import com.v2ray.ang.ui.mobile.compose.AdapteValueRow
 import com.v2ray.ang.ui.mobile.compose.SheetChoice
@@ -51,6 +56,12 @@ data class SettingsExternalActions(
     val onOpenModeHelp: () -> Unit,
 )
 
+private data class SettingsNavTarget(
+    val page: SettingsPageId,
+    val depth: Int,
+    val search: String?,
+)
+
 private sealed interface ActiveSheet {
     data object Theme : ActiveSheet
     data object AppColor : ActiveSheet
@@ -63,6 +74,7 @@ private sealed interface ActiveSheet {
     data object InterfaceAddress : ActiveSheet
     data object HevLogLevel : ActiveSheet
     data object LeastLoadMethod : ActiveSheet
+    data object ProxyCredentials : ActiveSheet
 
     data class TextInput(
         val title: String,
@@ -81,6 +93,9 @@ fun AdapteSettingsScreen(
     systemVpnSettingsAvailable: Boolean,
     external: SettingsExternalActions,
     onClose: () -> Unit,
+    onApplyPendingChanges: () -> Unit = {},
+    embedded: Boolean = false,
+    bottomPadding: Dp = 0.dp,
 ) {
     var stackNames by rememberSaveable { mutableStateOf(listOf(SettingsPageId.Root.name)) }
     val currentPage = SettingsPageId.entries.firstOrNull { it.name == stackNames.lastOrNull() } ?: SettingsPageId.Root
@@ -88,8 +103,13 @@ fun AdapteSettingsScreen(
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var activeSheet by remember { mutableStateOf<ActiveSheet?>(null) }
+    val currentOnApplyPendingChanges by rememberUpdatedState(onApplyPendingChanges)
+    val currentOnClose by rememberUpdatedState(onClose)
+    val focusManager = LocalFocusManager.current
 
     fun navigateTo(page: SettingsPageId) {
+        if (stackNames.lastOrNull() == page.name) return
+        if (searchActive) focusManager.clearFocus()
         searchActive = false
         searchQuery = ""
         stackNames = stackNames + page.name
@@ -100,13 +120,18 @@ fun AdapteSettingsScreen(
             searchActive -> {
                 searchActive = false
                 searchQuery = ""
+                currentOnApplyPendingChanges()
             }
             stackNames.size > 1 -> {
                 val popped = stackNames.last()
-                stackNames = stackNames.dropLast(1)
+                val remaining = stackNames.dropLast(1)
+                stackNames = remaining
                 pageStates.removeState(popped)
+                if (remaining.size == 1) {
+                    currentOnApplyPendingChanges()
+                }
             }
-            else -> onClose()
+            else -> currentOnClose()
         }
     }
 
@@ -196,66 +221,63 @@ fun AdapteSettingsScreen(
     val obsTitle = stringResource(R.string.settings_obs_title)
     val rootModeTitle = stringResource(R.string.settings_root_title)
 
-    val pageTitle = when (currentPage) {
-        SettingsPageId.Root -> stringResource(R.string.title_settings)
-        SettingsPageId.Connection -> connTitle
-        SettingsPageId.Appearance -> lookTitle
-        SettingsPageId.ServerCheck -> checkTitle
-        SettingsPageId.Expert -> expertTitle
-        SettingsPageId.Dns -> dnsTitle
-        SettingsPageId.LocalProxy -> proxyTitle
-        SettingsPageId.Fragment -> fragTitle
-        SettingsPageId.Core -> coreTitle
-        SettingsPageId.Tunnel -> tunTitle
-        SettingsPageId.Observatory -> obsTitle
-        SettingsPageId.RootMode -> rootModeTitle
+    LaunchedEffect(currentPage) {
+        if (currentPage == SettingsPageId.Core) {
+            state.loadCoreVersion()
+        }
     }
 
-    val pageNote = when (currentPage) {
-        SettingsPageId.Expert -> stringResource(R.string.settings_expert_note)
-        SettingsPageId.LocalProxy -> stringResource(R.string.settings_proxy_note)
-        SettingsPageId.Fragment -> stringResource(R.string.settings_frag_note)
-        SettingsPageId.Core -> state.summaries.coreVersion.takeIf { it.isNotBlank() }
-            ?.let { stringResource(R.string.settings_core_version, it) }
-        SettingsPageId.Observatory -> stringResource(R.string.settings_obs_note)
-        else -> null
-    }
-
-    pageStates.SaveableStateProvider(currentPage.name) {
-        AdaptePageScaffold(
-            title = pageTitle,
-            note = pageNote.takeUnless { currentPage == SettingsPageId.Root && searchQuery.isNotBlank() },
-            isLoading = isLoading,
-            onBackClick = ::navigateBack,
-            actions = {
-                if (currentPage == SettingsPageId.Root) {
-                    IconButton(
-                        onClick = {
-                            searchActive = !searchActive
-                            if (!searchActive) searchQuery = ""
-                        },
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_search_24dp),
-                            contentDescription = stringResource(R.string.settings_search_label),
-                            tint = MaterialTheme.colorScheme.onSurface,
+    val navTarget = SettingsNavTarget(currentPage, stackNames.size, searchQuery.takeIf { searchActive })
+    AdapteSubpageTransition(
+        targetState = navTarget,
+        depth = { it.depth },
+        contentKey = { it.page.name },
+        label = "SettingsSubpageTransition",
+    ) { target ->
+        val page = target.page
+        val pageTitle = settingsPageTitle(page)
+        val pageNote = settingsPageNote(page, state.summaries.coreVersion)
+        pageStates.SaveableStateProvider(page.name) {
+            AdaptePageScaffold(
+                title = pageTitle,
+                note = pageNote.takeUnless { page == SettingsPageId.Root && !target.search.isNullOrBlank() },
+                isLoading = isLoading,
+                onBackClick = { navigateBack() },
+                showBack = !embedded || page != SettingsPageId.Root,
+                bottomPadding = bottomPadding,
+                includeNavigationBarsInset = !embedded,
+                actions = {
+                    if (page == SettingsPageId.Root) {
+                        IconButton(
+                            onClick = {
+                                searchActive = !searchActive
+                                if (!searchActive) {
+                                    searchQuery = ""
+                                    currentOnApplyPendingChanges()
+                                }
+                            },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_search_24dp),
+                                contentDescription = stringResource(R.string.settings_search_label),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                },
+                headerExtra = if (page == SettingsPageId.Root && target.search != null) {
+                    {
+                        AdapteSearchField(
+                            query = target.search,
+                            onQueryChange = { if (searchActive) searchQuery = it },
+                            placeholder = stringResource(R.string.settings_search_placeholder),
+                            modifier = Modifier.padding(top = 16.dp),
                         )
                     }
-                }
-            },
-            headerExtra = if (currentPage == SettingsPageId.Root && searchActive) {
-                {
-                    AdapteSearchField(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        placeholder = stringResource(R.string.settings_search_placeholder),
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
-                }
-            } else null,
-        ) {
-        when (currentPage) {
+                } else null,
+            ) {
+            when (page) {
             SettingsPageId.Root -> {
                 val subsSummary = formatRootSubscriptionsSummary(
                     names = state.summaries.subscriptionNames,
@@ -279,9 +301,9 @@ fun AdapteSettingsScreen(
                     selectedOnlyText = stringResource(R.string.settings_apps_selected),
                     exceptSelectedText = stringResource(R.string.settings_apps_except),
                 )
-                if (searchQuery.isNotBlank()) {
+                if (!target.search.isNullOrBlank()) {
                     SettingsSearchResults(
-                        query = searchQuery,
+                        query = target.search,
                         state = state,
                         deps = deps,
                         systemVpnSettingsAvailable = systemVpnSettingsAvailable,
@@ -291,9 +313,11 @@ fun AdapteSettingsScreen(
                         invalidDurationError = invalidDurationError,
                         invalidSamplingError = invalidSamplingError,
                         external = external,
-                        navigateTo = ::navigateTo,
+                        navigateTo = { navigateTo(it) },
                         onOpenSheet = { activeSheet = it },
-                        onOpenTextInput = ::openTextInput,
+                        onOpenTextInput = { title, initialValue, note, keyboardType, singleLine, onConfirm ->
+                            openTextInput(title, initialValue, note, keyboardType, singleLine, onConfirm)
+                        },
                         themeValue = labelFor(themeEntries, themeValues, state.uiModeNight),
                         colorValue = if (state.dynamicColor && state.dynamicColorSupported) colorWallpaperTitle else colorFlagTitle,
                         languageValue = languageChoices.firstOrNull { it.value == state.language }?.title ?: languageAutoLabel,
@@ -555,6 +579,7 @@ fun AdapteSettingsScreen(
             SettingsPageId.ServerCheck -> {
                 val delayUrlTitle = stringResource(R.string.settings_delay_url_title)
                 val concurrencyTitle = stringResource(R.string.settings_concurrency_title)
+                val editTimeout = pingTimeoutEditor(state, ::openTextInput)
                 val ipUrlTitle = stringResource(R.string.settings_ip_url_title)
 
                 AdapteSettingGroup(title = stringResource(R.string.settings_check_after_section)) {
@@ -589,6 +614,14 @@ fun AdapteSettingsScreen(
                                     keyboardType = KeyboardType.Uri,
                                 ) { state.updateDelayTestUrl(it.trim()); null }
                             },
+                        )
+                    }
+                    row { shape ->
+                        AdapteValueRow(
+                            title = stringResource(R.string.title_pref_real_ping_timeout),
+                            value = state.realPingTimeout,
+                            shape = shape,
+                            onClick = editTimeout,
                         )
                     }
                     row { shape ->
@@ -814,15 +847,13 @@ fun AdapteSettingsScreen(
 
             SettingsPageId.LocalProxy -> {
                 val portTitle = stringResource(R.string.settings_proxy_port_title)
-                val userTitle = stringResource(R.string.settings_proxy_user_title)
-                val passTitle = stringResource(R.string.settings_proxy_pass_title)
 
                 AdapteSettingGroup {
                     row { shape ->
                         AdapteSwitchRow(
                             title = stringResource(R.string.settings_proxy_enabled_title),
-                            subtitle = stringResource(R.string.settings_proxy_enabled_sub),
-                            checked = state.enableLocalProxy,
+                            subtitle = proxyRequirement(deps),
+                            checked = deps.effectiveLocalProxy,
                             enabled = !deps.localProxyForced,
                             onCheckedChange = state::updateEnableLocalProxy,
                             shape = shape,
@@ -853,32 +884,12 @@ fun AdapteSettingsScreen(
                         )
                     }
                     row { shape ->
-                        AdapteValueRow(
-                            title = userTitle,
-                            value = formatOptionalValue(state.socksUsername, notSet),
+                        AdapteActionRow(
+                            title = stringResource(R.string.adapte_proxy_credentials),
+                            subtitle = if (deps.authenticated) null else stringResource(R.string.adapte_proxy_anonymous),
                             enabled = deps.effectiveLocalProxy,
                             shape = shape,
-                            onClick = {
-                                openTextInput(
-                                    title = userTitle,
-                                    initialValue = state.socksUsername,
-                                ) { state.updateSocksUsername(it.trim()); null }
-                            },
-                        )
-                    }
-                    row { shape ->
-                        AdapteValueRow(
-                            title = passTitle,
-                            value = formatPasswordDisplay(state.socksPassword, notSet),
-                            enabled = deps.effectiveLocalProxy,
-                            shape = shape,
-                            onClick = {
-                                openTextInput(
-                                    title = passTitle,
-                                    initialValue = state.socksPassword,
-                                    keyboardType = KeyboardType.Password,
-                                ) { state.updateSocksPassword(it); null }
-                            },
+                            onClick = { activeSheet = ActiveSheet.ProxyCredentials },
                         )
                     }
                     row { shape ->
@@ -906,9 +917,9 @@ fun AdapteSettingsScreen(
                     row { shape ->
                         AdapteSwitchRow(
                             title = stringResource(R.string.settings_proxy_http_title),
-                            subtitle = stringResource(R.string.settings_proxy_http_sub),
-                            checked = state.appendHttpProxy,
-                            enabled = deps.effectiveLocalProxy,
+                            subtitle = proxyHttpSummary(deps),
+                            checked = state.appendHttpProxy && deps.httpProxyAvailable,
+                            enabled = deps.httpProxyAvailable,
                             onCheckedChange = state::updateAppendHttpProxy,
                             shape = shape,
                         )
@@ -1199,7 +1210,8 @@ fun AdapteSettingsScreen(
                     }
                 }
             }
-        }
+            }
+            }
         }
     }
 
@@ -1340,6 +1352,8 @@ fun AdapteSettingsScreen(
             onDismiss = { activeSheet = null },
         )
 
+        ActiveSheet.ProxyCredentials -> ProxyCredentialsDialog(state) { activeSheet = null }
+
         is ActiveSheet.TextInput -> AdapteInputBottomSheet(
             title = sheet.title,
             note = sheet.note,
@@ -1352,6 +1366,36 @@ fun AdapteSettingsScreen(
 
         null -> Unit
     }
+}
+
+private val SETTINGS_PAGE_TITLE_RES: Map<SettingsPageId, Int> = mapOf(
+    SettingsPageId.Root to R.string.title_settings,
+    SettingsPageId.Connection to R.string.settings_conn_title,
+    SettingsPageId.Appearance to R.string.settings_look_title,
+    SettingsPageId.ServerCheck to R.string.settings_check_title,
+    SettingsPageId.Expert to R.string.settings_expert_title,
+    SettingsPageId.Dns to R.string.settings_dns_title,
+    SettingsPageId.LocalProxy to R.string.settings_proxy_title,
+    SettingsPageId.Fragment to R.string.settings_frag_title,
+    SettingsPageId.Core to R.string.settings_core_title,
+    SettingsPageId.Tunnel to R.string.settings_tun_title,
+    SettingsPageId.Observatory to R.string.settings_obs_title,
+    SettingsPageId.RootMode to R.string.settings_root_title,
+)
+
+@Composable
+private fun settingsPageTitle(page: SettingsPageId): String =
+    stringResource(SETTINGS_PAGE_TITLE_RES[page] ?: R.string.title_settings)
+
+@Composable
+private fun settingsPageNote(page: SettingsPageId, coreVersion: String): String? = when (page) {
+    SettingsPageId.Expert -> stringResource(R.string.settings_expert_note)
+    SettingsPageId.LocalProxy -> stringResource(R.string.settings_proxy_note)
+    SettingsPageId.Fragment -> stringResource(R.string.settings_frag_note)
+    SettingsPageId.Core -> coreVersion.takeIf { it.isNotBlank() }
+        ?.let { stringResource(R.string.settings_core_version, it) }
+    SettingsPageId.Observatory -> stringResource(R.string.settings_obs_note)
+    else -> null
 }
 
 @Composable
@@ -1548,6 +1592,11 @@ private fun SettingsSearchResults(
             onOpenTextInput(delayUrlTitle, state.delayTestUrl, null, KeyboardType.Uri, true) { state.updateDelayTestUrl(it.trim()); null }
         }
         val concurrencyTitle = stringResource(R.string.settings_concurrency_title)
+        addValue(
+            "check.timeout", stringResource(R.string.title_pref_real_ping_timeout), null,
+            checkTitle, "ping timeout seconds", state.realPingTimeout,
+            onClick = pingTimeoutEditor(state, onOpenTextInput),
+        )
         addValue("check.dpar", concurrencyTitle, null, checkTitle, "concurrency ping parallel", formatOptionalValue(state.realPingConcurrency, notSet)) {
             onOpenTextInput(concurrencyTitle, state.realPingConcurrency, null, KeyboardType.Number, true) { state.updateRealPingConcurrency(it.trim()); null }
         }
@@ -1582,23 +1631,18 @@ private fun SettingsSearchResults(
         addValue("dns.resolve", stringResource(R.string.settings_outbound_resolve_title), null, dnsTitle, "outbound domain resolve", outboundResolveValue) { onOpenSheet(ActiveSheet.OutboundResolve) }
 
         // Local proxy settings
-        addSwitch("proxy.on", stringResource(R.string.settings_proxy_enabled_title), stringResource(R.string.settings_proxy_enabled_sub), proxyTitle, "local proxy socks", state.enableLocalProxy, !deps.localProxyForced, state::updateEnableLocalProxy)
+        addSwitch("proxy.on", stringResource(R.string.settings_proxy_enabled_title), proxyRequirement(deps), proxyTitle, "local proxy socks", deps.effectiveLocalProxy, !deps.localProxyForced, state::updateEnableLocalProxy)
         val portTitle = stringResource(R.string.settings_proxy_port_title)
         addValue("proxy.port", portTitle, null, proxyTitle, "socks port", formatOptionalValue(state.socksPort, notSet), deps.socksPortEnabled) {
             onOpenTextInput(portTitle, state.socksPort, null, KeyboardType.Number, true) { state.updateSocksPort(it.trim()); null }
         }
         addSwitch("proxy.dport", stringResource(R.string.settings_proxy_dynamic_port_title), null, proxyTitle, "dynamic socks port", state.dynamicSocksPort, deps.effectiveLocalProxy, state::updateDynamicSocksPort)
-        val userTitle = stringResource(R.string.settings_proxy_user_title)
-        addValue("proxy.user", userTitle, null, proxyTitle, "socks username login", formatOptionalValue(state.socksUsername, notSet), deps.effectiveLocalProxy) {
-            onOpenTextInput(userTitle, state.socksUsername, null, KeyboardType.Text, true) { state.updateSocksUsername(it.trim()); null }
-        }
-        val passTitle = stringResource(R.string.settings_proxy_pass_title)
-        addValue("proxy.pass", passTitle, null, proxyTitle, "socks password", formatPasswordDisplay(state.socksPassword, notSet), deps.effectiveLocalProxy) {
-            onOpenTextInput(passTitle, state.socksPassword, null, KeyboardType.Password, true) { state.updateSocksPassword(it); null }
+        addNav("proxy.credentials", stringResource(R.string.adapte_proxy_credentials), null, proxyTitle, "socks username login password") {
+            navigateTo(SettingsPageId.LocalProxy)
         }
         addSwitch("proxy.udp", stringResource(R.string.settings_proxy_udp_title), stringResource(R.string.settings_proxy_udp_sub), proxyTitle, "socks5 udp", state.socksEnableUdp, deps.effectiveLocalProxy, state::updateSocksEnableUdp)
         addSwitch("proxy.share", stringResource(R.string.settings_proxy_share_title), stringResource(R.string.settings_proxy_share_sub), proxyTitle, "lan sharing proxy", state.proxySharing, deps.effectiveLocalProxy, state::updateProxySharing)
-        addSwitch("proxy.http", stringResource(R.string.settings_proxy_http_title), stringResource(R.string.settings_proxy_http_sub), proxyTitle, "append http proxy", state.appendHttpProxy, deps.effectiveLocalProxy, state::updateAppendHttpProxy)
+        addSwitch("proxy.http", stringResource(R.string.settings_proxy_http_title), proxyHttpSummary(deps), proxyTitle, "append http proxy", state.appendHttpProxy && deps.httpProxyAvailable, deps.httpProxyAvailable, state::updateAppendHttpProxy)
 
         // Fragment settings
         addSwitch("frag.on", stringResource(R.string.settings_frag_enabled_title), null, fragTitle, "fragment", state.fragment, onChange = state::updateFragment)
@@ -1684,6 +1728,20 @@ private fun SettingsSearchResults(
             matches.forEach { item ->
                 row { shape -> item.render(shape) }
             }
+        }
+    }
+}
+
+@Composable
+private fun pingTimeoutEditor(
+    state: AdapteSettingsState,
+    open: (String, String, String?, KeyboardType, Boolean, (String) -> String?) -> Unit,
+): () -> Unit {
+    val title = stringResource(R.string.title_pref_real_ping_timeout)
+    val invalid = stringResource(R.string.acc_invalid_field_value)
+    return {
+        open(title, state.realPingTimeout, "1-60", KeyboardType.Number, true) {
+            if (state.updateRealPingTimeout(it)) null else invalid
         }
     }
 }

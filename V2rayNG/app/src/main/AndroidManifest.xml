@@ -432,6 +432,12 @@
             android:process=":bg" />
 
         <provider
+            android:name=".service.SubscriptionRouteProvider"
+            android:authorities="${applicationId}.subscription-route"
+            android:exported="false"
+            android:process=":daemon" />
+
+        <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.cache"
             android:exported="false"

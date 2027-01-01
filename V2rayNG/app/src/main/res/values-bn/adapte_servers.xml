@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_default">ডিফল্ট</string>
+    <string name="sort_name">নাম অনুযায়ী</string>
+    <string name="sort_country">দেশ অনুযায়ী</string>
+    <string name="sort_menu_label">তালিকা সাজানো</string>
+    <string name="sort_flip_direction">সাজানোর ক্রম উল্টান</string>
+    <string name="server_reorder_action">ক্রম বদলান</string>
+    <string name="server_reorder_save">সংরক্ষণ</string>
+    <string name="server_ping_one">লেটেন্সি পরীক্ষা করুন</string>
+    <string name="server_search_reset">অনুসন্ধান রিসেট করুন</string>
+    <string name="sub_info_details">সাবস্ক্রিপশন তথ্য</string>
+    <string name="sub_refresh_now">সাবস্ক্রিপশন আপডেট করুন</string>
+    <string name="server_row_menu">সার্ভার মেনু</string>
+</resources>

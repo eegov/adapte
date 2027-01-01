@@ -133,6 +133,7 @@ internal data class ReportSummary(
 
 internal enum class TierChangeKind(@param:StringRes val reasonRes: Int) {
     FAILOVER(R.string.diag_reason_failover),
+    REFRESH(R.string.notification_channel_subscription_updates),
     RECOVERY(R.string.diag_reason_recovery),
     FASTER(R.string.diag_reason_faster),
     SWITCH_FAILED(R.string.diag_reason_failed),
@@ -244,6 +245,7 @@ internal fun presentTierChange(events: List<TierEvent>, change: TierEvent): Pres
     val entry = presentTierEvent(event, latestChange = true)
     val explanation = when (entry.changeKind) {
         TierChangeKind.FAILOVER -> R.string.diag_latest_failover
+        TierChangeKind.REFRESH -> R.string.notification_channel_subscription_updates
         TierChangeKind.RECOVERY -> R.string.diag_latest_recovery
         TierChangeKind.FASTER -> {
             val before = event.decision?.previousCheckMs
@@ -264,7 +266,7 @@ internal fun presentTierChange(events: List<TierEvent>, change: TierEvent): Pres
 
 // TierJournal sends newest first. Only the nearest boundary can start the observed interval.
 private fun networkToSwitchMs(events: List<TierEvent>, change: TierEvent): Long? {
-    if (change.kind != TierEventKind.SWITCH || change.decision == null || change.time <= 0L) return null
+    if (change.kind != TierEventKind.SWITCH || change.decision == null || change.decision.afterRefresh || change.time <= 0L) return null
     if ((1..events.lastIndex).any { events[it].time > events[it - 1].time }) return null
     val boundaries = events.filter {
         it.kind.isTierChange() || it.kind == TierEventKind.NETWORK || it.kind == TierEventKind.OFFLINE
@@ -302,6 +304,7 @@ internal fun presentTierEvent(event: TierEvent, latestChange: Boolean = false): 
         TierEventKind.FASTER -> TierChangeKind.FASTER
         TierEventKind.SWITCH -> when {
             decision == null -> TierChangeKind.SWITCH_LEGACY
+            decision.afterRefresh -> TierChangeKind.REFRESH
             decision.recovery -> TierChangeKind.RECOVERY
             else -> TierChangeKind.FAILOVER
         }

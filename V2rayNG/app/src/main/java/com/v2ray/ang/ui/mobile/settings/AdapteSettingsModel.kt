@@ -37,11 +37,15 @@ data class SettingsDependencies(
     val enableLocalProxy: Boolean,
     val dynamicSocksPort: Boolean,
     val fragment: Boolean,
+    val root: Boolean = false,
+    val sharing: Boolean = false,
+    val authenticated: Boolean = false,
 ) {
     val isVpn: Boolean get() = mode == AppConfig.VPN
     val hevTunEnabled: Boolean get() = isVpn && useHevTun
-    val localProxyForced: Boolean get() = hevTunEnabled
+    val localProxyForced: Boolean get() = hevTunEnabled || root || sharing
     val effectiveLocalProxy: Boolean get() = enableLocalProxy || localProxyForced
+    val httpProxyAvailable: Boolean get() = effectiveLocalProxy && !authenticated
     val localDnsEnabled: Boolean get() = isVpn
     val fakeDnsEnabled: Boolean get() = isVpn && localDns
     val vpnDnsEnabled: Boolean get() = isVpn && !localDns
@@ -72,6 +76,7 @@ val ADAPTE_SETTINGS_COVERED_KEYS: Set<String> = setOf(
     AppConfig.PREF_AUTO_SORT_AFTER_TEST,
     AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST,
     AppConfig.PREF_DELAY_TEST_URL,
+    AppConfig.PREF_REAL_PING_TIMEOUT,
     AppConfig.PREF_REAL_PING_CONCURRENCY,
     AppConfig.PREF_IP_API_URL,
     // DNS

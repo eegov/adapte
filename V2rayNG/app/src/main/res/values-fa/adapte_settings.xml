@@ -60,7 +60,7 @@
     <string name="settings_theme_title">پوسته</string>
     <string name="settings_color_title">رنگ برنامه</string>
     <string name="settings_color_flag_title">بر اساس پرچم کشور</string>
-    <string name="settings_color_flag_sub">رنگ‌ها همراه با سرور تغییر می‌کنند؛ بدون VPN خاکستری است</string>
+    <string name="settings_color_flag_sub">رنگ‌ها همراه با سرور تغییر می‌کنند</string>
     <string name="settings_color_wallpaper_title">بر اساس تصویر زمینه گوشی</string>
     <string name="settings_color_wallpaper_sub">رنگ‌های Android، مستقل از سرور</string>
     <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
@@ -145,17 +145,17 @@
 
     <string name="settings_core_title">هسته Xray</string>
     <string name="settings_core_version">نسخه %1$s</string>
-    <string name="settings_core_sniff_title">تشخیص سایت از ترافیک</string>
+    <string name="settings_core_sniff_title">Sniffing</string>
     <string name="settings_core_sniff_sub">برای قوانین مبتنی بر دامنه لازم است</string>
-    <string name="settings_core_route_only_title">فقط برای قوانین</string>
+    <string name="settings_core_route_only_title">Route only</string>
     <string name="settings_core_route_only_sub">نشانی مقصد تغییر نکند</string>
     <string name="settings_core_log_title">جزئیات گزارش</string>
     <string name="settings_core_hop_title">تغییر درگاه Hysteria2، ثانیه</string>
 
-    <string name="settings_log_error">خطاها</string>
-    <string name="settings_log_warning">هشدارها</string>
-    <string name="settings_log_info">جزئیات</string>
-    <string name="settings_log_debug">اشکال‌زدایی</string>
+    <string name="settings_log_error">Error</string>
+    <string name="settings_log_warning">Warning</string>
+    <string name="settings_log_info">Info</string>
+    <string name="settings_log_debug">Debug</string>
 
     <string name="settings_tun_title">تونل</string>
     <string name="settings_tun_mtu_title">MTU</string>

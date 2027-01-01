@@ -1,6 +1,9 @@
 package com.v2ray.ang.ui.main
 
+import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
+import com.v2ray.ang.ui.mobile.main.MainTestRequests.ScopeChange
+import com.v2ray.ang.ui.mobile.main.MainUiState
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -100,5 +103,47 @@ class MainTestRequestsTest {
         assertTrue(requests.isTesting)
         assertEquals(bulk, requests.completeBulk(bulk.id))
         assertFalse(requests.isTesting)
+    }
+
+    @Test
+    fun refreshingTheOnlyGroupEndsProgressAndRejectsLateEventsEvenInReportMode() {
+        for (reportOnly in listOf(false, true)) {
+            val requests = MainTestRequests()
+            val old = requests.beginBulk("A", reportOnly = reportOnly, revision = 4)
+            val state = MainUiState(
+                isTesting = true, isRunning = true, status = MainStatus.TestProgress("1 / 4"),
+                testingGuids = if (reportOnly) emptySet() else setOf("a"),
+            )
+            assertTrue(requests.acceptsProgress(old.id))
+            assertEquals(ScopeChange.EXPIRED, requests.recheckBulk(old, 5, state.testingGuids, null))
+            val done = requests.afterBulk(state, old)
+            assertFalse(done.isTesting)
+            assertEquals(MainStatus.Connected, done.status)
+            assertTrue(done.testingGuids.isEmpty())
+            assertFalse(requests.acceptsProgress(old.id))
+            assertNull(requests.completeBulk(old.id))
+
+            val fresh = requests.beginBulk("A", revision = 5)
+            assertEquals(ScopeChange.SUPERSEDED, requests.recheckBulk(old, 5, setOf("a"), null))
+            assertFalse(requests.acceptsProgress(old.id))
+            assertTrue(requests.acceptsProgress(fresh.id))
+            assertEquals(fresh, requests.bulk)
+        }
+    }
+
+    @Test
+    fun allKeepsTheUnaffectedGroupButDropsTheOldCombinedCounter() {
+        val requests = MainTestRequests()
+        val all = requests.beginBulk("", revision = 1)
+        val both = setOf("a", "b")
+        assertEquals(ScopeChange.REDUCED, requests.recheckBulk(all, 2, both, setOf("b")))
+        assertTrue(requests.isTesting)
+        assertEquals(all, requests.bulk)
+        assertFalse(requests.acceptsProgress(all.id))
+        assertEquals(ScopeChange.EXPIRED, requests.recheckBulk(all, 3, setOf("b"), emptySet()))
+        assertFalse(requests.isTesting)
+        val fresh = requests.beginBulk("", revision = 3)
+        assertEquals(ScopeChange.UNCHANGED, requests.recheckBulk(fresh, 4, both, both))
+        assertTrue(requests.acceptsProgress(fresh.id))
     }
 }

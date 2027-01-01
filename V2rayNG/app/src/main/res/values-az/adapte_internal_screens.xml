@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_enable_toggle">Tətbiqləri seç</string>
+    <string name="apps_mode_bypass">VPN-dən yan keç</string>
+    <string name="apps_mode_proxy">VPN vasitəsilə</string>
+    <string name="apps_changed_banner">Tətbiq siyahısı dəyişdi</string>
+    <string name="apps_empty_search">Uyğun tətbiq tapılmadı</string>
+    <string name="vpn_apply_now">Tətbiq et</string>
+    <string name="routing_changed_banner">Qaydalar dəyişdi</string>
+    <string name="routing_everything_else">Qalan hər şey</string>
+    <string name="routing_outbound_proxy">VPN vasitəsilə</string>
+    <string name="routing_outbound_direct">Birbaşa</string>
+    <string name="routing_outbound_block">Blokla</string>
+    <string name="routing_presets_title">Hazır dəstlər</string>
+    <string name="routing_rule_direction">İstiqamət</string>
+    <string name="routing_rule_domains">Domenlər</string>
+    <string name="routing_rule_ips">IP ünvanları</string>
+    <string name="routing_rule_ports">Portlar</string>
+    <string name="routing_rule_network">Şəbəkə</string>
+    <string name="routing_rule_protocols">Protokollar</string>
+    <string name="routing_rule_apps">Tətbiqlər</string>
+    <string name="routing_rule_locked_short">İdxalda saxla</string>
+    <string name="routing_rule_delete">Qaydanı sil</string>
+    <string name="routing_rule_custom_server">Server seç…</string>
+    <string name="routing_rule_any">İstənilən</string>
+    <string name="routing_network_any">İstənilən</string>
+    <string name="assets_update_files">Faylları yenilə</string>
+    <string name="assets_updating">Yenilənir…</string>
+    <string name="assets_add_url">Keçidlə əlavə et</string>
+    <string name="assets_choose_file">Fayl seç</string>
+    <string name="assets_scan_qr">QR kodu skan et</string>
+    <string name="assets_source_title">Geo fayl mənbəyi</string>
+    <string name="assets_delete_source">Mənbəni sil</string>
+</resources>

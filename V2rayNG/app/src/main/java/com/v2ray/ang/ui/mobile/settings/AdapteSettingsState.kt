@@ -8,7 +8,9 @@ import androidx.compose.runtime.setValue
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.handler.AppLocaleManager
+import com.v2ray.ang.handler.DelayTimeout
 import com.v2ray.ang.handler.AutoTierSettings
+import com.v2ray.ang.handler.LocalProxyCredentials
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.root.RootManager
@@ -35,6 +37,7 @@ data class RootSummaries(
 class AdapteSettingsState(
     private val viewModel: SettingsViewModel,
     val dynamicColorSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    private val onSpeedSettingChanged: (Boolean) -> Unit = viewModel::notifySpeedSettingChanged,
 ) {
     // Appearance
     var uiModeNight by mutableStateOf(readString(AppConfig.PREF_UI_MODE_NIGHT, "0"))
@@ -70,6 +73,8 @@ class AdapteSettingsState(
     var autoRemoveInvalidAfterTest by mutableStateOf(readBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false))
         private set
     var delayTestUrl by mutableStateOf(readString(AppConfig.PREF_DELAY_TEST_URL, ""))
+        private set
+    var realPingTimeout by mutableStateOf(readPingTimeout())
         private set
     var realPingConcurrency by mutableStateOf(readString(AppConfig.PREF_REAL_PING_CONCURRENCY, "16"))
         private set
@@ -191,6 +196,9 @@ class AdapteSettingsState(
             enableLocalProxy = enableLocalProxy,
             dynamicSocksPort = dynamicSocksPort,
             fragment = fragment,
+            root = enableRootMode,
+            sharing = lanSharing,
+            authenticated = socksUsername.isNotBlank() && socksPassword.isNotBlank(),
         )
 
     init {
@@ -200,8 +208,9 @@ class AdapteSettingsState(
         }
     }
 
-    /** Reloads root summaries, core version, and persisted settings off the main thread. */
+    /** Reloads root summaries and persisted settings off the main thread without loading native Go libs. */
     suspend fun refreshFromStorage() {
+        val currentCoreVersion = summaries.coreVersion
         val loaded = withContext(Dispatchers.IO) {
             val subs = MmkvManager.decodeSubscriptions()
             val subsById = subs.associateBy { it.guid }
@@ -212,20 +221,26 @@ class AdapteSettingsState(
             }
             val perApp = MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY, false)
             val bypass = MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS, false)
-            val version = summaries.coreVersion.ifEmpty { CoreNativeManager.getLibVersion() }
             RootSummaries(
                 subscriptionNames = subNames,
                 autoTierGroupNames = autoNames,
                 autoTierPaused = autoTier.paused,
                 perAppProxyEnabled = perApp,
                 bypassAppsEnabled = bypass,
-                coreVersion = version,
+                coreVersion = currentCoreVersion,
             )
         }
         summaries = loaded
         syncAllValuesFromMmkv()
         // A restored backup writes the theme past ThemeManager.
         ThemeManager.refresh()
+    }
+
+    /** Loads the Xray core version on demand (only when the Core settings page is opened). */
+    suspend fun loadCoreVersion() {
+        if (summaries.coreVersion.isNotEmpty()) return
+        val version = withContext(Dispatchers.IO) { CoreNativeManager.getLibVersion() }
+        summaries = summaries.copy(coreVersion = version)
     }
 
     private fun syncAllValuesFromMmkv() {
@@ -250,6 +265,7 @@ class AdapteSettingsState(
         autoSortAfterTest = readBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
         autoRemoveInvalidAfterTest = readBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
         delayTestUrl = readString(AppConfig.PREF_DELAY_TEST_URL, "")
+        realPingTimeout = readPingTimeout()
         realPingConcurrency = readString(AppConfig.PREF_REAL_PING_CONCURRENCY, "16")
         ipApiUrl = readString(AppConfig.PREF_IP_API_URL, "")
 
@@ -358,6 +374,7 @@ class AdapteSettingsState(
         if (speedEnabled == value) return
         speedEnabled = value
         persistBool(AppConfig.PREF_SPEED_ENABLED, value)
+        onSpeedSettingChanged(value)
     }
 
     fun updateConfirmRemove(value: Boolean) {
@@ -412,6 +429,19 @@ class AdapteSettingsState(
         if (delayTestUrl == value) return
         delayTestUrl = value
         persistString(AppConfig.PREF_DELAY_TEST_URL, value)
+    }
+
+    private fun readPingTimeout(): String =
+        DelayTimeout.seconds(readString(AppConfig.PREF_REAL_PING_TIMEOUT, "0").toLongOrNull() ?: 0L).toString()
+
+    fun updateRealPingTimeout(value: String): Boolean {
+        val seconds = value.trim().ifEmpty { "0" }.toIntOrNull() ?: return false
+        if (seconds !in 0..60) return false
+        val effective = DelayTimeout.seconds(seconds.toLong()).toString()
+        if (realPingTimeout == effective) return true
+        persistString(AppConfig.PREF_REAL_PING_TIMEOUT, seconds.toString())
+        realPingTimeout = effective
+        return true
     }
 
     fun updateRealPingConcurrency(value: String) {
@@ -509,16 +539,18 @@ class AdapteSettingsState(
         persistBool(AppConfig.PREF_DYNAMIC_SOCKS_PORT, value)
     }
 
-    fun updateSocksUsername(value: String) {
-        if (socksUsername == value) return
-        socksUsername = value
-        persistString(AppConfig.PREF_SOCKS_USERNAME, value)
-    }
-
-    fun updateSocksPassword(value: String) {
-        if (socksPassword == value) return
-        socksPassword = value
-        persistString(AppConfig.PREF_SOCKS_PASSWORD, value)
+    internal suspend fun updateCredentials(next: LocalProxyCredentials): Boolean {
+        if (socksUsername == next.username && socksPassword == next.password) return true
+        val saved = withContext(Dispatchers.IO) {
+            LocalProxyCredentials.update(next).also {
+                if (it) SettingsChangeManager.notifySettingChanged(AppConfig.PREF_SOCKS_PASSWORD)
+            }
+        }
+        if (saved) {
+            socksUsername = next.username
+            socksPassword = next.password
+        }
+        return saved
     }
 
     fun updateSocksEnableUdp(value: Boolean) {
@@ -534,7 +566,7 @@ class AdapteSettingsState(
     }
 
     fun updateAppendHttpProxy(value: Boolean) {
-        if (appendHttpProxy == value) return
+        if (appendHttpProxy == value || value && !deps.httpProxyAvailable) return
         appendHttpProxy = value
         persistBool(AppConfig.PREF_APPEND_HTTP_PROXY, value)
     }

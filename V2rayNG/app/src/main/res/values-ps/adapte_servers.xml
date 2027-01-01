@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_default">تلواله</string>
+    <string name="sort_name">د نوم له مخې</string>
+    <string name="sort_country">د هېواد له مخې</string>
+    <string name="sort_menu_label">د لېست ترتیبول</string>
+    <string name="sort_flip_direction">د ترتیب سرچپه کول</string>
+    <string name="server_reorder_action">ترتیب بدلول</string>
+    <string name="server_reorder_save">خوندي کول</string>
+    <string name="server_ping_one">ځنډ کتل</string>
+    <string name="server_search_reset">لټون پاکول</string>
+    <string name="sub_info_details">د ګډون معلومات</string>
+    <string name="sub_refresh_now">ګډون تازه کول</string>
+    <string name="server_row_menu">د سرور مینو</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_traffic">流量</string>
+    <string name="capsule_open_traffic">打开流量标签页</string>
+    <string name="traffic_session_total">本次会话：%1$s</string>
+    <string name="traffic_speed_unavailable">暂无速率</string>
+    <string name="traffic_turn_on_hint">开启 VPN 以查看 Proxy 和 Direct。</string>
+    <string name="traffic_searching_hint">正在寻找可用服务器</string>
+    <string name="traffic_no_data">无数据传输</string>
+    <string name="traffic_no_data_hint">点击寻找替代或选择其他服务器。</string>
+    <string name="traffic_proxy_session">本次会话 Proxy</string>
+    <string name="traffic_direct_session">本次会话 Direct</string>
+    <string name="traffic_download">下载</string>
+    <string name="traffic_upload">上传</string>
+    <string name="traffic_total">总计</string>
+    <string name="traffic_direct_note">统计由 Xray 路由规则处理的直连流量。被排除在 VPN 外的应用不经过 Xray，不计入此处。</string>
+    <string name="traffic_events_section">事件</string>
+    <string name="traffic_events_empty">尚无自动切换记录</string>
+    <string name="traffic_journal">日志</string>
+</resources>

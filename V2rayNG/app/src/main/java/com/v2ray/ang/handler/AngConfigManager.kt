@@ -3,10 +3,10 @@ package com.v2ray.ang.handler
 import android.content.Context
 import android.graphics.Bitmap
 import android.text.TextUtils
+import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.dto.SubscriptionUpdateResult
-import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.SubscriptionItem
@@ -25,6 +25,7 @@ import com.v2ray.ang.fmt.VlessFmt
 import com.v2ray.ang.fmt.VmessFmt
 import com.v2ray.ang.fmt.WireguardFmt
 import com.v2ray.ang.handler.SettingsChangeManager
+import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.Base64Util
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
@@ -148,12 +149,12 @@ object AngConfigManager {
             if (guid == null) return -1
             val result = CoreConfigManager.getV2rayConfig(context, guid)
             if (result.status) {
-                Utils.setClipboard(context, result.content)
+                Utils.setSensitiveClipboard(context, result.content)
             } else {
                 return -1
             }
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to share full content to clipboard", e)
+            LogUtil.e(AppConfig.TAG, "Full configuration copy failed: ${e.javaClass.simpleName}")
             return -1
         }
         return 0
@@ -186,15 +187,21 @@ object AngConfigManager {
         }
     }
 
-    /**
-     * Imports a batch of configurations.
-     *
-     * @param server The server string.
-     * @param subid The subscription ID.
-     * @param append Whether to append the configurations.
-     * @return A pair containing the number of configurations and subscriptions imported.
-     */
+    internal data class BatchImport(
+        val profiles: Int,
+        val subscriptions: Int,
+        val update: SubscriptionUpdateResult = SubscriptionUpdateResult(),
+    ) {
+        val saved get() = profiles > 0 || subscriptions > 0
+        val successful get() = saved && update.failureCount == 0
+    }
+
     fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int, Int> {
+        val result = importBatchWithStatus(server, subid, append)
+        return if (result.successful) result.profiles to result.subscriptions else 0 to 0
+    }
+
+    internal fun importBatchWithStatus(server: String?, subid: String, append: Boolean): BatchImport {
         return try {
             var count = parseBatchConfig(Base64Util.decode(server), subid, append)
             if (count <= 0) {
@@ -208,14 +215,11 @@ object AngConfigManager {
             if (countSub <= 0) {
                 countSub = parseBatchSubscription(Base64Util.decode(server))
             }
-            if (countSub > 0) {
-                updateConfigViaSubAll()
-            }
-
-            count to countSub
+            val update = if (countSub > 0) updateConfigViaSubAll() else SubscriptionUpdateResult()
+            BatchImport(count, countSub, update)
         } catch (e: ProfileStorageException) {
             LogUtil.e(AppConfig.TAG, "Failed to store imported profiles", e)
-            0 to 0
+            BatchImport(0, 0)
         }
     }
 
@@ -520,8 +524,8 @@ object AngConfigManager {
                 acc + updateConfigViaSub(subscription)
             }
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to update config via all subscriptions", e)
-            SubscriptionUpdateResult()
+            LogUtil.e(AppConfig.TAG, "Subscription batch failed: ${e.javaClass.simpleName}")
+            SubscriptionUpdateResult(failureCount = 1)
         }
     }
 
@@ -554,56 +558,21 @@ object AngConfigManager {
                     return SubscriptionUpdateResult(failureCount = 1)
                 }
             }
-            val userAgent = it.subscription.userAgent
-            val requestHeaders = it.subscription.requestHeaders
-            val proxyUsername = SettingsManager.getSocksUsername()
-            val proxyPassword = SettingsManager.getSocksPassword()
-
-            // Account info (traffic, expiry, support link, provider title, announcements) from headers/body.
-            var responseHeaders: Headers? = null
-            val captureHeaders: (Headers) -> Unit = { headers -> responseHeaders = headers }
-
-            var configText = try {
-                val httpPort = SettingsManager.getHttpPort()
-                HttpUtil.getUrlContentWithUserAgent(
-                    UrlContentRequest(
-                        url = url,
-                        userAgent = userAgent,
-                        requestHeaders = requestHeaders,
-                        timeout = 15000,
-                        httpPort = httpPort,
-                        proxyUsername = proxyUsername,
-                        proxyPassword = proxyPassword
-                    ),
-                    captureHeaders
-                )
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Update subscription: proxy not ready or other error", e)
-                ""
-            }
-            if (configText.isEmpty()) {
-                configText = try {
-                    HttpUtil.getUrlContentWithUserAgent(
-                        UrlContentRequest(
-                            url = url,
-                            userAgent = userAgent,
-                            requestHeaders = requestHeaders
-                        ),
-                        captureHeaders
-                    )
-                } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "Update subscription: Failed to get URL content with user agent", e)
-                    ""
-                }
-            }
-            if (configText.isEmpty() && responseHeaders == null) {
-                return SubscriptionUpdateResult(failureCount = 1)
-            }
-
-            return applySubscriptionUpdate(it, configText, responseHeaders)
+            return fetchSubscription(it, url, MessageHelper.subscriptionPort(AngApplication.application))
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to update config via subscription", e)
+            LogUtil.e(AppConfig.TAG, "Subscription update failed: ${e.javaClass.simpleName}")
             return SubscriptionUpdateResult(failureCount = 1)
+        }
+    }
+
+    internal fun fetchSubscription(group: SubscriptionCache, url: String, port: Int?): SubscriptionUpdateResult {
+        return try {
+            val download = SubscriptionDownload.fetch(url, group.subscription, port)
+                ?: return SubscriptionUpdateResult(failureCount = 1)
+            applySubscriptionUpdate(group, download.content, download.headers)
+        } catch (e: java.io.IOException) {
+            LogUtil.e(AppConfig.TAG, "Subscription download failed: ${e.javaClass.simpleName}")
+            SubscriptionUpdateResult(failureCount = 1)
         }
     }
 
@@ -690,39 +659,17 @@ object AngConfigManager {
         }
     }
 
-    /**
-     * Removes invalid server configurations for a subscription.
-     *
-     * @param subId The subscription ID.
-     */
-    fun removeInvalidServer(subId: String) {
-        val serverList = MmkvManager.decodeServerList(subId)
-        val invalidServers = serverList.filter {
-            val aff = MmkvManager.decodeServerAffiliationInfo(it)
-            aff != null && aff.testDelayMillis < 0L
-        }
-        MmkvManager.removeServers(invalidServers, subId)
+    fun removeInvalidServer(subId: String, revision: Long) {
+        MmkvManager.removeFailedTests(subId, revision)
     }
 
-    /**
-     * Sorts servers by test results for a subscription.
-     *
-     * @param subId The subscription ID.
-     */
-    fun sortByTestResultsForSub(subId: String) {
-        val serverList = MmkvManager.decodeServerList(subId)
-        if (serverList.isEmpty()) return
-
-        val sorted = serverList
-            .map { guid ->
-                val delay =
-                    MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L
+    fun sortByTestResultsForSub(subId: String, revision: Long = MmkvManager.testRevision()) {
+        MmkvManager.sortProfileIndex(subId, revision) { current ->
+            current.map { guid ->
+                val delay = MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L
                 guid to if (delay <= 0L) Long.MAX_VALUE else delay
-            }
-            .sortedBy { it.second }
-            .map { it.first }
-            .toMutableList()
-        MmkvManager.encodeServerList(sorted, subId)
+            }.sortedBy { it.second }.map { it.first }
+        }
     }
 
     /**

@@ -2,6 +2,7 @@ package com.v2ray.ang.core
 
 import android.content.Context
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import go.Seq
@@ -72,11 +73,16 @@ object CoreNativeManager {
      *
      * @param config The configuration JSON string
      * @param testUrl The URL to test against
+     * @param timeoutSec Timeout in seconds (0 uses default)
      * @return Delay in milliseconds, or -1 if test failed
      */
-    fun measureOutboundDelay(config: String, testUrl: String): Long {
+    fun measureOutboundDelay(
+        config: String,
+        testUrl: String,
+        timeoutSec: Long = SettingsManager.getRealPingTimeout(),
+    ): Long {
         return try {
-            Libv2ray.measureOutboundDelay(config, testUrl)
+            Libv2ray.measureOutboundDelay(config, testUrl, timeoutSec)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Outbound probe failed type=${e.javaClass.simpleName}")
             -1L

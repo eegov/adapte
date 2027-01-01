@@ -60,7 +60,7 @@
     <string name="settings_theme_title">Тема</string>
     <string name="settings_color_title">Цвет приложения</string>
     <string name="settings_color_flag_title">По флагу страны</string>
-    <string name="settings_color_flag_sub">Цвета меняются вместе с сервером, без VPN приложение серое</string>
+    <string name="settings_color_flag_sub">Цвета меняются вместе с сервером</string>
     <string name="settings_color_wallpaper_title">По обоям телефона</string>
     <string name="settings_color_wallpaper_sub">Цвета Android, от сервера не зависят</string>
     <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
@@ -145,17 +145,17 @@
 
     <string name="settings_core_title">Ядро Xray</string>
     <string name="settings_core_version">Версия %1$s</string>
-    <string name="settings_core_sniff_title">Определять сайт по трафику</string>
-    <string name="settings_core_sniff_sub">Нужно для правил по доменам</string>
-    <string name="settings_core_route_only_title">Только для правил</string>
+    <string name="settings_core_sniff_title">Sniffing</string>
+    <string name="settings_core_sniff_sub">Определять домен по трафику для правил</string>
+    <string name="settings_core_route_only_title">Route only</string>
     <string name="settings_core_route_only_sub">Адрес назначения не менять</string>
-    <string name="settings_core_log_title">Подробность журнала</string>
+    <string name="settings_core_log_title">Уровень лога</string>
     <string name="settings_core_hop_title">Смена порта Hysteria2, с</string>
 
-    <string name="settings_log_error">Ошибки</string>
-    <string name="settings_log_warning">Предупреждения</string>
-    <string name="settings_log_info">Подробно</string>
-    <string name="settings_log_debug">Отладка</string>
+    <string name="settings_log_error">Error</string>
+    <string name="settings_log_warning">Warning</string>
+    <string name="settings_log_info">Info</string>
+    <string name="settings_log_debug">Debug</string>
 
     <string name="settings_tun_title">Туннель</string>
     <string name="settings_tun_mtu_title">MTU</string>

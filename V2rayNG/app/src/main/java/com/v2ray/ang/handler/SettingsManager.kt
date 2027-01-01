@@ -36,6 +36,7 @@ import kotlin.random.Random
 object SettingsManager {
 
     fun initApp(context: Context) {
+        LocalProxyCredentials.initialize()
         ensureDefaultSettings()
         //ensureDefaultSubscription()
         initRoutingRulesets(context)
@@ -405,6 +406,15 @@ object SettingsManager {
     fun getRealPingConcurrency(): Int {
         val value = MmkvManager.decodeSettingsString(AppConfig.PREF_REAL_PING_CONCURRENCY)?.toIntOrNull() ?: 16
         return value.coerceIn(1, 128)
+    }
+
+    /**
+     * Get real ping timeout in seconds.
+     * @return The timeout in seconds (0 means default in core).
+     */
+    fun getRealPingTimeout(): Long {
+        val value = MmkvManager.decodeSettingsString(AppConfig.PREF_REAL_PING_TIMEOUT)?.toLongOrNull() ?: 0L
+        return value.coerceAtLeast(0L)
     }
 
     /**

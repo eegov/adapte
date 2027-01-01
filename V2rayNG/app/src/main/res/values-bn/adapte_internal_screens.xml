@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_enable_toggle">অ্যাপ নির্বাচন করুন</string>
+    <string name="apps_mode_bypass">VPN বাইপাস</string>
+    <string name="apps_mode_proxy">VPN এর মাধ্যমে</string>
+    <string name="apps_changed_banner">অ্যাপ তালিকা পরিবর্তিত হয়েছে</string>
+    <string name="apps_empty_search">কোনো মিল পাওয়া যায়নি</string>
+    <string name="vpn_apply_now">প্রয়োগ করুন</string>
+    <string name="routing_changed_banner">নিয়ম পরিবর্তিত হয়েছে</string>
+    <string name="routing_everything_else">বাকি সবকিছু</string>
+    <string name="routing_outbound_proxy">VPN এর মাধ্যমে</string>
+    <string name="routing_outbound_direct">সরাসরি</string>
+    <string name="routing_outbound_block">ব্লক</string>
+    <string name="routing_presets_title">প্রিসেট</string>
+    <string name="routing_rule_direction">অ্যাকশন</string>
+    <string name="routing_rule_domains">ডোমেইন</string>
+    <string name="routing_rule_ips">IP ঠিকানা</string>
+    <string name="routing_rule_ports">পোর্ট</string>
+    <string name="routing_rule_network">নেটওয়ার্ক</string>
+    <string name="routing_rule_protocols">প্রোটোকল</string>
+    <string name="routing_rule_apps">অ্যাপ</string>
+    <string name="routing_rule_locked_short">ইমপোর্টে রাখুন</string>
+    <string name="routing_rule_delete">নিয়ম মুছুন</string>
+    <string name="routing_rule_custom_server">সার্ভার নির্বাচন…</string>
+    <string name="routing_rule_any">যেকোনো</string>
+    <string name="routing_network_any">যেকোনো</string>
+    <string name="assets_update_files">ফাইল আপডেট করুন</string>
+    <string name="assets_updating">আপডেট হচ্ছে…</string>
+    <string name="assets_add_url">লিঙ্ক দিয়ে যোগ করুন</string>
+    <string name="assets_choose_file">ফাইল নির্বাচন করুন</string>
+    <string name="assets_scan_qr">QR কোড স্ক্যান করুন</string>
+    <string name="assets_source_title">জিও ফাইলের উৎস</string>
+    <string name="assets_delete_source">উৎস মুছুন</string>
+</resources>

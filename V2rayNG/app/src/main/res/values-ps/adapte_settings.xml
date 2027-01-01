@@ -60,7 +60,7 @@
     <string name="settings_theme_title">تیم</string>
     <string name="settings_color_title">د اپلیکیشن رنګ</string>
     <string name="settings_color_flag_title">د هېواد د بیرغ مطابق</string>
-    <string name="settings_color_flag_sub">رنګونه له سرور سره بدلېږي؛ له VPN پرته خړ دی</string>
+    <string name="settings_color_flag_sub">رنګونه له سرور سره بدلېږي</string>
     <string name="settings_color_wallpaper_title">د موبایل د شالید مطابق</string>
     <string name="settings_color_wallpaper_sub">د Android رنګونه، په سرور پورې اړه نلري</string>
     <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
@@ -145,17 +145,17 @@
 
     <string name="settings_core_title">Xray هسته</string>
     <string name="settings_core_version">نسخه %1$s</string>
-    <string name="settings_core_sniff_title">له ترافیکه سایټ وپېژنه</string>
+    <string name="settings_core_sniff_title">Sniffing</string>
     <string name="settings_core_sniff_sub">د ډومېن قوانینو لپاره اړین دی</string>
-    <string name="settings_core_route_only_title">یوازې د قوانینو لپاره</string>
+    <string name="settings_core_route_only_title">Route only</string>
     <string name="settings_core_route_only_sub">د موخې پته مه بدلوه</string>
     <string name="settings_core_log_title">د راپور جزئیات</string>
     <string name="settings_core_hop_title">د Hysteria2 پورټ بدلول، ث</string>
 
-    <string name="settings_log_error">تېروتنې</string>
-    <string name="settings_log_warning">خبرداري</string>
-    <string name="settings_log_info">تفصیلي</string>
-    <string name="settings_log_debug">ډیبګ</string>
+    <string name="settings_log_error">Error</string>
+    <string name="settings_log_warning">Warning</string>
+    <string name="settings_log_info">Info</string>
+    <string name="settings_log_debug">Debug</string>
 
     <string name="settings_tun_title">تونل</string>
     <string name="settings_tun_mtu_title">MTU</string>

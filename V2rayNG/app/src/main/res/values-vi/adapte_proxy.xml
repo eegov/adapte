@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_proxy_credentials">Tên người dùng và mật khẩu</string>
+    <string name="adapte_proxy_generate">Tạo tên và mật khẩu mới</string>
+    <string name="adapte_proxy_copy">Sao chép %1$s</string>
+    <string name="adapte_proxy_required">Cần cho %1$s</string>
+    <string name="adapte_proxy_http_unavailable">Android không thể gửi thông tin đăng nhập proxy</string>
+    <string name="adapte_proxy_anonymous">Bất kỳ ai kết nối được với proxy đều có thể dùng mà không cần mật khẩu.</string>
+    <string name="adapte_proxy_pair">Điền cả hai trường hoặc xóa cả hai.</string>
+    <string name="adapte_proxy_failed">Không thể lưu thông tin đăng nhập. Hãy thử lại.</string>
+</resources>

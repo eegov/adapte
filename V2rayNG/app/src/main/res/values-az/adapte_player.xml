@@ -30,4 +30,5 @@
     <string name="server_reorder">Sıranı dəyiş</string>
     <string name="server_reorder_done">Hazırdır</string>
     <string name="server_search">Server tap</string>
+    <string name="player_vpn_blocked">VPN trafiki bloklanıb</string>
 </resources>

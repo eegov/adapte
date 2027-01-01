@@ -1,0 +1,22 @@
+// Keep the analysis classpath out of normal Android builds and upstream Gradle files.
+def qualityDir = gradle.startParameter.initScripts.find { it.name == 'quality.init.gradle' }.parentFile
+beforeProject { project ->
+    if (project.path != ':app') return
+    project.buildscript.repositories.mavenCentral()
+    project.buildscript.dependencies.add('classpath', 'dev.detekt:detekt-gradle-plugin:2.0.0-alpha.8')
+    project.pluginManager.withPlugin('com.android.application') {
+        project.pluginManager.apply('dev.detekt')
+        project.dependencies.add('detektPlugins', 'io.nlopez.compose.rules:detekt:0.7.0')
+        project.detekt {
+            config.setFrom(new File(qualityDir, 'detekt.yml'))
+            buildUponDefaultConfig.set(false)
+            ignoreFailures.set(true)
+        }
+        project.androidComponents.finalizeDsl { android ->
+            android.lint.abortOnError = false
+            android.lint.xmlReport = true
+            android.lint.htmlReport = true
+            android.buildTypes.getByName('debug').enableUnitTestCoverage = true
+        }
+    }
+}

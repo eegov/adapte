@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_traffic">ترافیک</string>
+    <string name="capsule_open_traffic">د ترافیک ټب پرانیستل</string>
+    <string name="traffic_session_total">ناسته: %1$s</string>
+    <string name="traffic_speed_unavailable">چټکتیا نشته</string>
+    <string name="traffic_turn_on_hint">د Proxy او Direct لیدلو لپاره VPN چالان کړئ.</string>
+    <string name="traffic_searching_hint">کار کوونکی سرور لټول کېږي</string>
+    <string name="traffic_no_data">د معلوماتو لېږد نشته</string>
+    <string name="traffic_no_data_hint">بدیل ومومئ یا بل سرور وټاکئ.</string>
+    <string name="traffic_proxy_session">په دې ناسته کې Proxy</string>
+    <string name="traffic_direct_session">په دې ناسته کې Direct</string>
+    <string name="traffic_download">راکښته کول</string>
+    <string name="traffic_upload">پورته کول</string>
+    <string name="traffic_total">ټول</string>
+    <string name="traffic_direct_note">د Xray قواعدو له مخې ترافیک شمېرل کېږي. له VPN ایستل شوي اپلیکیشنونه له Xray بهر ځي او دلته نه شمېرل کېږي.</string>
+    <string name="traffic_events_section">پېښې</string>
+    <string name="traffic_events_empty">تر اوسه خپلکاره بدلون نشته</string>
+    <string name="traffic_journal">ژورنال</string>
+</resources>

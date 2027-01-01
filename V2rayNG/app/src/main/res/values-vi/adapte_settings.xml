@@ -60,7 +60,7 @@
     <string name="settings_theme_title">Chủ đề</string>
     <string name="settings_color_title">Màu ứng dụng</string>
     <string name="settings_color_flag_title">Theo quốc kỳ</string>
-    <string name="settings_color_flag_sub">Màu đổi theo máy chủ, màu xám khi tắt VPN</string>
+    <string name="settings_color_flag_sub">Màu đổi theo máy chủ</string>
     <string name="settings_color_wallpaper_title">Theo hình nền điện thoại</string>
     <string name="settings_color_wallpaper_sub">Màu Android, không phụ thuộc máy chủ</string>
     <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
@@ -145,17 +145,17 @@
 
     <string name="settings_core_title">Lõi Xray</string>
     <string name="settings_core_version">Phiên bản %1$s</string>
-    <string name="settings_core_sniff_title">Nhận diện trang từ lưu lượng</string>
+    <string name="settings_core_sniff_title">Sniffing</string>
     <string name="settings_core_sniff_sub">Cần cho quy tắc theo tên miền</string>
-    <string name="settings_core_route_only_title">Chỉ dùng cho quy tắc</string>
+    <string name="settings_core_route_only_title">Route only</string>
     <string name="settings_core_route_only_sub">Không đổi địa chỉ đích</string>
     <string name="settings_core_log_title">Mức chi tiết nhật ký</string>
     <string name="settings_core_hop_title">Đổi cổng Hysteria2, giây</string>
 
-    <string name="settings_log_error">Lỗi</string>
-    <string name="settings_log_warning">Cảnh báo</string>
-    <string name="settings_log_info">Chi tiết</string>
-    <string name="settings_log_debug">Gỡ lỗi</string>
+    <string name="settings_log_error">Error</string>
+    <string name="settings_log_warning">Warning</string>
+    <string name="settings_log_info">Info</string>
+    <string name="settings_log_debug">Debug</string>
 
     <string name="settings_tun_title">Đường hầm</string>
     <string name="settings_tun_mtu_title">MTU</string>

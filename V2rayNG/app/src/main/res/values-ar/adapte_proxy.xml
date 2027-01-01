@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_proxy_credentials">اسم المستخدم وكلمة المرور</string>
+    <string name="adapte_proxy_generate">إنشاء اسم مستخدم وكلمة مرور جديدين</string>
+    <string name="adapte_proxy_copy">نسخ %1$s</string>
+    <string name="adapte_proxy_required">مطلوب من أجل %1$s</string>
+    <string name="adapte_proxy_http_unavailable">لا يستطيع Android إرسال بيانات دخول الوكيل</string>
+    <string name="adapte_proxy_anonymous">يمكن لأي شخص يصل إلى الوكيل استخدامه دون كلمة مرور.</string>
+    <string name="adapte_proxy_pair">املأ الحقلين أو أفرغهما معًا.</string>
+    <string name="adapte_proxy_failed">تعذّر حفظ بيانات الدخول. حاول مجددًا.</string>
+</resources>

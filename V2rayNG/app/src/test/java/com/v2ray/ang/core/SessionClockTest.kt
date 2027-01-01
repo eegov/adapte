@@ -7,6 +7,80 @@ import org.junit.jupiter.api.Test
 
 class SessionClockTest {
     @Test
+    fun timedOutStartUnblocksUpdatesOnlyAfterBothTunnelsClose() {
+        val clock = SessionClock()
+        clock.onStart(100L)
+        val ticket = clock.onRestartRequested(200L)
+        clock.onCoreStopped()
+        clock.dispatchRestart(ticket) { }
+        assertFalse(clock.runStartAttempt { false })
+        assertFalse(clock.shouldRestart(ticket))
+        clock.onCoreStopped()
+        clock.onTeardownComplete()
+        assertTrue(clock.isTransitioning())
+        clock.onTeardownComplete()
+        assertFalse(clock.isTransitioning())
+    }
+
+    @Test
+    fun timedOutStartCannotCancelANewerRestart() {
+        val clock = SessionClock()
+        clock.onRestartRequested(100L)
+        lateinit var replacement: Any
+        assertFalse(clock.runStartAttempt {
+            replacement = clock.onRestartRequested(200L)
+            false
+        })
+        assertTrue(clock.shouldRestart(replacement))
+        assertTrue(clock.runStartAttempt {
+            clock.onStart(700L)
+            true
+        })
+        assertFalse(clock.isTransitioning())
+    }
+
+    @Test
+    fun subscriptionRouteStaysBlockedDuringTeardownAndDelayedRestart() {
+        val clock = SessionClock()
+        assertFalse(clock.isTransitioning())
+        clock.onStart(100L)
+        val ticket = clock.onRestartRequested(200L)
+        clock.onCoreStopped()
+        assertTrue(clock.isTransitioning())
+        clock.onTeardownComplete()
+        assertTrue(clock.isTransitioning())
+        clock.dispatchRestart(ticket) { assertTrue(clock.isTransitioning()) }
+        clock.onStart(700L)
+        assertFalse(clock.isTransitioning())
+    }
+
+    @Test
+    fun restartWithoutTimestampBlocksUntilCancellationOrFailure() {
+        val clock = SessionClock()
+        val ticket = clock.onRestartRequested(200L)
+        assertTrue(clock.isTransitioning())
+        clock.cancelRestart(ticket)
+        assertFalse(clock.isTransitioning())
+        val next = clock.onRestartRequested(400L)
+        clock.onStartFailed()
+        assertFalse(clock.shouldRestart(next))
+        assertFalse(clock.isTransitioning())
+    }
+
+    @Test
+    fun cancellingRestartStillWaitsForEveryDescriptorToClose() {
+        val clock = SessionClock()
+        val ticket = clock.onRestartRequested(200L)
+        clock.onCoreStopped()
+        clock.onCoreStopped()
+        clock.cancelRestart(ticket)
+        clock.onTeardownComplete()
+        assertTrue(clock.isTransitioning())
+        clock.onTeardownComplete()
+        assertFalse(clock.isTransitioning())
+    }
+
+    @Test
     fun `proxy and root can finish stopping after stopService returns without cancelling restart`() {
         val clock = SessionClock()
         clock.onStart(100L)

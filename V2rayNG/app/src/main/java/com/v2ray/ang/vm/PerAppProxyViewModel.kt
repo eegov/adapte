@@ -5,10 +5,12 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.AppInfo
 import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.handler.ActiveLocalProxy
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.AppSelection
+import com.v2ray.ang.ui.mobile.settings.MainDiagnosticsHost
 import com.v2ray.ang.util.AppManagerUtil
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil
@@ -48,6 +50,61 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     )
     val bypassApps: StateFlow<Boolean> = _bypassApps.asStateFlow()
 
+    private data class EffectivePerAppState(
+        val effectiveApps: Set<String>,
+        val effectiveBypass: Boolean,
+    )
+
+    private val rootMode = SettingsManager.isRootMode()
+
+    private fun currentEffectiveState(): EffectivePerAppState {
+        val enabled = _perAppProxyEnabled.value
+        val apps = if (enabled) _blacklist.value else emptySet()
+        return EffectivePerAppState(
+            effectiveApps = apps,
+            effectiveBypass = !enabled || _bypassApps.value || (apps.isEmpty() && !rootMode),
+        )
+    }
+
+    private var appliedState: EffectivePerAppState? = currentEffectiveState()
+    private var sessionStart = currentSession()
+
+    private fun currentSession() = MainDiagnosticsHost.current()?.uiState?.value?.startedAt
+
+    private val _hasPendingChanges = MutableStateFlow(false)
+    val hasPendingChanges: StateFlow<Boolean> = _hasPendingChanges.asStateFlow()
+    private var changeGeneration: Long = 0L
+
+    fun currentChangeGeneration(): Long = changeGeneration
+
+    internal fun beginApply(): Long {
+        // The daemon can read this selection before its acknowledgement reaches the activity.
+        appliedState = null
+        return changeGeneration
+    }
+
+    fun clearPendingChangesIfUnchanged(expectedGeneration: Long): Boolean {
+        if (changeGeneration != expectedGeneration) return false
+        appliedState = currentEffectiveState()
+        sessionStart = currentSession()
+        _hasPendingChanges.value = false
+        return true
+    }
+
+    private fun syncPendingChanges() {
+        observeSession(currentSession())
+        val dirty = currentEffectiveState() != appliedState
+        changeGeneration++
+        _hasPendingChanges.value = dirty
+        SettingsChangeManager.setPerAppRestart(dirty)
+    }
+
+    internal fun observeSession(startedAt: Long?) {
+        // A start from the system tile may already have applied an intermediate selection.
+        if (sessionStart != startedAt && _hasPendingChanges.value) appliedState = null
+        sessionStart = startedAt
+    }
+
     // Cached full list for filtering
     private var appsAll: List<AppInfo>? = null
     private var currentQuery = ""
@@ -62,7 +119,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             currentSelection + packageName
         }
         replaceBlacklist(newSelection)
-        SettingsChangeManager.makeRestartService()
+        syncPendingChanges()
     }
 
     private fun loadBlacklist(): Set<String> {
@@ -92,7 +149,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             return
         }
         state.value = enabled
-        SettingsChangeManager.makeRestartService()
+        syncPendingChanges()
     }
 
     // Load and filter apps
@@ -184,19 +241,8 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                 )
             }
             if (content.isNullOrEmpty()) {
-                val proxyUsername = SettingsManager.getSocksUsername()
-                val proxyPassword = SettingsManager.getSocksPassword()
-                val httpPort = SettingsManager.getHttpPort()
                 content = withContext(Dispatchers.IO) {
-                    HttpUtil.getUrlContent(
-                        UrlContentRequest(
-                            url = url,
-                            timeout = 5000,
-                            httpPort = httpPort,
-                            proxyUsername = proxyUsername,
-                            proxyPassword = proxyPassword
-                        )
-                    )
+                    ActiveLocalProxy.current()?.let { HttpUtil.getUrlContent(it.request(url, 5000)) }
                 } ?: ""
             }
             val success = applyProxyAppList(
@@ -268,7 +314,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
 
     private fun enablePerAppProxyAndRestart() {
         if (_perAppProxyEnabled.value) {
-            SettingsChangeManager.makeRestartService()
+            syncPendingChanges()
         } else {
             setPerAppProxyEnabled(true)
         }

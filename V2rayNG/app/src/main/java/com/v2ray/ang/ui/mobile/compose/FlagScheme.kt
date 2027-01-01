@@ -62,6 +62,11 @@ object AppColors {
 }
 
 private const val MIN_ACCENT_CHROMA = 0.06
+private const val MIN_SCHEME_CHROMA = 0.09
+private const val MAX_LIGHT_CHROMA = 0.17
+// Yellow and green fit high sRGB chroma at dark tone 82 while blue and red clamp near 0.08;
+// capping dark chroma balances bright flags with the rest without changing light schemes.
+private const val MAX_DARK_CHROMA = 0.115
 
 /** The lightest saturated color of the flag. White, gray and black cannot color an app. */
 internal fun flagAccent(flag: List<Int>): Int? = flag
@@ -70,11 +75,12 @@ internal fun flagAccent(flag: List<Int>): Int? = flag
 
 internal fun flagSchemes(accent: Int): ColorSource.Schemes {
     val color = OkLch.of(accent)
-    val chroma = color.chroma.coerceIn(0.09, 0.17)
+    val lightChroma = color.chroma.coerceIn(MIN_SCHEME_CHROMA, MAX_LIGHT_CHROMA)
+    val darkChroma = color.chroma.coerceIn(MIN_SCHEME_CHROMA, MAX_DARK_CHROMA)
     return ColorSource.Schemes(
         accent,
-        light = lightTones(color.hue, chroma, neutral = 0.02, primaryTone = 38.0),
-        dark = darkTones(color.hue, chroma, neutral = 0.024, primaryTone = 82.0, onPrimaryTone = 18.0)
+        light = lightTones(color.hue, lightChroma, neutral = 0.02, primaryTone = 38.0),
+        dark = darkTones(color.hue, darkChroma, neutral = 0.024, primaryTone = 82.0, onPrimaryTone = 18.0)
     )
 }
 

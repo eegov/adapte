@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_default">Default</string>
+    <string name="sort_name">By name</string>
+    <string name="sort_country">By country</string>
+    <string name="sort_menu_label">List sorting</string>
+    <string name="sort_flip_direction">Reverse sort order</string>
+    <string name="server_reorder_action">Reorder</string>
+    <string name="server_reorder_save">Save</string>
+    <string name="server_ping_one">Check latency</string>
+    <string name="server_search_reset">Reset search</string>
+    <string name="sub_info_details">Subscription info</string>
+    <string name="sub_refresh_now">Update subscription</string>
+    <string name="server_row_menu">Server menu</string>
+</resources>

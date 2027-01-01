@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_default">Padrão</string>
+    <string name="sort_name">Por nome</string>
+    <string name="sort_country">Por país</string>
+    <string name="sort_menu_label">Ordenação da lista</string>
+    <string name="sort_flip_direction">Inverter ordenação</string>
+    <string name="server_reorder_action">Reordenar</string>
+    <string name="server_reorder_save">Salvar</string>
+    <string name="server_ping_one">Testar latência</string>
+    <string name="server_search_reset">Limpar busca</string>
+    <string name="sub_info_details">Detalhes da assinatura</string>
+    <string name="sub_refresh_now">Atualizar assinatura</string>
+    <string name="server_row_menu">Menu do servidor</string>
+</resources>

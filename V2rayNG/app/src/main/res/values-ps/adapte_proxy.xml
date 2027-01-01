@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_proxy_credentials">کارن‌نوم او پټنوم</string>
+    <string name="adapte_proxy_generate">نوی کارن‌نوم او پټنوم جوړ کړئ</string>
+    <string name="adapte_proxy_copy">%1$s کاپي کړئ</string>
+    <string name="adapte_proxy_required">د %1$s لپاره اړین دی</string>
+    <string name="adapte_proxy_http_unavailable">Android د پراکسي د ننوتلو معلومات نه شي لېږلی</string>
+    <string name="adapte_proxy_anonymous">هر څوک چې پراکسي ته لاسرسی لري، بې پټنومه یې کارولی شي.</string>
+    <string name="adapte_proxy_pair">دواړه برخې ډکې یا دواړه تشې کړئ.</string>
+    <string name="adapte_proxy_failed">د ننوتلو معلومات خوندي نه شول. بیا هڅه وکړئ.</string>
+</resources>

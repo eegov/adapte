@@ -78,10 +78,16 @@ class AutoTierSettingsTest {
     }
 
     @Test
-    fun previousGroupSelectionKeepsOriginalDefaults() {
+    fun previousGroupSelectionWithoutTimersUsesNewDefaults() {
         val settings = decode(null) { groups }
         assertEquals(groups, settings.groupIds)
-        assertEquals(listOf("30", "5", "5", "90", "300", "16"), settings.draft())
+        assertEquals(listOf("15", "5", "5", "45", "300", "16"), settings.draft())
+    }
+
+    @Test
+    fun savedTimersSurviveUpgradeEvenWhenTheyMatchPreviousDefaults() {
+        val saved = """{"groupIds":["home","mobile"],"intervalSeconds":30,"recoverySeconds":90}"""
+        assertEquals(listOf("30", "5", "5", "90", "300", "16"), decode(saved) { groups }.draft())
     }
 
     @Test

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adapte_proxy_credentials">Логин и пароль</string>
+    <string name="adapte_proxy_generate">Создать новые логин и пароль</string>
+    <string name="adapte_proxy_copy">Копировать поле «%1$s»</string>
+    <string name="adapte_proxy_required">Требуется для режима «%1$s»</string>
+    <string name="adapte_proxy_http_unavailable">Android не передаёт логин и пароль прокси</string>
+    <string name="adapte_proxy_anonymous">Прокси доступен без пароля всем, кто может к нему подключиться.</string>
+    <string name="adapte_proxy_pair">Заполни оба поля или очисти их.</string>
+    <string name="adapte_proxy_failed">Не удалось сохранить данные. Попробуй ещё раз.</string>
+</resources>

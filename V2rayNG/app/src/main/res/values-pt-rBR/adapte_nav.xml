@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_traffic">Tráfego</string>
+    <string name="capsule_open_traffic">Abrir aba Tráfego</string>
+    <string name="traffic_session_total">Sessão: %1$s</string>
+    <string name="traffic_speed_unavailable">Velocidade indisponível</string>
+    <string name="traffic_turn_on_hint">Ative a VPN para ver Proxy e Direct.</string>
+    <string name="traffic_searching_hint">Procurando um servidor disponível</string>
+    <string name="traffic_no_data">Sem transferência de dados</string>
+    <string name="traffic_no_data_hint">Toque em Buscar substituto ou escolha outro servidor.</string>
+    <string name="traffic_proxy_session">Proxy nesta sessão</string>
+    <string name="traffic_direct_session">Direct nesta sessão</string>
+    <string name="traffic_download">Download</string>
+    <string name="traffic_upload">Upload</string>
+    <string name="traffic_total">Total</string>
+    <string name="traffic_direct_note">Conta o tráfego roteado pelas regras do Xray. Apps excluídos da VPN passam fora do Xray e não entram aqui.</string>
+    <string name="traffic_events_section">Eventos</string>
+    <string name="traffic_events_empty">Nenhuma troca automática ainda</string>
+    <string name="traffic_journal">Registro</string>
+</resources>

@@ -42,6 +42,14 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class TierPresentationTest {
+    @Test
+    fun `a removed row never reports failed active checks`() {
+        val change = TierEvent(TierEventKind.SWITCH, guid = "next", decision = TierDecision("old", afterRefresh = true))
+        val latest = requireNotNull(findLatestTierChange(listOf(change)))
+        assertEquals(TierChangeKind.REFRESH, latest.entry.changeKind)
+        assertEquals(R.string.notification_channel_subscription_updates, latest.entry.title)
+    }
+
     private val status = TierStatus(
         cursor = TierCursor(1, 3),
         respondedAtElapsedMs = 10_000,

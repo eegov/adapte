@@ -8,7 +8,7 @@ plugins {
 }
 
 // The Adapté release, independent of the v2rayNG version in defaultConfig. The release tag is "v" plus this.
-val adapteVersion = "1.0.0"
+val adapteVersion = "1.1.0"
 val adapteVersionNumber = adapteVersion.split('.').map(String::toInt).let { parts ->
     require(parts.size == 3 && parts.all { it in 0..99 }) { "Expected MAJOR.MINOR.PATCH, each up to 99" }
     parts[0] * 10_000 + parts[1] * 100 + parts[2]
@@ -30,8 +30,8 @@ android {
         applicationId = "io.github.eegov.adapte"
         minSdk = 24
         targetSdk = 37
-        versionCode = 769
-        versionName = "2.4.9"
+        versionCode = 770
+        versionName = "2.4.10"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {

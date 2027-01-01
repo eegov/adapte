@@ -186,6 +186,21 @@ class ManualSwitchTest {
     }
 
     @Test
+    fun `a newer request inherits the held tunnel after total failure but Stop takes precedence`() {
+        val result = switch(
+            start = {
+                switches.request()
+                error("failed launch")
+            },
+            restore = { error("failed rollback") },
+        )
+        assertEquals(Result.FAILED, result)
+        assertEquals(Completion.BLOCKED, switches.completion(ticket, switches.active, result, tunnelHeld = true))
+        switches.cancel()
+        assertEquals(Completion.IGNORE, switches.completion(ticket, switches.active, result, tunnelHeld = true))
+    }
+
+    @Test
     fun `unrecoverable startup is bounded`() {
         assertEquals(Result.FAILED, switch(start = { error("start") }, restore = { error("busy") }))
         assertEquals(3, retries)

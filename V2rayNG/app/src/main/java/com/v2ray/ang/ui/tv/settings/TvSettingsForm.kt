@@ -23,6 +23,12 @@ import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.vm.SettingsViewModel
 
+internal class TvHttpProxyState(localProxy: Boolean, requested: Boolean, val authenticated: Boolean) {
+    val enabled = localProxy && !authenticated
+    val checked = requested && !authenticated
+    val summary = if (authenticated) R.string.adapte_proxy_http_unavailable else R.string.summary_pref_append_http_proxy
+}
+
 @Composable
 internal fun TvSettingsRows.TvSettingsForm(
     viewModel: SettingsViewModel,
@@ -100,12 +106,16 @@ internal fun TvSettingsRows.TvSettingsForm(
     var isBooted by rememberMmkvBool(AppConfig.PREF_IS_BOOTED, false)
     var delayTestUrl by rememberMmkvString(AppConfig.PREF_DELAY_TEST_URL, "")
     var realPingConcurrency by rememberMmkvString(AppConfig.PREF_REAL_PING_CONCURRENCY, "16")
+    var realPingTimeout by rememberMmkvString(AppConfig.PREF_REAL_PING_TIMEOUT, "0")
     var ipApiUrl by rememberMmkvString(AppConfig.PREF_IP_API_URL, "")
 
     val isVpn = mode == VPN
     val hevTunEnabled = isVpn && useHevTun
     val localProxyForced = hevTunEnabled
     val effectiveLocalProxy = enableLocalProxy || localProxyForced
+    val httpProxy = TvHttpProxyState(
+        effectiveLocalProxy, appendHttpProxy, socksUsername.isNotBlank() && socksPassword.isNotBlank(),
+    )
 
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     LaunchedEffect(dynamicColorSupported) {
@@ -238,9 +248,9 @@ internal fun TvSettingsRows.TvSettingsForm(
         )
         SwitchRow(
             title = stringResource(R.string.title_pref_append_http_proxy),
-            summary = stringResource(R.string.summary_pref_append_http_proxy),
-            checked = appendHttpProxy,
-            enabled = effectiveLocalProxy,
+            summary = stringResource(httpProxy.summary),
+            checked = httpProxy.checked,
+            enabled = httpProxy.enabled,
             onCheckedChange = { appendHttpProxy = it }
         )
         ListRow(
@@ -321,7 +331,7 @@ internal fun TvSettingsRows.TvSettingsForm(
             onCheckedChange = {
                 if (!localProxyForced) {
                     enableLocalProxy = it
-                    if (!it && appendHttpProxy) {
+                    if (!it && appendHttpProxy && !httpProxy.authenticated) {
                         appendHttpProxy = false
                     }
                 }
@@ -543,6 +553,12 @@ internal fun TvSettingsRows.TvSettingsForm(
             value = realPingConcurrency,
             keyboardNumber = true,
             onValueChanged = { realPingConcurrency = it }
+        )
+        EditRow(
+            title = stringResource(R.string.title_pref_real_ping_timeout),
+            value = realPingTimeout,
+            keyboardNumber = true,
+            onValueChanged = { realPingTimeout = it }
         )
         EditRow(
             title = stringResource(R.string.title_pref_ip_api_url),

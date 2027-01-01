@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_traffic">Lưu lượng</string>
+    <string name="capsule_open_traffic">Mở tab Lưu lượng</string>
+    <string name="traffic_session_total">Phiên: %1$s</string>
+    <string name="traffic_speed_unavailable">Không có tốc độ</string>
+    <string name="traffic_turn_on_hint">Bật VPN để xem Proxy và Direct.</string>
+    <string name="traffic_searching_hint">Đang tìm máy chủ hoạt động</string>
+    <string name="traffic_no_data">Không có dữ liệu truyền</string>
+    <string name="traffic_no_data_hint">Nhấn Tìm thay thế hoặc chọn máy chủ khác.</string>
+    <string name="traffic_proxy_session">Proxy trong phiên này</string>
+    <string name="traffic_direct_session">Direct trong phiên này</string>
+    <string name="traffic_download">Tải xuống</string>
+    <string name="traffic_upload">Tải lên</string>
+    <string name="traffic_total">Tổng</string>
+    <string name="traffic_direct_note">Tính lưu lượng đi theo quy tắc định tuyến Xray. Ứng dụng loại trừ khỏi VPN đi ngoài Xray và không được tính.</string>
+    <string name="traffic_events_section">Sự kiện</string>
+    <string name="traffic_events_empty">Chưa có chuyển đổi tự động</string>
+    <string name="traffic_journal">Nhật ký</string>
+</resources>

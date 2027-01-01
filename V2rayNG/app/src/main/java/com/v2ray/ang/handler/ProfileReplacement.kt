@@ -5,6 +5,31 @@ import com.v2ray.ang.extension.isGroupType
 
 internal object ProfileReplacement {
 
+    // The daemon holds the original GUID and compares the entire stored profile, including addedTime.
+    // Keep its payload untouched when only the import timestamp changed.
+    fun retainedIds(
+        previous: Map<String, ProfileItem?>,
+        incoming: Map<String, ProfileItem>,
+        selection: String?,
+        rawConfigs: Map<String, String>,
+        readRaw: (String) -> String?,
+    ): Map<String, String> {
+        if (previous.isEmpty()) return emptyMap()
+        val available = mutableMapOf<Pair<ProfileItem, String?>, ArrayDeque<String>>()
+        previous.forEach { (id, profile) ->
+            if (profile == null || profile.configType.isGroupType()) return@forEach
+            val key = profile.copy(addedTime = 0L) to readRaw(id)
+            val ids = available.getOrPut(key) { ArrayDeque() }
+            if (id == selection) ids.addFirst(id) else ids.addLast(id)
+        }
+        return buildMap {
+            incoming.forEach { (id, profile) ->
+                val key = profile.copy(addedTime = 0L) to rawConfigs[id]
+                available[key]?.removeFirstOrNull()?.let { put(id, it) }
+            }
+        }
+    }
+
     /**
      * Finds the profile that should become selected after publishing a replacement batch.
      * The first profile becomes selected when the store has no current selection.

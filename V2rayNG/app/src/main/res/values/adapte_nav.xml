@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_traffic">Traffic</string>
+    <string name="capsule_open_traffic">Open Traffic tab</string>
+    <string name="traffic_session_total">Session: %1$s</string>
+    <string name="traffic_speed_unavailable">Speed unavailable</string>
+    <string name="traffic_turn_on_hint">Turn on VPN to see Proxy and Direct.</string>
+    <string name="traffic_searching_hint">Looking for a working server</string>
+    <string name="traffic_no_data">No data transfer</string>
+    <string name="traffic_no_data_hint">Tap Find a replacement or choose another server.</string>
+    <string name="traffic_proxy_session">Proxy this session</string>
+    <string name="traffic_direct_session">Direct this session</string>
+    <string name="traffic_download">Download</string>
+    <string name="traffic_upload">Upload</string>
+    <string name="traffic_total">Total</string>
+    <string name="traffic_direct_note">Counts traffic routed by Xray rules. Apps excluded from VPN bypass Xray and are not included.</string>
+    <string name="traffic_events_section">Events</string>
+    <string name="traffic_events_empty">No automatic switches yet</string>
+    <string name="traffic_journal">Journal</string>
+</resources>

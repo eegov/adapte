@@ -95,6 +95,7 @@ object AppConfig {
     const val PREF_AUTO_REMOVE_INVALID_AFTER_TEST = "pref_auto_remove_invalid_after_test"
     const val PREF_AUTO_SORT_AFTER_TEST = "pref_auto_sort_after_test"
     const val PREF_REAL_PING_CONCURRENCY = "pref_real_ping_concurrency"
+    const val PREF_REAL_PING_TIMEOUT = "pref_real_ping_timeout"
 
     /** Cache keys. */
     const val CACHE_SUBSCRIPTION_ID = "cache_subscription_id"
@@ -196,6 +197,7 @@ object AppConfig {
     const val MSG_REGISTER_CLIENT = 1
     const val MSG_STATE_RUNNING = 11
     const val MSG_STATE_NOT_RUNNING = 12
+    const val MSG_STATE_VPN_BLOCKED = 13
     const val MSG_UNREGISTER_CLIENT = 2
     const val MSG_STATE_START = 3
     const val MSG_STATE_START_SUCCESS = 31
@@ -218,6 +220,8 @@ object AppConfig {
     const val MSG_TIER_HISTORY = 90
     const val MSG_TIER_PAUSE = 91
     const val MSG_EXIT_COUNTRY_UPDATED = 92
+    const val MSG_TRAFFIC_STATS = 93
+    const val MSG_SPEED_SETTING_CHANGED = 94
 
     /** Notification channel IDs and names. */
     // Use a new ID because Android does not let an app raise an existing channel's importance.

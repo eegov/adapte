@@ -22,7 +22,27 @@ import com.v2ray.ang.util.Utils
 object CoreOutboundBuilder {
 
     /** Dispatches a profile to protocol-specific outbound builder. */
-    fun convert(profileItem: ProfileItem): OutboundBean? {
+    fun convert(profileItem: ProfileItem): OutboundBean? = BuildMode.RUNTIME.build(profileItem)
+
+    /** Use the runtime converters without DNS or recovery from malformed embedded JSON. */
+    internal fun plan(profileItem: ProfileItem): OutboundBean? = BuildMode.PLAN.build(profileItem.copy())
+
+    private enum class BuildMode {
+        RUNTIME, PLAN;
+
+        fun parse(source: String?): JsonObject? {
+            if (source == null || this == RUNTIME) return JsonUtil.parseString(source)
+            return requireNotNull(strictJson.fromJson(source, JsonObject::class.java))
+        }
+
+        companion object {
+            private val strictJson by lazy {
+                com.google.gson.GsonBuilder().setStrictness(com.google.gson.Strictness.STRICT).create()
+            }
+        }
+    }
+
+    private fun BuildMode.build(profileItem: ProfileItem): OutboundBean? {
         val outbound = when (profileItem.configType) {
             EConfigType.VMESS -> toOutboundVmess(profileItem)
             EConfigType.SHADOWSOCKS -> toOutboundShadowsocks(profileItem)
@@ -130,7 +150,7 @@ object CoreOutboundBuilder {
 
     // ── Per-protocol builders — implementations are identical to each *Fmt.toOutbound ──
 
-    private fun toOutboundVmess(profileItem: ProfileItem): OutboundBean? {
+    private fun BuildMode.toOutboundVmess(profileItem: ProfileItem): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.VMESS)
 
         outboundBean?.settings?.let { settings ->
@@ -142,7 +162,7 @@ object CoreOutboundBuilder {
         }
 
         val sni = outboundBean?.streamSettings?.let {
-            populateTransportSettings(it, profileItem)
+            transport(it, profileItem)
         }
 
         outboundBean?.streamSettings?.let {
@@ -152,7 +172,7 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundVless(profileItem: ProfileItem): OutboundBean? {
+    private fun BuildMode.toOutboundVless(profileItem: ProfileItem): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.VLESS)
 
         outboundBean?.settings?.let { settings ->
@@ -166,7 +186,7 @@ object CoreOutboundBuilder {
         }
 
         val sni = outboundBean?.streamSettings?.let {
-            populateTransportSettings(it, profileItem)
+            transport(it, profileItem)
         }
 
         outboundBean?.streamSettings?.let {
@@ -176,7 +196,7 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundShadowsocks(profileItem: ProfileItem): OutboundBean? {
+    private fun BuildMode.toOutboundShadowsocks(profileItem: ProfileItem): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.SHADOWSOCKS)
 
         outboundBean?.settings?.let { settings ->
@@ -188,7 +208,7 @@ object CoreOutboundBuilder {
         }
 
         val sni = outboundBean?.streamSettings?.let {
-            populateTransportSettings(it, profileItem)
+            transport(it, profileItem)
         }
 
         outboundBean?.streamSettings?.let {
@@ -198,7 +218,7 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundTrojan(profileItem: ProfileItem): OutboundBean? {
+    private fun BuildMode.toOutboundTrojan(profileItem: ProfileItem): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.TROJAN)
 
         outboundBean?.settings?.let { settings ->
@@ -210,7 +230,7 @@ object CoreOutboundBuilder {
         }
 
         val sni = outboundBean?.streamSettings?.let {
-            populateTransportSettings(it, profileItem)
+            transport(it, profileItem)
         }
 
         outboundBean?.streamSettings?.let {
@@ -220,7 +240,7 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundSocks(profileItem: ProfileItem): OutboundBean? {
+    private fun BuildMode.toOutboundSocks(profileItem: ProfileItem): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.SOCKS)
 
         outboundBean?.settings?.let { settings ->
@@ -236,7 +256,7 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundHttp(profileItem: ProfileItem): OutboundBean? {
+    private fun BuildMode.toOutboundHttp(profileItem: ProfileItem): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.HTTP)
 
         outboundBean?.settings?.let { settings ->
@@ -252,7 +272,7 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundWireguard(profileItem: ProfileItem): OutboundBean? {
+    private fun BuildMode.toOutboundWireguard(profileItem: ProfileItem): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.WIREGUARD)
 
         val rawAddresses = profileItem.localAddress
@@ -303,14 +323,14 @@ object CoreOutboundBuilder {
         if (!profileItem.finalMask.isNullOrBlank()) {
             outboundBean?.streamSettings = OutboundBean.StreamSettingsBean()
             outboundBean?.streamSettings?.let {
-                updateOutboundFinalMask(it, profileItem)
+                applyFinalMask(it, profileItem)
                 it.network = null
             }
         }
         return outboundBean
     }
 
-    private fun toOutboundHysteria2(profileItem: ProfileItem): OutboundBean? {
+    private fun BuildMode.toOutboundHysteria2(profileItem: ProfileItem): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.HYSTERIA2) ?: return null
         profileItem.network = NetworkType.HYSTERIA.type
         profileItem.alpn = "h3"
@@ -322,7 +342,7 @@ object CoreOutboundBuilder {
         }
 
         val sni = outboundBean.streamSettings?.let {
-            populateTransportSettings(it, profileItem)
+            transport(it, profileItem)
         }
 
         outboundBean.streamSettings?.let {
@@ -332,7 +352,7 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundMasque(profileItem: ProfileItem): OutboundBean? {
+    private fun BuildMode.toOutboundMasque(profileItem: ProfileItem): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.MASQUE) ?: return null
         profileItem.network = NetworkType.MASQUE.type
         profileItem.security = AppConfig.TLS
@@ -403,7 +423,7 @@ object CoreOutboundBuilder {
                     return null
                 }
             }
-            populateTransportSettings(it, profileItem)
+            transport(it, profileItem)
         }
 
         outboundBean.streamSettings?.let {
@@ -487,7 +507,10 @@ object CoreOutboundBuilder {
      * @param profileItem The profile containing transport configuration
      * @return The Server Name Indication (SNI) value to use, or null if not applicable
      */
-    fun populateTransportSettings(streamSettings: OutboundBean.StreamSettingsBean, profileItem: ProfileItem): String? {
+    fun populateTransportSettings(streamSettings: OutboundBean.StreamSettingsBean, profileItem: ProfileItem): String? =
+        BuildMode.RUNTIME.transport(streamSettings, profileItem)
+
+    private fun BuildMode.transport(streamSettings: OutboundBean.StreamSettingsBean, profileItem: ProfileItem): String? {
         val transport = profileItem.network.orEmpty()
         val headerType = profileItem.headerType
         val host = profileItem.host
@@ -588,13 +611,14 @@ object CoreOutboundBuilder {
                 sni = host
                 xhttpSetting.path = path ?: "/"
                 xhttpSetting.mode = xhttpMode
-                xhttpSetting.extra = JsonUtil.parseString(xhttpExtra)
+                xhttpSetting.extra = parse(xhttpExtra)
                 streamSettings.xhttpSettings = xhttpSetting
             }
 
             NetworkType.XDRIVE.type -> {
                 streamSettings.xdriveSettings = buildXdriveSettings(profileItem)
                 if (streamSettings.xdriveSettings == null) {
+                    require(this != BuildMode.PLAN)
                     LogUtil.e(AppConfig.TAG, "Failed to build xdrive settings: extra is not a valid XDriveConfig JSON object")
                 }
             }
@@ -707,7 +731,7 @@ object CoreOutboundBuilder {
             }
         }
         finalMask?.let {
-            val parsedFinalMask = JsonUtil.parseString(finalMask)
+            val parsedFinalMask = parse(finalMask)
             if (parsedFinalMask != null) {
                 streamSettings.finalmask = parsedFinalMask
             } else {
@@ -850,13 +874,13 @@ object CoreOutboundBuilder {
         return true
     }
 
-    private fun getServerAddress(profileItem: ProfileItem): String {
+    private fun BuildMode.getServerAddress(profileItem: ProfileItem): String {
         if (Utils.isPureIpAddress(profileItem.server.orEmpty())) {
             return profileItem.server.orEmpty()
         }
 
         val domain = HttpUtil.toIdnDomain(profileItem.server.orEmpty())
-        if (MmkvManager.decodeSettingsString(AppConfig.PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD, AppConfig.DEFAULT_OUTBOUND_DOMAIN_RESOLVE_METHOD) != "2") {
+        if (this == BuildMode.PLAN || MmkvManager.decodeSettingsString(AppConfig.PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD, AppConfig.DEFAULT_OUTBOUND_DOMAIN_RESOLVE_METHOD) != "2") {
             return domain
         }
         //Resolve and replace domain
@@ -867,10 +891,13 @@ object CoreOutboundBuilder {
         return resolvedIps.first()
     }
 
-    fun updateOutboundFinalMask(streamSettings: OutboundBean.StreamSettingsBean, profileItem: ProfileItem) {
+    fun updateOutboundFinalMask(streamSettings: OutboundBean.StreamSettingsBean, profileItem: ProfileItem) =
+        BuildMode.RUNTIME.applyFinalMask(streamSettings, profileItem)
+
+    private fun BuildMode.applyFinalMask(streamSettings: OutboundBean.StreamSettingsBean, profileItem: ProfileItem) {
         val finalMask = profileItem.finalMask
         finalMask?.let {
-            val parsedFinalMask = JsonUtil.parseString(profileItem.finalMask)
+            val parsedFinalMask = parse(profileItem.finalMask)
             if (parsedFinalMask != null) {
                 streamSettings.finalmask = parsedFinalMask
             } else {

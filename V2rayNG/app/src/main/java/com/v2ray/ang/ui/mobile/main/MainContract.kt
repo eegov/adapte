@@ -7,6 +7,7 @@ import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.RunningProfile
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.ui.mobile.main.component.ServerTech
 import java.util.UUID
 
 /** Locale-neutral state formatted only when it reaches the main UI. */
@@ -24,6 +25,8 @@ data class ActiveProfile(
     val groupId: String = "",
     val missing: Boolean = false,
     val exitCountry: String? = null,
+    val groupName: String? = null,
+    val tech: ServerTech? = null,
 )
 
 /** What the auto tier toggle shows. OFF means that no existing group is selected. */
@@ -38,6 +41,7 @@ data class MainUiState(
     val selectedGuid: String? = null,
     val activeProfile: ActiveProfile? = null,
     val isRunning: Boolean = false,
+    val vpnBlocked: Boolean = false,
     /** The user asked for a start or a restart and the service has not confirmed it yet. */
     val isConnecting: Boolean = false,
     /** SystemClock.elapsedRealtime() of the VPN start, zero while unknown. */
@@ -47,8 +51,12 @@ data class MainUiState(
     /** Grows when servers are added, removed or edited. */
     val serversVersion: Long = 0,
     val isTesting: Boolean = false,
+    /** Server GUIDs currently being latency-tested (group ping or single-server ping). */
+    val testingGuids: Set<String> = emptySet(),
     val status: MainStatus = MainStatus.Disconnected,
     val searchQuery: String = "",
+    val sortMode: ServerSortMode = ServerSortMode.DEFAULT,
+    val sortReversed: Boolean = false,
     val byLatency: Boolean = false,
     val latencyRevision: Long = 0,
     val locateVersion: Long = 0,
@@ -66,7 +74,11 @@ data class MainUiState(
  * not [guid], the service may already be leaving the server that is shown as running.
  */
 internal fun MainUiState.needsRestartFor(guid: String, storedGuid: String?): Boolean =
-    guid != selectedGuid && (isConnecting || !isRunning || activeProfile?.guid != guid || storedGuid != guid)
+    if (guid == selectedGuid) {
+        isRunning && !isConnecting && storedGuid == guid && (vpnBlocked || activeProfile != null && activeProfile.guid != guid)
+    } else {
+        isConnecting || !isRunning || activeProfile?.guid != guid || storedGuid != guid
+    }
 
 /**
  * All possible user interaction intents
@@ -77,8 +89,11 @@ sealed interface MainAction {
     data object ToggleService : MainAction
     data object CancelConnecting : MainAction
     data object TestCurrentServer : MainAction
+    data class TestSingleServer(val guid: String) : MainAction
     data object TestAllServers : MainAction
     data object TestRealAllServers : MainAction
+    data class SetSortMode(val mode: ServerSortMode) : MainAction
+    data object ToggleSortDirection : MainAction
     data object RemoveAllServers : MainAction
     data object RemoveDuplicateServers : MainAction
     data object RemoveInvalidServers : MainAction
@@ -121,6 +136,7 @@ sealed interface MainAction {
  */
 sealed class MainServiceEvent {
     data class StateRunning(val profile: RunningProfile, val started: Boolean) : MainServiceEvent()
+    data object StateVpnBlocked : MainServiceEvent()
     data object StateNotRunning : MainServiceEvent()
     data class StateStartFailure(val message: String? = null) : MainServiceEvent()
     data object StateStopSuccess : MainServiceEvent()
@@ -136,7 +152,14 @@ sealed class MainServiceEvent {
 
 /** Main-thread request ownership; a late reply must not complete a newer test. */
 internal class MainTestRequests {
-    data class Bulk(val id: String, val groupId: String, val reportOnly: Boolean, val filtered: Boolean) {
+    data class Bulk(
+        val id: String,
+        val groupId: String,
+        val reportOnly: Boolean,
+        val filtered: Boolean,
+        val singleServer: Boolean = false,
+        val revision: Long = 0L,
+    ) {
         fun covers(group: String) = groupId.isEmpty() || groupId == group
     }
 
@@ -178,17 +201,65 @@ internal class MainTestRequests {
         current = null
     }
 
-    fun beginBulk(groupId: String, reportOnly: Boolean = false, filtered: Boolean = false): Bulk =
-        Bulk(UUID.randomUUID().toString(), groupId, reportOnly, filtered).also {
+    var checkedRevision: Long = 0L
+        private set
+    var partial: Boolean = false
+        private set
+
+    fun beginBulk(
+        groupId: String,
+        reportOnly: Boolean = false,
+        filtered: Boolean = false,
+        singleServer: Boolean = false,
+        revision: Long = 0L,
+    ): Bulk =
+        Bulk(UUID.randomUUID().toString(), groupId, reportOnly, filtered, singleServer, revision).also {
             lastResult = null
+            checkedRevision = revision
+            partial = false
             bulk = it
         }
+
+    enum class ScopeChange { UNCHANGED, REDUCED, EXPIRED, SUPERSEDED }
+
+    fun recheckBulk(
+        request: Bulk,
+        revision: Long,
+        pending: Set<String>,
+        valid: Set<String>?,
+    ): ScopeChange {
+        if (bulk != request || revision < checkedRevision) return ScopeChange.SUPERSEDED
+        if (valid == null || (pending.isNotEmpty() && pending.none(valid::contains))) {
+            completeBulk(request.id)
+            return ScopeChange.EXPIRED
+        }
+        checkedRevision = revision
+        if (valid.containsAll(pending)) return ScopeChange.UNCHANGED
+        partial = true
+        return ScopeChange.REDUCED
+    }
 
     fun completeBulk(id: String): Bulk? {
         val request = bulk?.takeIf { it.id == id } ?: return null
         bulk = null
         return request
     }
+
+    fun acceptsProgress(id: String): Boolean = bulk?.id == id && !partial
+
+    fun afterBulk(state: MainUiState, completed: Bulk): MainUiState = resetStatus(state).copy(
+        testingGuids = emptySet(),
+        latencyRevision = if (completed.reportOnly) state.latencyRevision else state.latencyRevision + 1,
+    )
+
+    fun resetStatus(state: MainUiState): MainUiState = state.copy(
+        isTesting = isTesting,
+        status = when {
+            isTesting -> MainStatus.Testing
+            state.isRunning -> MainStatus.Connected
+            else -> MainStatus.Disconnected
+        },
+    )
 
     fun cancelBulk() {
         bulk = null

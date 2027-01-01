@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
  * The only place that decides how a protocol is colored. Every color reads on a plain and on a selected row with any
  * flag. The name of the protocol is always written out, so nothing depends on the color alone.
  */
-internal enum class ProtocolColor {
+enum class ProtocolColor {
     VLESS, HYSTERIA2, VMESS, TROJAN, SHADOWSOCKS, OTHER;
 
     companion object {

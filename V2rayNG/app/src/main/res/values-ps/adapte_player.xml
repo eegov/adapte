@@ -30,4 +30,5 @@
     <string name="server_reorder">ترتیب بدل کړئ</string>
     <string name="server_reorder_done">بشپړ شو</string>
     <string name="server_search">سرور ومومئ</string>
+    <string name="player_vpn_blocked">د VPN ترافیک بند شوی</string>
 </resources>

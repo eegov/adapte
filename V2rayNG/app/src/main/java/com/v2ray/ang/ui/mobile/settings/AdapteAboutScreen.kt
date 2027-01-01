@@ -31,7 +31,6 @@ import com.v2ray.ang.ui.mobile.compose.AdapteInfoRow
 import com.v2ray.ang.ui.mobile.compose.AdapteNavRow
 import com.v2ray.ang.ui.mobile.compose.AdaptePageScaffold
 import com.v2ray.ang.ui.mobile.compose.AdapteSettingGroup
-import com.v2ray.ang.ui.mobile.compose.AdapteSwitchRow
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.AboutViewModel
@@ -47,7 +46,6 @@ internal fun AdapteAboutScreen(
 ) {
     val context = LocalContext.current
     val isLoading by updates.isLoading.collectAsStateWithLifecycle()
-    val preRelease by updates.checkPreRelease.collectAsStateWithLifecycle()
     val showUpdate by updates.showUpdateDialog.collectAsStateWithLifecycle()
     val update by updates.updateResult.collectAsStateWithLifecycle()
     var showLicenses by rememberSaveable { mutableStateOf(false) }
@@ -65,14 +63,6 @@ internal fun AdapteAboutScreen(
                     shape = shape,
                     enabled = !isLoading,
                     onClick = updates::checkForUpdates,
-                )
-            }
-            row { shape ->
-                AdapteSwitchRow(
-                    title = stringResource(R.string.update_check_pre_release),
-                    checked = preRelease,
-                    onCheckedChange = updates::toggleCheckPreRelease,
-                    shape = shape,
                 )
             }
             row { shape ->

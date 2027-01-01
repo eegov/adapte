@@ -10,10 +10,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 object SettingsChangeManager {
 
     private val restartService = AtomicBoolean(false)
+    private val perAppRestart = AtomicBoolean(false)
     private val setupGroupTab = AtomicBoolean(false)
 
     // Keys that affect only UI behavior and do not require core service restart.
     private val uiOnlyKeys = setOf(
+        AppConfig.PREF_SPEED_ENABLED,
         AppConfig.PREF_CONFIRM_REMOVE,
         AppConfig.PREF_DOUBLE_COLUMN_DISPLAY,
         AppConfig.PREF_GROUP_ALL_DISPLAY,
@@ -42,8 +44,14 @@ object SettingsChangeManager {
      * Atomically consumes the restart flag.
      * @return true if a restart was requested, false otherwise.
      */
-    fun consumeRestartService(): Boolean =
-        restartService.compareAndSet(true, false)
+    fun consumeRestartService(): Boolean {
+        val perApp = perAppRestart.getAndSet(false)
+        return restartService.getAndSet(false) || perApp
+    }
+
+    internal fun setPerAppRestart(required: Boolean) {
+        perAppRestart.set(required)
+    }
 
     fun makeSetupGroupTab() {
         setupGroupTab.set(true)

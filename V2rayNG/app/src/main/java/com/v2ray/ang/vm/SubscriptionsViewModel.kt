@@ -2,6 +2,7 @@ package com.v2ray.ang.vm
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -30,6 +31,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -127,25 +129,32 @@ class SubscriptionsViewModel private constructor(application: Application, loadI
     }
 
     internal fun importBatchConfig(configText: String) {
+        importBatchConfig { configText }
+    }
+
+    internal fun importConfigFile(uri: Uri) {
+        importBatchConfig { app.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }
+    }
+
+    private fun importBatchConfig(readText: () -> String?) {
         launchLoading {
             withContext(Dispatchers.IO) {
                 try {
+                    val configText = readText()
+                    ensureActive()
                     // The import downloads subscriptions, so the list must stay usable meanwhile.
                     // Reordering reads the stored order and keeps the imported ones.
-                    val (count, countSub) = AngConfigManager.importBatchConfig(configText, "", true)
-                    if (count > 0 || countSub > 0) {
+                    val result = AngConfigManager.importBatchWithStatus(configText, "", true)
+                    if (result.saved) {
                         SettingsChangeManager.makeSetupGroupTab()
                         storage.withLock { reload() }
                     }
-                    when {
-                        count > 0 -> toast(getString(R.string.title_import_config_count, count))
-                        countSub > 0 -> Unit
-                        else -> toastError(R.string.toast_failure)
-                    }
+                    showBatchImportResult(result)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "Subscription list: import batch config failed", e)
+                    ensureActive()
+                    LogUtil.e(AppConfig.TAG, "Subscription list: import batch config failed type=${e.javaClass.simpleName}")
                     toastError(R.string.toast_failure)
                 }
             }

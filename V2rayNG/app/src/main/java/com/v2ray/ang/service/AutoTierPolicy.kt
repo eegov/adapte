@@ -138,11 +138,12 @@ internal class AutoTierPolicy(
         fastRecoveryAt: Long? = null,
         attempted: Set<String> = emptySet(),
         failoverCursor: Cursor = cursor,
+        displaced: Boolean = false,
         rescue: suspend () -> Boolean = { false },
         probe: suspend (guid: String, download: Boolean, purpose: ProbePurpose) -> Boolean
     ): PolicyOutcome? {
         val rank = groups.indexOfFirst { active in it.profiles }
-        if (rank < 0 || groups.none { group -> group.profiles.any { it != active } }) {
+        if ((rank < 0 && !displaced) || groups.none { group -> group.profiles.any { it != active } }) {
             recovering = null
             recoveringAt = Long.MIN_VALUE
             nextRecoveryAt = Long.MIN_VALUE
@@ -154,7 +155,9 @@ internal class AutoTierPolicy(
             now >= nextRecoveryAt && now - recoveringAt <= RECOVERY_CONFIRM_MAX_AGE_MS &&
                 groups.take(rank).any { group -> it in group.profiles }
         }
-        var healthy = if (rank > 0 && fastRecoveryAt != null && (immediateRecoveryArmed || confirm != null)) {
+        // A removed row cannot be probed. Search with the normal budget, order and download threshold.
+        if (displaced) failures = 2
+        var healthy = if (displaced) false else if (rank > 0 && fastRecoveryAt != null && (immediateRecoveryArmed || confirm != null)) {
             // Reserve one slot for the live tunnel. A successful preferred round need
             // not wait for a stalled backup, but a miss still needs its health verdict.
             val (currentOk, found) = coroutineScope {

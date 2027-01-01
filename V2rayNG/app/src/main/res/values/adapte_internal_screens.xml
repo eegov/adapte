@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_enable_toggle">Choose apps</string>
+    <string name="apps_mode_bypass">Bypass VPN</string>
+    <string name="apps_mode_proxy">Via VPN</string>
+    <string name="apps_changed_banner">App list changed</string>
+    <string name="apps_empty_search">No matching apps</string>
+    <string name="vpn_apply_now">Apply</string>
+    <string name="routing_changed_banner">Rules changed</string>
+    <string name="routing_everything_else">Everything else</string>
+    <string name="routing_outbound_proxy">Via VPN</string>
+    <string name="routing_outbound_direct">Direct</string>
+    <string name="routing_outbound_block">Block</string>
+    <string name="routing_presets_title">Presets</string>
+    <string name="routing_rule_direction">Action</string>
+    <string name="routing_rule_domains">Domains</string>
+    <string name="routing_rule_ips">IP addresses</string>
+    <string name="routing_rule_ports">Ports</string>
+    <string name="routing_rule_network">Network</string>
+    <string name="routing_rule_protocols">Protocols</string>
+    <string name="routing_rule_apps">Apps</string>
+    <string name="routing_rule_locked_short">Keep on import</string>
+    <string name="routing_rule_delete">Delete rule</string>
+    <string name="routing_rule_custom_server">Choose server…</string>
+    <string name="routing_rule_any">Any</string>
+    <string name="routing_network_any">Any</string>
+    <string name="assets_update_files">Update files</string>
+    <string name="assets_updating">Updating…</string>
+    <string name="assets_add_url">Add by link</string>
+    <string name="assets_choose_file">Choose file</string>
+    <string name="assets_scan_qr">Scan QR code</string>
+    <string name="assets_source_title">Geo files source</string>
+    <string name="assets_delete_source">Delete source</string>
+</resources>

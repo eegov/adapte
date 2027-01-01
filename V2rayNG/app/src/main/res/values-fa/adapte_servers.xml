@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_default">پیش‌فرض</string>
+    <string name="sort_name">بر اساس نام</string>
+    <string name="sort_country">بر اساس کشور</string>
+    <string name="sort_menu_label">مرتب‌سازی فهرست</string>
+    <string name="sort_flip_direction">معکوس کردن ترتیب</string>
+    <string name="server_reorder_action">چیدمان</string>
+    <string name="server_reorder_save">ذخیره</string>
+    <string name="server_ping_one">بررسی تأخیر</string>
+    <string name="server_search_reset">پاک کردن جستجو</string>
+    <string name="sub_info_details">اطلاعات اشتراک</string>
+    <string name="sub_refresh_now">به‌روزرسانی اشتراک</string>
+    <string name="server_row_menu">منوی سرور</string>
+</resources>

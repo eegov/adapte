@@ -60,7 +60,7 @@
     <string name="settings_theme_title">Tema</string>
     <string name="settings_color_title">Cor do aplicativo</string>
     <string name="settings_color_flag_title">Pela bandeira do país</string>
-    <string name="settings_color_flag_sub">As cores mudam com o servidor; sem VPN o app fica cinza</string>
+    <string name="settings_color_flag_sub">As cores mudam com o servidor</string>
     <string name="settings_color_wallpaper_title">Pelo papel de parede</string>
     <string name="settings_color_wallpaper_sub">Cores do Android, independentes do servidor</string>
     <string name="settings_color_wallpaper_unsupported">%1$s. %2$s</string>
@@ -145,17 +145,17 @@
 
     <string name="settings_core_title">Núcleo Xray</string>
     <string name="settings_core_version">Versão %1$s</string>
-    <string name="settings_core_sniff_title">Detectar site pelo tráfego</string>
+    <string name="settings_core_sniff_title">Sniffing</string>
     <string name="settings_core_sniff_sub">Necessário para regras por domínio</string>
-    <string name="settings_core_route_only_title">Somente para regras</string>
+    <string name="settings_core_route_only_title">Route only</string>
     <string name="settings_core_route_only_sub">Não alterar o endereço de destino</string>
     <string name="settings_core_log_title">Detalhes do registro</string>
     <string name="settings_core_hop_title">Troca de porta Hysteria2, s</string>
 
-    <string name="settings_log_error">Erros</string>
-    <string name="settings_log_warning">Avisos</string>
-    <string name="settings_log_info">Detalhado</string>
-    <string name="settings_log_debug">Depuração</string>
+    <string name="settings_log_error">Error</string>
+    <string name="settings_log_warning">Warning</string>
+    <string name="settings_log_info">Info</string>
+    <string name="settings_log_debug">Debug</string>
 
     <string name="settings_tun_title">Túnel</string>
     <string name="settings_tun_mtu_title">MTU</string>

@@ -1,5 +1,6 @@
 package com.v2ray.ang.handler
 
+import com.v2ray.ang.dto.TrafficStatsSnapshot
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -14,10 +15,27 @@ class NotificationStatusTest {
         appName = "Adapté",
         starting = "Starting…",
         connected = "Connected",
+        blocked = "VPN traffic blocked",
         searching = "Looking for another server",
         unresponsive = { "$it is not responding" },
         switched = { "Switched from $it" },
     )
+
+    private val sampleSpeed = NotificationSpeed(
+        collapsed = "Proxy ↓ 2.4 MB/s · Direct ↓ 124.0 KB/s",
+        expanded = "Proxy  ↓ 2.4 MB/s   ↑ 180.0 KB/s\nDirect  ↓ 124.0 KB/s   ↑ 26.0 KB/s",
+    )
+
+    private val idleSpeed = NotificationSpeed(
+        collapsed = "Proxy ↓ 0.0 B/s · Direct ↓ 0.0 B/s",
+        expanded = "Proxy  ↓ 0.0 B/s   ↑ 0.0 B/s\nDirect  ↓ 0.0 B/s   ↑ 0.0 B/s",
+    )
+
+    @Test
+    fun `blocked VPN never advertises a current profile or a pending start`() {
+        val status = NotificationStatus(blocked = true, connected = true, searching = true, profile = "old")
+        assertEquals(NotificationLines(texts.appName, texts.blocked), status.lines(0, texts))
+    }
 
     @Test
     fun `starting state shows server name without flag and starting text`() {
@@ -27,29 +45,43 @@ class NotificationStatusTest {
     }
 
     @Test
-    fun `connected state shows Connected without speed and speed line once sampled`() {
+    fun `connected state shows Connected without speed and split Proxy Direct lines once sampled`() {
         val connected = NotificationStatus(profile = "$de Frankfurt", connected = true)
         assertEquals(NotificationLines("Frankfurt", "Connected"), connected.lines(1_000L, texts))
 
-        val withSpeed = connected.copy(speed = "↓ 2.4 MB/s   ↑ 180.0 KB/s")
+        val formatted = NotificationSpeed.from(
+            snapshot = TrafficStatsSnapshot(
+                proxyDownBps = 2_048L,
+                proxyUpBps = 1_024L,
+                directDownBps = 512L,
+                directUpBps = 128L,
+                hasSample = true,
+            ),
+            texts = texts,
+            formatRate = { "${it}B/s" },
+        )
+        assertEquals("Proxy ↓ 2048B/s · Direct ↓ 512B/s", formatted.collapsed)
+        assertEquals("Proxy  ↓ 2048B/s   ↑ 1024B/s\nDirect  ↓ 512B/s   ↑ 128B/s", formatted.expanded)
+
+        val withSpeed = connected.copy(speed = sampleSpeed)
         assertEquals(
-            NotificationLines("Frankfurt", "↓ 2.4 MB/s   ↑ 180.0 KB/s"),
+            NotificationLines("Frankfurt", sampleSpeed.collapsed, sampleSpeed.expanded),
             withSpeed.lines(1_000L, texts),
         )
     }
 
     @Test
-    fun `searching overrides connected and switched states`() {
+    fun `searching overrides connected and switched states and omits big text`() {
         val searching = NotificationStatus(
             searching = true,
             profile = "$de Frankfurt",
             connected = true,
-            speed = "↓ 4.0 KB/s   ↑ 0.0 B/s",
+            speed = sampleSpeed,
             switchedFrom = "$fi Helsinki",
             switchedUntil = 60_000L,
         )
         assertEquals(
-            NotificationLines("Frankfurt is not responding", "Looking for another server"),
+            NotificationLines("Frankfurt is not responding", "Looking for another server", expandedText = null),
             searching.lines(5_000L, texts),
         )
     }
@@ -59,14 +91,14 @@ class NotificationStatusTest {
         val switched = NotificationStatus(
             profile = "$fi Helsinki",
             connected = true,
-            speed = "↓ 1.2 MB/s   ↑ 64.0 KB/s",
+            speed = sampleSpeed,
             switchedFrom = "$de Frankfurt",
             switchedUntil = 70_000L,
         )
         assertEquals(NotificationLines("Helsinki", "Switched from Frankfurt"), switched.lines(10_000L, texts))
         assertEquals(NotificationLines("Helsinki", "Switched from Frankfurt"), switched.lines(69_999L, texts))
         assertEquals(
-            NotificationLines("Helsinki", "↓ 1.2 MB/s   ↑ 64.0 KB/s"),
+            NotificationLines("Helsinki", sampleSpeed.collapsed, sampleSpeed.expanded),
             switched.lines(70_000L, texts),
         )
         assertEquals(
@@ -94,10 +126,10 @@ class NotificationStatusTest {
 
     @Test
     fun `idle counters survive a profile change while active counters clear`() {
-        val idle = NotificationStatus(profile = "A", connected = true, speed = "↓ 0.0 B/s   ↑ 0.0 B/s", idle = true)
-        assertEquals("↓ 0.0 B/s   ↑ 0.0 B/s", idle.onProfileChange().speed)
+        val idle = NotificationStatus(profile = "A", connected = true, speed = idleSpeed, idle = true)
+        assertEquals(idleSpeed, idle.onProfileChange().speed)
 
-        val active = NotificationStatus(profile = "A", connected = true, speed = "↓ 4.0 KB/s   ↑ 1.0 KB/s")
+        val active = NotificationStatus(profile = "A", connected = true, speed = sampleSpeed)
         assertNull(active.onProfileChange().speed)
         assertNull(NotificationStatus().speed)
     }
@@ -108,7 +140,7 @@ class NotificationStatusTest {
             searching = true,
             profile = "$de Frankfurt",
             connected = true,
-            speed = "↓ 0.0 B/s   ↑ 0.0 B/s",
+            speed = idleSpeed,
             idle = true,
             switchedFrom = "$fi Helsinki",
             switchedUntil = 60_000L,

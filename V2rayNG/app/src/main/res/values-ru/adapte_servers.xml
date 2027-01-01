@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_default">По умолчанию</string>
+    <string name="sort_name">По имени</string>
+    <string name="sort_country">По стране</string>
+    <string name="sort_menu_label">Сортировка списка</string>
+    <string name="sort_flip_direction">Перевернуть порядок сортировки</string>
+    <string name="server_reorder_action">Переставить</string>
+    <string name="server_reorder_save">Сохранить</string>
+    <string name="server_ping_one">Проверить задержку</string>
+    <string name="server_search_reset">Сбросить поиск</string>
+    <string name="sub_info_details">Сведения о подписке</string>
+    <string name="sub_refresh_now">Обновить подписку</string>
+    <string name="server_row_menu">Меню сервера</string>
+</resources>
