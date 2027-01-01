@@ -14,6 +14,16 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class PlayerStateTest {
+    @Test
+    fun `blocked tunnel offers Stop and selection retry even after reopening with the saved row`() {
+        val state = MainUiState(isRunning = true, vpnBlocked = true, selectedGuid = "saved")
+        val player = resolve(state)
+        assertEquals(PlayerState(PlayerPhase.BLOCKED), player)
+        assertEquals(true, player.phase.isOn && player.phase.isFailure)
+        assertEquals(true, state.needsRestartFor("saved", "saved"))
+        assertEquals(true, state.needsRestartFor("new", "saved"))
+    }
+
     private val saved = PlayerProfile("Server 1", hasServers = true)
     private val running = MainUiState(
         isRunning = true, activeProfile = ActiveProfile("srv-2", "Server 2", "grp-a"),

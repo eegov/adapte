@@ -12,5 +12,7 @@ data class RunningProfile(
     val autoSwitch: Boolean = false,
     val vpnFingerprint: String? = null,
     val startedAt: Long = 0,
-    val switchErrorRes: Int? = null
+    val switchErrorRes: Int? = null,
+    val displayName: String? = null,
+    val subscriptionId: String? = null,
 ) : Serializable

@@ -8,6 +8,7 @@ import com.v2ray.ang.util.CountryFlag
 internal data class NotificationTexts(
     val appName: String,
     val starting: String,
+    val blocked: String,
     val connected: String,
     val searching: String,
     val unresponsive: (String) -> String,
@@ -63,6 +64,7 @@ internal data class NotificationStatus(
     val idle: Boolean = false,
     val profile: String? = null,
     val connected: Boolean = false,
+    val blocked: Boolean = false,
     val switchedFrom: String? = null,
     val switchedUntil: Long = 0L,
     val exitCountry: String? = null,
@@ -77,6 +79,7 @@ internal data class NotificationStatus(
     fun lines(now: Long, texts: NotificationTexts): NotificationLines {
         val name = displayName ?: texts.appName
         return when {
+            blocked -> NotificationLines(texts.appName, texts.blocked)
             searching -> NotificationLines(texts.unresponsive(name), texts.searching)
             !connected -> NotificationLines(name, texts.starting)
             switchedFrom != null && now < switchedUntil ->

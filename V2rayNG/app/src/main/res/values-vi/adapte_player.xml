@@ -30,4 +30,5 @@
     <string name="server_reorder">Thay đổi thứ tự</string>
     <string name="server_reorder_done">Xong</string>
     <string name="server_search">Tìm máy chủ</string>
+    <string name="player_vpn_blocked">Lưu lượng VPN bị chặn</string>
 </resources>

@@ -30,4 +30,5 @@
     <string name="server_reorder">تغيير الترتيب</string>
     <string name="server_reorder_done">تم</string>
     <string name="server_search">البحث عن خادم</string>
+    <string name="player_vpn_blocked">حركة مرور VPN محظورة</string>
 </resources>

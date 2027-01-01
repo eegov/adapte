@@ -64,4 +64,28 @@ class TrafficTabStateTest {
         assertFalse(shouldApplySettingsOnTabSwitch(MainTab.SERVERS, MainTab.TRAFFIC))
         assertFalse(shouldApplySettingsOnTabSwitch(MainTab.TRAFFIC, MainTab.SERVERS))
     }
+
+    @Test
+    fun resolveSortBarPingStateFollowsReorderTestingAndServerCount() {
+        assertEquals(
+            SortBarPingState.HIDDEN,
+            resolveSortBarPingState(reordering = true, hasServers = true, isTestingGroup = false),
+        )
+        assertEquals(
+            SortBarPingState.HIDDEN,
+            resolveSortBarPingState(reordering = true, hasServers = true, isTestingGroup = true),
+        )
+        assertEquals(
+            SortBarPingState.TESTING,
+            resolveSortBarPingState(reordering = false, hasServers = false, isTestingGroup = true),
+        )
+        assertEquals(
+            SortBarPingState.IDLE,
+            resolveSortBarPingState(reordering = false, hasServers = true, isTestingGroup = false),
+        )
+        assertEquals(
+            SortBarPingState.DISABLED,
+            resolveSortBarPingState(reordering = false, hasServers = false, isTestingGroup = false),
+        )
+    }
 }

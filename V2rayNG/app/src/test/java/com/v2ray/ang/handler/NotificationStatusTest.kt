@@ -15,6 +15,7 @@ class NotificationStatusTest {
         appName = "Adapté",
         starting = "Starting…",
         connected = "Connected",
+        blocked = "VPN traffic blocked",
         searching = "Looking for another server",
         unresponsive = { "$it is not responding" },
         switched = { "Switched from $it" },
@@ -29,6 +30,12 @@ class NotificationStatusTest {
         collapsed = "Proxy ↓ 0.0 B/s · Direct ↓ 0.0 B/s",
         expanded = "Proxy  ↓ 0.0 B/s   ↑ 0.0 B/s\nDirect  ↓ 0.0 B/s   ↑ 0.0 B/s",
     )
+
+    @Test
+    fun `blocked VPN never advertises a current profile or a pending start`() {
+        val status = NotificationStatus(blocked = true, connected = true, searching = true, profile = "old")
+        assertEquals(NotificationLines(texts.appName, texts.blocked), status.lines(0, texts))
+    }
 
     @Test
     fun `starting state shows server name without flag and starting text`() {

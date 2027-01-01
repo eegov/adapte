@@ -16,6 +16,7 @@ enum class PlayerPhase {
     CONNECTING,
     CONNECTED,
     OFFLINE,
+    BLOCKED,
 
     /** Auto failover is looking for another server right now or will retry by itself. */
     SEARCHING,
@@ -24,8 +25,8 @@ enum class PlayerPhase {
     NO_REPLY;
 
     /** The VPN is on, whether or not traffic passes. */
-    val isOn: Boolean get() = this == CONNECTED || this == OFFLINE || this == SEARCHING || this == NO_REPLY
-    val isFailure: Boolean get() = this == OFFLINE || this == SEARCHING || this == NO_REPLY
+    val isOn: Boolean get() = this == CONNECTED || this == OFFLINE || this == SEARCHING || this == NO_REPLY || this == BLOCKED
+    val isFailure: Boolean get() = this == OFFLINE || this == SEARCHING || this == NO_REPLY || this == BLOCKED
 }
 
 /** The button next to the server name. */
@@ -74,6 +75,7 @@ internal fun resolvePlayerState(
     tier: TierStatus?,
     canReplacePinned: Boolean
 ): PlayerState {
+    if (state.vpnBlocked) return PlayerState(PlayerPhase.BLOCKED)
     val status = state.status
     val lastTest = state.lastTest
     val failed = lastTest != null && lastTest.delayMillis < 0

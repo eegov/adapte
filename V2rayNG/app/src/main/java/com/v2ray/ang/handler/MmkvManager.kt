@@ -16,6 +16,7 @@ import com.tencent.mmkv.MMKVLogLevel
 import com.tencent.mmkv.MMKVRecoverStrategic
 import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig.DEFAULT_SUBSCRIPTION_ID
+import com.v2ray.ang.AppConfig.MSG_TIER_PAUSE
 import com.v2ray.ang.AppConfig.PREF_IS_BOOTED
 import com.v2ray.ang.AppConfig.PREF_ROUTING_RULESET
 import com.v2ray.ang.AppConfig.TAG
@@ -31,6 +32,7 @@ import com.v2ray.ang.dto.entities.WebDavConfig
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.moveGuid
+import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.service.AutoTierPolicy
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.Utils
@@ -52,6 +54,9 @@ object MmkvManager {
     private const val ID_ASSET = "ASSET"
     private const val ID_SETTING = "SETTING"
     private const val ID_EXIT_COUNTRY = "EXIT_COUNTRY"
+    private var onRefresh: (() -> Unit)? = null
+    private const val KEY_REFRESH = "SUBSCRIPTION_REFRESH"
+    private const val KEY_TEST_REVISION = "SERVER_TEST_REVISION"
     private const val KEY_SELECTED_SERVER = "SELECTED_SERVER"
     private const val KEY_ANG_CONFIGS = "ANG_CONFIGS"
     private const val KEY_SUB_SERVER_PREFIX = "SUB_SERVERS_"
@@ -108,6 +113,12 @@ object MmkvManager {
         if (!success) throw ProfileStorageException(message)
     }
 
+    private fun restoreBatchValue(key: String, previous: String?, storage: MMKV = mainStorage) {
+        if (storage.decodeString(key) == previous) return
+        if (previous == null) storage.remove(key)
+        else requireStorageWrite(storage.encode(key, previous), "Failed to restore subscription batch")
+    }
+
     private fun persistServerList(serverList: List<String>, subscriptionId: String): Boolean {
         return mainStorage.encode(serverListKey(subscriptionId), JsonUtil.toJson(serverList))
     }
@@ -143,6 +154,7 @@ object MmkvManager {
      * Initializes MMKV with best-effort recovery so a damaged store is not silently discarded.
      */
     fun initialize(context: Context) {
+        onRefresh = { MessageHelper.sendMsg2Service(context.applicationContext, MSG_TIER_PAUSE, "") }
         val logLevel = if (BuildConfig.DEBUG) {
             MMKVLogLevel.LevelDebug
         } else {
@@ -191,8 +203,44 @@ object MmkvManager {
      */
     fun setSelectServer(guid: String) {
         withProfileIndexLock {
-            mainStorage.encode(KEY_SELECTED_SERVER, guid)
+            if (mainStorage.encode(KEY_SELECTED_SERVER, guid)) mainStorage.remove(KEY_REFRESH)
         }
+    }
+
+    private fun pendingRefresh(): RefreshBinding? = mainStorage.decodeString(KEY_REFRESH)?.let {
+        JsonUtil.fromJsonSafe(it, RefreshBinding::class.java)
+    }
+
+    internal fun refreshFor(guid: String, fingerprint: String?): RefreshBinding? = withProfileIndexLock {
+        pendingRefresh()?.takeIf {
+            it.source == guid && it.fingerprint == fingerprint && it.selection == getSelectServer() &&
+                it.ownsRow(guid, decodeServerList(it.group))
+        }
+    }
+
+    internal fun rejectRefresh(refresh: RefreshBinding): Boolean = withProfileIndexLock {
+        refresh.target != null && pendingRefresh() == refresh && getSelectServer() == refresh.selection &&
+            mainStorage.encode(KEY_REFRESH, JsonUtil.toJson(refresh.afterFailure()))
+    }
+
+    internal fun isSelected(guid: String, config: ProfileItem): Boolean =
+        guid == getSelectServer() && decodeServerConfig(guid) == config
+
+    /** Returns true only for the current selection. A blocked retry cannot publish a displaced start. */
+    internal fun acknowledgeStart(guid: String, config: ProfileItem, retry: Boolean = false): Boolean = withProfileIndexLock {
+        if (isSelected(guid, config)) {
+            mainStorage.remove(KEY_REFRESH)
+            return@withProfileIndexLock true
+        }
+        if (retry) return@withProfileIndexLock false
+        val started = pendingRefresh()?.intermediate ?: return@withProfileIndexLock false
+        if (started.selection == getSelectServer() && started.matches(guid, config) &&
+            started.ownsRow(guid, decodeServerList(started.group)) &&
+            !mainStorage.encode(KEY_REFRESH, JsonUtil.toJson(started))
+        ) {
+            Log.w(TAG, "Failed to confirm refresh for running profile")
+        }
+        false
     }
 
     internal fun restoreSelectionIfCurrent(failed: String, previous: String): Boolean = withProfileIndexLock {
@@ -204,11 +252,21 @@ object MmkvManager {
         expected: String,
         active: ProfileItem,
         target: String,
-        tested: ProfileItem
+        tested: ProfileItem,
+        refresh: RefreshBinding? = null,
     ): Boolean = withProfileIndexLock {
-        getSelectServer() == expected && decodeServerConfig(expected) == active &&
-            decodeServerConfig(target) == tested && target in decodeServerList(tested.subscriptionId) &&
-            mainStorage.encode(KEY_SELECTED_SERVER, target)
+        val owned = if (refresh == null) {
+            getSelectServer() == expected && decodeServerConfig(expected) == active
+        } else {
+            refresh == pendingRefresh() && refresh.matches(expected, active) && refresh.selection == getSelectServer() &&
+                refresh.ownsRow(expected, decodeServerList(refresh.group)) && refresh.accepts(target, tested)
+        }
+        if (!owned || decodeServerConfig(target) != tested || target !in decodeServerList(tested.subscriptionId)) {
+            return@withProfileIndexLock false
+        }
+        if (!mainStorage.encode(KEY_SELECTED_SERVER, target)) return@withProfileIndexLock false
+        mainStorage.remove(KEY_REFRESH)
+        true
     }
 
     /**
@@ -224,12 +282,16 @@ object MmkvManager {
         }
     }
 
-    internal fun sortProfileIndex(groupId: String, sorted: (List<String>) -> List<String>) {
+    internal fun sortProfileIndex(groupId: String, revision: Long, sorted: (List<String>) -> List<String>) {
         withProfileIndexLock {
+            if (!acceptsTest(groupId, revision)) return
             val current = decodeServerList(groupId)
+            if (current.isEmpty()) return
             val order = sorted(current)
             check(order.size == current.size && order.toSet() == current.toSet())
-            requireStorageWrite(persistServerList(order.toMutableList(), groupId), "Failed to save profile order")
+            if (!persistServerList(order, groupId)) {
+                Log.w(TAG, "Failed to save profile order after latency sort")
+            }
         }
     }
 
@@ -359,6 +421,7 @@ object MmkvManager {
     ) {
         if (profiles.isEmpty()) return
 
+        var notifyDaemon = false
         withProfileIndexLock {
             val replacedServers = if (append) {
                 emptyList()
@@ -367,7 +430,12 @@ object MmkvManager {
             }
             val previousSelection = getSelectServer()
             val previous = replacedServers.associateWith(::decodeServerConfig)
-            val retained = ProfileReplacement.retainedIds(
+            val sub = decodeSubscription(subscriptionId)
+            val standalone = AutoTierPolicy.isEligibleGroup(sub?.prevProfile, sub?.nextProfile)
+            val refresh = if (previous.isEmpty() || !standalone) null else SubscriptionRefresh(
+                previous, profiles, previousSelection, rawConfigs, ::decodeServerRaw,
+            )
+            val retained = refresh?.retained ?: ProfileReplacement.retainedIds(
                 previous, profiles, previousSelection, rawConfigs, ::decodeServerRaw,
             )
             val replacementSelection = if (previousSelection in retained.values) null else {
@@ -379,20 +447,8 @@ object MmkvManager {
                 retained[candidate] ?: candidate
             }
 
-            profiles.forEach { (guid, profile) ->
-                if (guid in retained) return@forEach
-                requireStorageWrite(
-                    profileFullStorage.encode(guid, JsonUtil.toJson(profile)),
-                    "Failed to save profile payload",
-                )
-                rawConfigs[guid]?.let { raw ->
-                    requireStorageWrite(
-                        serverRawStorage.encode(guid, raw),
-                        "Failed to save raw profile payload",
-                    )
-                }
-            }
-
+            val saved = replacementSelection ?: previousSelection
+            val binding = saved?.let { refresh?.binding(it, pendingRefresh()) }
             val serverList = if (append) {
                 decodeServerList(subscriptionId)
             } else {
@@ -408,17 +464,48 @@ object MmkvManager {
                     serverList.add(0, guid)
                 }
             }
-            requireStorageWrite(
-                persistServerList(serverList, subscriptionId),
-                "Failed to publish profile index",
-            )
-            replacementSelection?.let { guid ->
-                requireStorageWrite(
-                    mainStorage.encode(KEY_SELECTED_SERVER, guid),
-                    "Failed to update selected profile",
-                )
+            val fresh = profiles.filterKeys { it !in retained }
+            val indexKey = serverListKey(subscriptionId)
+            val oldIndex = mainStorage.decodeString(indexKey)
+            val oldBinding = mainStorage.decodeString(KEY_REFRESH)
+            val resetKey = "${KEY_TEST_REVISION}_$subscriptionId"
+            val lastReset = mainStorage.decodeString(resetKey)
+            val originals = refresh?.updates?.keys.orEmpty().associateWith { profileFullStorage.decodeString(it) }
+            try {
+                for ((guid, item) in fresh) {
+                    requireStorageWrite(profileFullStorage.encode(guid, JsonUtil.toJson(item)), "Failed to save profile payload")
+                    rawConfigs[guid]?.let { raw ->
+                        requireStorageWrite(serverRawStorage.encode(guid, raw), "Failed to save raw profile payload")
+                    }
+                }
+                for ((guid, item) in refresh?.updates.orEmpty()) {
+                    requireStorageWrite(profileFullStorage.encode(guid, JsonUtil.toJson(item)), "Failed to update profile payload")
+                }
+                requireStorageWrite(persistServerList(serverList, subscriptionId), "Failed to publish profile index")
+                if (binding != null) {
+                    requireStorageWrite(mainStorage.encode(KEY_REFRESH, JsonUtil.toJson(binding)), "Failed to save refresh")
+                    notifyDaemon = true
+                }
+                if (replacedServers.isNotEmpty()) {
+                    // A test of All has one revision, but each group invalidates only its own results.
+                    val next = (testRevision() + 1).toString()
+                    requireStorageWrite(mainStorage.encode(KEY_TEST_REVISION, next), "Failed to advance test revision")
+                    requireStorageWrite(mainStorage.encode(resetKey, next), "Failed to invalidate server tests")
+                }
+                replacementSelection?.let { guid ->
+                    requireStorageWrite(mainStorage.encode(KEY_SELECTED_SERVER, guid), "Failed to update selected profile")
+                }
+            } catch (failure: RuntimeException) {
+                // All fresh GUIDs belong to this batch. Never remove previously published payloads.
+                originals.forEach { (id, value) -> restoreBatchValue(id, value, profileFullStorage) }
+                restoreBatchValue(indexKey, oldIndex)
+                restoreBatchValue(resetKey, lastReset)
+                if (binding != null) restoreBatchValue(KEY_REFRESH, oldBinding)
+                removeProfilePayloads(fresh.keys)
+                throw failure
             }
             if (replacedServers.isEmpty()) return@withProfileIndexLock
+            serverAffStorage.removeValuesForKeys(serverList.toTypedArray())
 
             val protectedServer = replacementSelection ?: previousSelection
             val referencedByOtherGroups = decodeServersReferencedByOtherGroups(subscriptionId)
@@ -430,6 +517,8 @@ object MmkvManager {
             )
             removeProfilePayloads(removablePayloads)
         }
+        // The binding survives a missed wake-up or a daemon still starting.
+        if (notifyDaemon) onRefresh?.invoke()
     }
 
     /**
@@ -481,29 +570,17 @@ object MmkvManager {
         encodeServerList(serverList, subId)
     }
 
-    /**
-     * Removes multiple server configurations from a subscription.
-     *
-     * @param guids The list of server GUIDs.
-     * @param subscriptionId The subscription ID.
-     */
-    fun removeServers(guids: List<String>, subscriptionId: String) {
-        if (guids.isEmpty()) return
-        val subId = getSubscriptionId(subscriptionId)
-        val serverList = decodeServerList(subId)
-        if (serverList.removeAll(guids)) {
-            encodeServerList(serverList, subId)
+    internal fun removeFailedTests(groupId: String, revision: Long) = withProfileIndexLock {
+        if (!acceptsTest(groupId, revision)) return@withProfileIndexLock
+        val current = decodeServerList(groupId)
+        val failed = current.filterTo(mutableSetOf()) { guid ->
+            (decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L) < 0L
         }
-
-        val selectedServer = getSelectServer()
-        guids.forEach { guid ->
-            if (selectedServer == guid) {
-                mainStorage.remove(KEY_SELECTED_SERVER)
-            }
-            profileFullStorage.remove(guid)
-            serverAffStorage.remove(guid)
-            serverRawStorage.remove(guid)
+        if (failed.isEmpty() || !persistServerList(current.filterNot(failed::contains), groupId)) {
+            return@withProfileIndexLock
         }
+        if (getSelectServer() in failed) mainStorage.remove(KEY_SELECTED_SERVER)
+        removeProfilePayloads(failed)
     }
 
     /**
@@ -523,33 +600,41 @@ object MmkvManager {
         return JsonUtil.fromJsonSafe(json, ServerAffiliationInfo::class.java)
     }
 
-    /**
-     * Encodes the server test delay in milliseconds.
-     *
-     * @param guid The server GUID.
-     * @param testResult The test delay in milliseconds.
-     */
+    internal fun testRevision(): Long = mainStorage.decodeString(KEY_TEST_REVISION)?.toLongOrNull() ?: 0L
+
+    internal fun acceptsTest(group: String, revision: Long): Boolean =
+        revision >= (mainStorage.decodeString("${KEY_TEST_REVISION}_$group")?.toLongOrNull() ?: 0L)
+
+    private fun acceptsServerTest(guid: String, revision: Long): Boolean {
+        if (revision == testRevision()) return true
+        val profile = decodeServerConfig(guid) ?: return false
+        return acceptsTest(profile.subscriptionId, revision)
+    }
+
     fun encodeServerTestDelayMillis(
-        guid: String, testResult: Long, method: String, outcome: String, runId: String?
-    ) {
-        if (guid.isBlank()) {
-            return
-        }
+        guid: String, testResult: Long, method: String, outcome: String, runId: String?,
+        revision: Long = testRevision(),
+    ): Boolean = withProfileIndexLock {
+        if (guid.isBlank() || !acceptsServerTest(guid, revision)) return@withProfileIndexLock false
         val aff = ServerAffiliationInfo(testResult, System.currentTimeMillis(), method, outcome, runId)
         serverAffStorage.encode(guid, JsonUtil.toJson(aff))
     }
 
-    /**
-     * Clears all test delay results.
-     *
-     * @param keys The list of server GUIDs.
-     */
-    fun clearAllTestDelayResults(keys: List<String>?) {
-        keys?.forEach { key ->
-            decodeServerAffiliationInfo(key)?.let {
-                serverAffStorage.encode(key, JsonUtil.toJson(ServerAffiliationInfo()))
+    internal fun currentTestGuids(keys: List<String>, revision: Long): List<String> =
+        if (revision == testRevision()) keys else keys.filter { acceptsServerTest(it, revision) }
+
+    internal fun remainingTestGuids(group: String, pending: Set<String>, revision: Long): Set<String>? =
+        withProfileIndexLock {
+            when {
+                group.isEmpty() -> currentTestGuids(pending.toList(), revision).toSet()
+                acceptsTest(group, revision) -> pending
+                else -> null
             }
         }
+
+    fun clearAllTestDelayResults(keys: List<String>, revision: Long) = withProfileIndexLock {
+        val valid = currentTestGuids(keys, revision)
+        if (valid.isNotEmpty()) serverAffStorage.removeValuesForKeys(valid.toTypedArray())
     }
 
     /**

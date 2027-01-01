@@ -30,6 +30,7 @@ internal fun LoadingLine(visible: Boolean) {
 internal fun playerTitle(state: PlayerState): String = when (state.phase) {
     PlayerPhase.LOADING -> ""
     PlayerPhase.NO_SERVERS -> stringResource(R.string.player_no_servers)
+    PlayerPhase.BLOCKED -> stringResource(R.string.player_vpn_blocked)
     PlayerPhase.NOT_SELECTED -> stringResource(R.string.player_not_selected)
     else -> state.name.ifEmpty { null }?.let { remember(it) { nameWithoutFlagIfDrawn(it) } }
         ?: if (state.missing) stringResource(R.string.toast_server_not_found_in_group) else ""
@@ -47,6 +48,7 @@ internal fun phaseText(phase: PlayerPhase): String = when (phase) {
     PlayerPhase.CONNECTED -> stringResource(R.string.player_connected)
     PlayerPhase.OFFLINE -> stringResource(R.string.diag_offline)
     PlayerPhase.SEARCHING -> stringResource(R.string.player_searching)
+    PlayerPhase.BLOCKED -> stringResource(R.string.player_choose_server)
     PlayerPhase.NO_REPLY -> stringResource(R.string.player_no_reply)
 }
 

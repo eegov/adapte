@@ -39,7 +39,8 @@ import org.mockito.kotlin.whenever
 
 class ServiceReceiversTest {
     private val service = mock<CoreVpnService>()
-    private val receivers = CoreServiceManager.ServiceReceivers(service, "VPN")
+    private val publication = ServicePublication { error("No running core") }
+    private val receivers = CoreServiceManager.ServiceReceivers(service, "VPN", publication)
 
     private fun register(owner: CoreServiceManager.ServiceReceivers = receivers): Pair<BroadcastReceiver, BroadcastReceiver> {
         val actions = mutableListOf<String>()
@@ -69,6 +70,87 @@ class ServiceReceiversTest {
                 return commands.firstValue to screen.firstValue
             }
         }
+    }
+
+    @Test
+    fun stopRemainsAvailableBetweenCoreLoopsOnTheSameTunnel() {
+        publication.publish("previous")
+        assertEquals(true, publication.isActiveForControls(reloadingTunnel = true) { false })
+        assertEquals(false, publication.isActiveForControls(reloadingTunnel = false) { false })
+    }
+
+    @Test
+    fun blockedRegistrationAfterReopenDoesNotClaimAProfileOrLoseStop() {
+        val commands = register().first
+        val request = mock<Intent>()
+        whenever(service.getService()).thenReturn(service)
+        whenever(service.manualSwitch).thenReturn(ManualSwitch())
+        whenever(request.action).thenReturn(AppConfig.BROADCAST_ACTION_SERVICE)
+        whenever(request.getIntExtra("key", 0)).thenReturn(AppConfig.MSG_REGISTER_CLIENT)
+        mockConstruction(Intent::class.java).use { replies ->
+            publication.publish("previous")
+            publication.hold(service, { true }, { false }, { error("already stopped") }) { }
+            assertEquals(true, publication.isActiveForControls { false })
+            commands.onReceive(service, request)
+            publication.publish(null)
+            assertEquals(false, publication.isActiveForControls { false })
+            assertEquals(true, publication.isActiveForControls { true })
+            commands.onReceive(service, request)
+            assertEquals(3, replies.constructed().size)
+            replies.constructed().forEachIndexed { index, reply ->
+                val expected = if (index < 2) AppConfig.MSG_STATE_VPN_BLOCKED else AppConfig.MSG_STATE_NOT_RUNNING
+                verify(reply).putExtra("key", expected)
+                verify(service).sendBroadcast(reply)
+            }
+        }
+    }
+
+    @Test
+    fun rollbackInvalidatedAfterNativeStartStopsBeforeReportingBlocked() {
+        var running = true
+        var stopped = 0
+        publication.publish("previous")
+        mockConstruction(Intent::class.java).use { replies ->
+            val held = publication.hold(service, { true }, { running }, {
+                assertEquals(false, Thread.holdsLock(publication))
+                assertEquals(false, publication.blocked)
+                stopped++
+                running = false
+            }) {
+                assertEquals(false, running)
+                assertEquals(1, stopped)
+            }
+            assertEquals(true, held)
+            verify(replies.constructed().single()).putExtra("key", AppConfig.MSG_STATE_VPN_BLOCKED)
+        }
+    }
+
+    @Test
+    fun unconfirmedStopAndLostOwnershipCannotAnnounceBlockedOrStopAnotherCore() {
+        publication.publish("previous")
+        var stops = 0
+        fun attempt(owns: () -> Boolean, running: () -> Boolean) =
+            publication.hold(service, owns, running, { stops++ }) { error("must not publish") }
+        assertEquals(false, attempt({ true }, { true }))
+        assertEquals(1, stops)
+        assertEquals("previous", publication.guid)
+        var current = true
+        assertEquals(false, attempt({ current }, {
+            current = false
+            publication.publish("new")
+            true
+        }))
+        assertEquals(1, stops)
+        assertEquals(false, publication.hold(service, { current }, { true }, { error("stale") }) { error("stale") })
+        current = true
+        var running = true
+        assertEquals(false, publication.hold(service, { current }, { running }, {
+            running = false
+            current = false
+        }) { error("Stop won") })
+        assertEquals("new", publication.guid)
+        assertEquals(false, publication.blocked)
+        verifyNoMoreInteractions(service)
     }
 
     private fun historyRequest(known: TierCursor, receive: (TierHistoryReply?) -> Unit): Pair<Intent, BroadcastReceiver> {
@@ -153,7 +235,7 @@ class ServiceReceiversTest {
     fun repeatedStopCannotUnregisterTheNextStart() {
         val (commands, screen) = register()
         receivers.unregister()
-        val next = CoreServiceManager.ServiceReceivers(service, "VPN")
+        val next = CoreServiceManager.ServiceReceivers(service, "VPN", publication)
         val (newCommands, newScreen) = register(next)
         assertNotSame(commands, newCommands)
         assertNotSame(screen, newScreen)
@@ -191,7 +273,7 @@ class ServiceReceiversTest {
         val proxyService = mock<Service>()
         val proxyControl = mock<ServiceControl>()
         whenever(proxyControl.getService()).thenReturn(proxyService)
-        val proxyReceivers = CoreServiceManager.ServiceReceivers(proxyService, "Proxy")
+        val proxyReceivers = CoreServiceManager.ServiceReceivers(proxyService, "Proxy", publication)
         val commands = mockConstruction(IntentFilter::class.java).use {
             mockStatic(ContextCompat::class.java).use { compat ->
                 proxyReceivers.register { proxyControl }

@@ -18,6 +18,7 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.DelayTimeout
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.RefreshBinding
 import com.v2ray.ang.util.LogUtil
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -118,36 +119,56 @@ internal class AutoTierMonitor(private val service: CoreVpnService, private val 
         valid: () -> Boolean
     ): Boolean {
         val running = snapshot.run as? CoreServiceManager.RunningVpn ?: return false
-        return CoreServiceManager.switchVpnProfile(running, target, candidate, onRestored, valid)
+        return CoreServiceManager.switchVpnProfile(running, target, candidate, onRestored, valid, snapshot.refresh)
     }
 
     override fun canCommit(snapshot: TierSnapshot, target: String, candidate: ProfileItem): Boolean {
         if (CoreServiceManager.runningVpn !== snapshot.run) return false
-        if (MmkvManager.getSelectServer() != snapshot.active) return false
-        if (eligible(snapshot.active) != snapshot.config) return false
+        val refresh = snapshot.refresh
+        if (refresh == null) {
+            if (MmkvManager.getSelectServer() != snapshot.active || eligible(snapshot.active) != snapshot.config) return false
+        } else {
+            if (refresh != MmkvManager.refreshFor(snapshot.active, refresh.fingerprint)) return false
+            if (!refresh.accepts(target, candidate)) return false
+        }
         if (eligible(target) != candidate) return false
         val network = snapshot.network as? Network ?: return false
         if (currentNetwork() != network) return false
         if (AutoTierSettings.load() != snapshot.settings) return false
-        if (!snapshot.settings.enabled) return false
-        val selected = snapshot.settings.groupIds
         val targetGroup = candidate.subscriptionId.ifBlank { AppConfig.DEFAULT_SUBSCRIPTION_ID }
-        if (targetGroup !in selected) return false
+        if (refresh?.target == null) {
+            if (!snapshot.settings.enabled || targetGroup !in snapshot.settings.groupIds) return false
+            if (refresh != null &&
+                AutoTierScope.groupsForReplacement(snapshot.settings, refresh.group, snapshot.active, refresh.rejected) != snapshot.groups
+            ) return false
+        }
         val sub = MmkvManager.decodeSubscription(targetGroup) ?: return false
         if (!AutoTierPolicy.isEligibleGroup(sub.prevProfile, sub.nextProfile)) return false
         return target in MmkvManager.decodeServerList(targetGroup)
     }
 
+    override fun rejectRefresh(refresh: RefreshBinding): Boolean {
+        if (!MmkvManager.rejectRefresh(refresh)) return false
+        CoreServiceManager.reportRestoredProfile(service, refresh.source)
+        return true
+    }
+
     override fun snapshot(): TierSnapshot? {
         if (CoreServiceManager.isCoreReloading) return null
         val settings = AutoTierSettings.load()
-        if (!settings.enabled) return null
         val profile = CoreServiceManager.runningVpn ?: return null
         val network = currentNetwork() ?: return null
-        val groups = AutoTierScope.groupsFor(settings, profile.guid) { it == profile.config } ?: return null
+        val refresh = MmkvManager.refreshFor(profile.guid, profile.fingerprint)
+        val groups = when {
+            refresh?.target != null -> emptyList()
+            !settings.enabled -> return null
+            refresh != null -> AutoTierScope.groupsForReplacement(settings, refresh.group, profile.guid, refresh.rejected)
+            else -> AutoTierScope.groupsFor(settings, profile.guid) { it == profile.config }
+        } ?: return null
         return TierSnapshot(
             profile, profile.guid, profile.config, network, settings, groups, delayTestUrl(),
             manualSelection = service.manualSwitch.lastSuccess,
+            refresh = refresh,
         )
     }
 

@@ -141,11 +141,11 @@ class SubscriptionUpdateServiceTest {
             testServers = { events.add("test:${it.guid}") },
             removeInvalidServers = {
                 events.add("remove:${it.guid}")
-                AngConfigManager.removeInvalidServer(it.guid)
+                AngConfigManager.removeInvalidServer(it.guid, it.revision)
             },
             sortServers = {
                 events.add("sort:${it.guid}")
-                AngConfigManager.sortByTestResultsForSub(it.guid)
+                AngConfigManager.sortByTestResultsForSub(it.guid, it.revision)
             },
         )
 
@@ -213,11 +213,11 @@ class SubscriptionUpdateServiceTest {
             },
             removeInvalidServers = { sub ->
                 events.add("remove:${sub.guid}")
-                AngConfigManager.removeInvalidServer(sub.guid)
+                AngConfigManager.removeInvalidServer(sub.guid, sub.revision)
             },
             sortServers = { sub ->
                 events.add("sort:${sub.guid}")
-                AngConfigManager.sortByTestResultsForSub(sub.guid)
+                AngConfigManager.sortByTestResultsForSub(sub.guid, sub.revision)
             },
         )
 
@@ -329,11 +329,11 @@ class SubscriptionUpdateServiceTest {
             testServers = { events.add("test:${it.guid}") },
             removeInvalidServers = {
                 events.add("remove:${it.guid}")
-                AngConfigManager.removeInvalidServer(it.guid)
+                AngConfigManager.removeInvalidServer(it.guid, it.revision)
             },
             sortServers = {
                 events.add("sort:${it.guid}")
-                AngConfigManager.sortByTestResultsForSub(it.guid)
+                AngConfigManager.sortByTestResultsForSub(it.guid, it.revision)
             },
         )
 
@@ -415,11 +415,11 @@ class SubscriptionUpdateServiceTest {
             testServers = { events.add("test:${it.guid}") },
             removeInvalidServers = {
                 events.add("remove:${it.guid}")
-                AngConfigManager.removeInvalidServer(it.guid)
+                AngConfigManager.removeInvalidServer(it.guid, it.revision)
             },
             sortServers = {
                 events.add("sort:${it.guid}")
-                AngConfigManager.sortByTestResultsForSub(it.guid)
+                AngConfigManager.sortByTestResultsForSub(it.guid, it.revision)
             },
         )
 

@@ -353,8 +353,8 @@ open class MainActivity : HelperBaseComponentActivity() {
 
     private fun setSelectServer(guid: String) {
         val state = mainViewModel.uiState.value
-        if (guid != state.selectedGuid) {
-            val restart = state.needsRestartFor(guid, MmkvManager.getSelectServer())
+        val restart = state.needsRestartFor(guid, MmkvManager.getSelectServer())
+        if (guid != state.selectedGuid || restart) {
             mainViewModel.updateSelectedGuid(guid)
             if (restart) restartRunningService()
         }

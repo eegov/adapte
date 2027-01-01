@@ -30,4 +30,5 @@
     <string name="server_reorder">更改顺序</string>
     <string name="server_reorder_done">完成</string>
     <string name="server_search">查找服务器</string>
+    <string name="player_vpn_blocked">VPN 流量已被阻止</string>
 </resources>

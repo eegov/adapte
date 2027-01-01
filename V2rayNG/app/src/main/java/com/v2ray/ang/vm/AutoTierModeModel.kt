@@ -39,6 +39,10 @@ internal fun readAutoTierView(running: RunningProfile?): AutoTierView {
         running == null || AutoTierScope.fingerprint(config) == running.vpnFingerprint
     }
     if (AutoTierScope.groupsFor(settings, guid, unchanged) != null) return AutoTierView(AutoTierMode.AUTO, settings.paused)
+    val refresh = running?.let { MmkvManager.refreshFor(guid, it.vpnFingerprint) }
+    if (refresh != null && refresh.target == null &&
+        AutoTierScope.groupsForReplacement(settings, refresh.group, guid, refresh.rejected) != null
+    ) return AutoTierView(AutoTierMode.AUTO, settings.paused)
     val switching = running != null &&
         (MmkvManager.getSelectServer() != guid || MmkvManager.decodeServerConfig(guid)?.let(unchanged) != true)
     return AutoTierView(AutoTierMode.INACTIVE_FOR_SERVER, settings.paused, switching)

@@ -30,4 +30,5 @@
     <string name="server_reorder">تغییر ترتیب</string>
     <string name="server_reorder_done">انجام شد</string>
     <string name="server_search">یافتن سرور</string>
+    <string name="player_vpn_blocked">ترافیک VPN مسدود شده است</string>
 </resources>

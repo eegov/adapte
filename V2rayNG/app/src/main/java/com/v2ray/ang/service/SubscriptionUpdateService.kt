@@ -99,6 +99,8 @@ internal fun formatTestingProgressNotificationContent(
     }
 }
 
+internal class SubscriptionTest(val guid: String, val subscription: SubscriptionItem, val revision: Long)
+
 internal suspend fun runSubscriptionUpdateBatch(
     subIds: List<String>,
     forcedUpdate: Boolean,
@@ -111,9 +113,9 @@ internal suspend fun runSubscriptionUpdateBatch(
     updateSubscription: (SubscriptionCache) -> SubscriptionUpdateResult,
     onFilteredEmpty: (SubscriptionCache, String, String) -> Unit,
     onUpdateSucceeded: (SubscriptionCache, String) -> Unit = { _, _ -> },
-    testServers: suspend (SubscriptionCache) -> Unit,
-    removeInvalidServers: (SubscriptionCache) -> Unit,
-    sortServers: (SubscriptionCache) -> Unit,
+    testServers: suspend (SubscriptionTest) -> Unit,
+    removeInvalidServers: (SubscriptionTest) -> Unit,
+    sortServers: (SubscriptionTest) -> Unit,
     onFinished: (SubscriptionCache) -> Unit = {},
     onUpdateFailed: (String) -> Unit = {},
 ) {
@@ -152,13 +154,14 @@ internal suspend fun runSubscriptionUpdateBatch(
         }
 
         if (shouldAutoTest()) {
-            testServers(sub)
+            val test = SubscriptionTest(sub.guid, sub.subscription, MmkvManager.testRevision())
+            testServers(test)
 
             if (shouldAutoRemoveInvalid()) {
-                removeInvalidServers(sub)
+                removeInvalidServers(test)
             }
             if (shouldAutoSort()) {
-                sortServers(sub)
+                sortServers(test)
             }
         }
 
@@ -292,7 +295,7 @@ class SubscriptionUpdateService : Service() {
                                     getString(R.string.app_name)
                                 }
                             )
-                            AngConfigManager.removeInvalidServer(sub.guid)
+                            AngConfigManager.removeInvalidServer(sub.guid, sub.revision)
                         },
                         sortServers = { sub ->
                             LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: sorting servers for ${sub.guid}")
@@ -303,7 +306,7 @@ class SubscriptionUpdateService : Service() {
                                     getString(R.string.app_name)
                                 }
                             )
-                            AngConfigManager.sortByTestResultsForSub(sub.guid)
+                            AngConfigManager.sortByTestResultsForSub(sub.guid, sub.revision)
                         },
                         onFinished = { sub ->
                             LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Finished ${sub.guid}")
@@ -322,7 +325,7 @@ class SubscriptionUpdateService : Service() {
         }
     }
 
-    private suspend fun testSubscriptionServers(sub: SubscriptionCache) {
+    private suspend fun testSubscriptionServers(sub: SubscriptionTest) {
         val subId = sub.guid
         LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: starting test phase")
         showNotification(
@@ -341,7 +344,7 @@ class SubscriptionUpdateService : Service() {
                 context = this,
                 guids = guids,
                 onEvent = { event ->
-                    handleWorkerEvent(event, sub.subscription.remarks) {
+                    handleWorkerEvent(event, sub.subscription.remarks, sub.revision) {
                         activeWorkers.remove(worker)
                         deferred.complete(Unit)
                     }
@@ -354,7 +357,7 @@ class SubscriptionUpdateService : Service() {
         }
     }
 
-    private fun handleWorkerEvent(event: RealPingEvent, remarks: String, onWorkerDone: () -> Unit) {
+    private fun handleWorkerEvent(event: RealPingEvent, remarks: String, revision: Long, onWorkerDone: () -> Unit) {
         when (event) {
             is RealPingEvent.Progress -> {
                 val notificationText = formatTestingProgressNotificationContent(
@@ -373,7 +376,7 @@ class SubscriptionUpdateService : Service() {
             }
 
             is RealPingEvent.Result -> {
-                MmkvManager.encodeServerTestDelayMillis(event.guid, event.delayMillis, "HTTP", event.outcome.name, null)
+                MmkvManager.encodeServerTestDelayMillis(event.guid, event.delayMillis, "HTTP", event.outcome.name, null, revision)
             }
 
             is RealPingEvent.Finish -> {

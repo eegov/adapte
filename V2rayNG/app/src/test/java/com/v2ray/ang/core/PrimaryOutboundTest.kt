@@ -88,6 +88,21 @@ class PrimaryOutboundTest {
     }
 
     @Test
+    fun startupBuildsTheAcknowledgedSnapshotEvenWhenStorageChanged() {
+        val changed = server.copy(server = "192.0.2.2")
+        MmkvManager.encodeServerConfig("main", changed)
+        mockStatic(Log::class.java).use {
+            mockStatic(TextUtils::class.java).use {
+                val prepared = CoreConfigManager.getV2rayConfig(context, "main", server)
+                assertTrue(prepared.status, prepared.errorMessage)
+                assertTrue(prepared.content.contains("192.0.2.1"))
+                assertFalse(prepared.content.contains("192.0.2.2"))
+                assertTrue(CoreConfigManager.getV2rayConfig(context, "main").content.contains("192.0.2.2"))
+            }
+        }
+    }
+
+    @Test
     fun localAndSharedHevListenersKeepTheGeneratedAccount() {
         LocalProxyCredentials.initialize()
         val saved = requireNotNull(LocalProxyCredentials.current())

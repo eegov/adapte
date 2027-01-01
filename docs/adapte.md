@@ -16,7 +16,9 @@ Priorities are independent of tab order. When you first open older settings with
 
 Auto works in regular VPN mode. It skips custom JSON configurations, chains, balancers, groups with inbound or outbound chains and profiles that use a browser dialer. Selecting a profile outside the chosen groups leaves it under manual control.
 
-A subscription refresh keeps the ID of an unchanged regular profile. Saving a VLESS subscription profile without edits now leaves the stored profile intact. If the active profile has already changed or disappeared, select a working server and reconnect.
+A subscription refresh keeps the ID of an unchanged regular profile. Saving a VLESS subscription profile without edits now leaves the stored profile intact. In VPN mode, equivalent settings keep the connection open. When a refresh uniquely identifies a new configuration for the same server, Adapté reloads it inside the VPN. If the server disappears or the match is ambiguous, Auto tests replacements in priority order. Until a replacement is ready, the previous tunnel stays open. Pinning or disabling Auto prevents a move to another server.
+
+If the new settings fail and the previous connection recovers, Auto tests other servers. If the previous profile also fails to start, Adapté keeps the VPN open and shows “VPN traffic blocked”. Tap a server row to retry, including the already selected row. The disconnect button stops the VPN.
 
 ### Pin a server
 
@@ -119,6 +121,8 @@ While the app is open, starting the VPN or switching automatically leaves the li
 Open **Traffic → Journal** or **Settings → Diagnostics**. Each entry at the top explains one server change during this VPN session. Tap it to see the measurements and checks that preceded it.
 
 **Server tests** shows saved latency results from manual tests and subscription updates. **Untested** means there is no result for that server. Auto makes its own checks. To run a test, open a group on **Servers** and tap the gauge. Clear the search first to test the whole group.
+
+After a successful manual or background subscription update, Adapté clears the group's previous test results, even for unchanged servers. A new test after the update fills in fresh results. If the update fails or you just add servers, existing results stay in place. Other groups, Auto's own checks and the switch history are unaffected.
 
 In **Server tests**, choose a subscription and tap a category to filter results. The report marks partial tests and sorts by latency when a test finishes.
 
