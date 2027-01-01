@@ -13,7 +13,8 @@ data class TierDecision(
     val previousCheckMs: Long? = null,
     val candidateCheckMs: Long? = null,
     val candidateDownloadMs: Long? = null,
-    val recovery: Boolean = false
+    val recovery: Boolean = false,
+    val afterRefresh: Boolean = false,
 ) : Serializable
 
 data class TierEvent(

@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -37,6 +39,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
@@ -53,8 +56,26 @@ internal fun sortModeLabelRes(mode: ServerSortMode): Int = when (mode) {
     ServerSortMode.COUNTRY -> R.string.sort_country
 }
 
+internal enum class SortBarPingState {
+    HIDDEN,
+    DISABLED,
+    IDLE,
+    TESTING,
+}
+
+internal fun resolveSortBarPingState(
+    reordering: Boolean,
+    hasServers: Boolean,
+    isTestingGroup: Boolean,
+): SortBarPingState = when {
+    reordering -> SortBarPingState.HIDDEN
+    isTestingGroup -> SortBarPingState.TESTING
+    hasServers -> SortBarPingState.IDLE
+    else -> SortBarPingState.DISABLED
+}
+
 /**
- * In-scroll Metrolist-style sort split button and reorder toggle placed directly above server rows.
+ * In-scroll Metrolist-style sort split button and group action buttons directly above server rows.
  */
 @Composable
 internal fun ServerSortBar(
@@ -67,6 +88,9 @@ internal fun ServerSortBar(
     onToggleReorder: () -> Unit,
     showSearchButton: Boolean = false,
     onOpenSearch: (() -> Unit)? = null,
+    pingState: SortBarPingState = SortBarPingState.HIDDEN,
+    onPingGroup: (() -> Unit)? = null,
+    onCancelPing: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -212,74 +236,205 @@ internal fun ServerSortBar(
             }
         }
 
+        SortBarActionButtons(
+            reordering = reordering,
+            reorderEnabled = reorderEnabled,
+            reorderBg = reorderBg,
+            reorderFg = reorderFg,
+            onToggleReorder = onToggleReorder,
+            showSearchButton = showSearchButton,
+            onOpenSearch = onOpenSearch,
+            pingState = pingState,
+            onPingGroup = onPingGroup,
+            onCancelPing = onCancelPing,
+        )
+    }
+}
+
+@Composable
+private fun SortBarActionButtons(
+    reordering: Boolean,
+    reorderEnabled: Boolean,
+    reorderBg: Color,
+    reorderFg: Color,
+    onToggleReorder: () -> Unit,
+    showSearchButton: Boolean,
+    onOpenSearch: (() -> Unit)?,
+    pingState: SortBarPingState,
+    onPingGroup: (() -> Unit)?,
+    onCancelPing: (() -> Unit)?,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (reordering) {
+            SortBarSaveReorderButton(
+                enabled = reorderEnabled,
+                containerColor = reorderBg,
+                contentColor = reorderFg,
+                onClick = onToggleReorder,
+            )
+            return@Row
+        }
+        SortBarIdleActionButtons(
+            reorderEnabled = reorderEnabled,
+            reorderBg = reorderBg,
+            reorderFg = reorderFg,
+            onToggleReorder = onToggleReorder,
+            onOpenSearch = onOpenSearch.takeIf { showSearchButton },
+            pingState = pingState,
+            onPingGroup = onPingGroup,
+            onCancelPing = onCancelPing,
+        )
+    }
+}
+
+@Composable
+private fun SortBarIdleActionButtons(
+    reorderEnabled: Boolean,
+    reorderBg: Color,
+    reorderFg: Color,
+    onToggleReorder: () -> Unit,
+    onOpenSearch: (() -> Unit)?,
+    pingState: SortBarPingState,
+    onPingGroup: (() -> Unit)?,
+    onCancelPing: (() -> Unit)?,
+) {
+    val scheme = MaterialTheme.colorScheme
+    SortBarCircleButton(
+        iconRes = R.drawable.ic_drag_dots_24dp,
+        contentDescription = stringResource(R.string.server_reorder_action),
+        containerColor = reorderBg,
+        contentColor = reorderFg,
+        enabled = reorderEnabled,
+        onClick = onToggleReorder,
+    )
+    onOpenSearch?.let { openSearch ->
+        SortBarCircleButton(
+            iconRes = R.drawable.ic_search_24dp,
+            contentDescription = stringResource(R.string.acc_search),
+            containerColor = scheme.secondaryContainer,
+            contentColor = scheme.onSecondaryContainer,
+            onClick = openSearch,
+        )
+    }
+    if (pingState != SortBarPingState.HIDDEN && onPingGroup != null) {
+        SortBarPingButton(
+            pingState = pingState,
+            onPingGroup = onPingGroup,
+            onCancelPing = onCancelPing,
+        )
+    }
+}
+
+@Composable
+private fun SortBarSaveReorderButton(
+    enabled: Boolean,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = Modifier
+            .heightIn(min = 44.dp)
+            .pressFeedback(enabled = enabled, pressedScale = 0.96f),
+    ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+                .padding(horizontal = 15.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                shape = CircleShape,
-                color = reorderBg,
-                contentColor = reorderFg,
-                modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .pressFeedback(enabled = reorderEnabled, pressedScale = 0.96f),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 44.dp)
-                        .clickable(
-                            enabled = reorderEnabled,
-                            role = Role.Button,
-                            onClick = onToggleReorder,
-                        )
-                        .padding(horizontal = 15.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            if (reordering) R.drawable.ic_action_done else R.drawable.ic_drag_dots_24dp
-                        ),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = stringResource(
-                            if (reordering) R.string.server_reorder_save else R.string.server_reorder_action
-                        ),
-                        fontSize = 13.5.sp,
-                        fontWeight = if (reordering) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            Icon(
+                painter = painterResource(R.drawable.ic_action_done),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = stringResource(R.string.server_reorder_save),
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
 
-            if (showSearchButton && onOpenSearch != null) {
-                val searchDesc = stringResource(R.string.acc_search)
-                Surface(
-                    shape = CircleShape,
-                    color = scheme.secondaryContainer,
-                    contentColor = scheme.onSecondaryContainer,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .pressFeedback(pressedScale = 0.94f),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(role = Role.Button, onClick = onOpenSearch)
-                            .semantics { contentDescription = searchDesc },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_search_24dp),
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
+@Composable
+private fun SortBarPingButton(
+    pingState: SortBarPingState,
+    onPingGroup: () -> Unit,
+    onCancelPing: (() -> Unit)?,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val (targetBg, targetFg) = when (pingState) {
+        SortBarPingState.TESTING -> scheme.primary to scheme.onPrimary
+        SortBarPingState.IDLE -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        SortBarPingState.DISABLED, SortBarPingState.HIDDEN ->
+            scheme.surfaceContainer to scheme.onSurfaceVariant.copy(alpha = 0.55f)
+    }
+    val pingBg by animateColorAsState(targetValue = targetBg, label = "PingBg")
+    val pingFg by animateColorAsState(targetValue = targetFg, label = "PingFg")
+    val isTesting = pingState == SortBarPingState.TESTING
+    val iconRes = if (isTesting) R.drawable.ic_stop_24dp else R.drawable.ic_gauge_24dp
+    val descRes = if (isTesting) R.string.action_cancel else R.string.player_ping_group
+    val action = if (isTesting && onCancelPing != null) onCancelPing else onPingGroup
+    SortBarCircleButton(
+        iconRes = iconRes,
+        contentDescription = stringResource(descRes),
+        containerColor = pingBg,
+        contentColor = pingFg,
+        enabled = pingState != SortBarPingState.DISABLED,
+        onClick = action,
+    )
+}
+
+@Composable
+private fun SortBarCircleButton(
+    @DrawableRes iconRes: Int,
+    contentDescription: String,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    iconSize: Dp = 20.dp,
+) {
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = Modifier
+            .size(44.dp)
+            .pressFeedback(enabled = enabled, pressedScale = 0.94f),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClickLabel = contentDescription,
+                    onClick = onClick,
+                )
+                .semantics { this.contentDescription = contentDescription },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(iconSize),
+            )
         }
     }
 }

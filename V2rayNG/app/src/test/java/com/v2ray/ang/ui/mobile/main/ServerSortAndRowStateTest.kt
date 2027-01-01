@@ -122,6 +122,11 @@ class ServerSortAndRowStateTest {
             resolveServerRowState("a", selectedGuid = "b", activeGuid = "a", isRunning = true, isConnecting = true, reordering = false),
         )
 
+        assertEquals(
+            ServerRowState.NORMAL,
+            resolveServerRowState("a", selectedGuid = "a", activeGuid = null, isRunning = true, isConnecting = false, reordering = false),
+        )
+
         // Connected after failover where active differs from selected: active gets CONNECTED
         assertEquals(
             ServerRowState.CONNECTED,

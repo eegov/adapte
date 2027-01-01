@@ -31,8 +31,10 @@ import com.v2ray.ang.handler.AutoTierSettings
 import com.v2ray.ang.handler.ExitCountryStore
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
+import com.v2ray.ang.handler.RefreshBinding
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
+import com.v2ray.ang.handler.SubscriptionRefresh
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.service.AutoTierPolicy
 import com.v2ray.ang.service.AutoTierScope
@@ -70,7 +72,6 @@ object CoreServiceManager {
     private val coreController: CoreController = CoreNativeManager.newCoreController(CoreCallback())
     private var serviceReceivers: ServiceReceivers? = null
     private var currentConfig: ProfileItem? = null
-    private var publishedGuid: String? = null
     private var nonVpnSubscriptionPort: Int? = null
     internal class RunningVpn private constructor(
         val guid: String,
@@ -85,6 +86,11 @@ object CoreServiceManager {
             content: String,
             exitCountryKey: String? = null,
         ) : this(guid, config, content, exitCountryKey, null)
+
+        val fingerprint by lazy { AutoTierScope.fingerprint(config) }
+
+        fun rebind(target: String, item: ProfileItem, exitKey: String?) =
+            RunningVpn(target, item, content, exitKey, activeProbe)
 
         fun canRestore(selectedGuid: String?, selected: ProfileItem?): Boolean =
             guid == selectedGuid && config == selected && BrowserDialerMode.from(config.browserDialerMode) == null
@@ -120,7 +126,7 @@ object CoreServiceManager {
 
     private const val START_LOCK_TIMEOUT_MS = 3000L
 
-    private val publicationLock = Any()
+    private val publicationLock = ServicePublication { if (isRunning()) runningProfile(it) else null }
     private val reloadLock = ReentrantLock()
     private val shutdownScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile
@@ -129,6 +135,7 @@ object CoreServiceManager {
     private var stopRequested = false
     @Volatile
     private var sessionActive = false
+    internal val vpnBlocked get() = publicationLock.blocked
 
     private val sessionClock = SessionClock()
 
@@ -189,6 +196,11 @@ object CoreServiceManager {
      */
     fun isRunning() = coreController.isRunning
 
+    internal fun isActiveForControls() = publicationLock.isActiveForControls(
+        reloadingTunnel = isReloading && currentVpnInterface != null && !stopRequested,
+        coreRunning = ::isRunning,
+    )
+
     /** Fast JVM-only check safe on main thread (does not acquire Go core mutex). */
     internal fun isSessionActive(): Boolean = !stopRequested && sessionActive
 
@@ -201,7 +213,7 @@ object CoreServiceManager {
         try {
             val running = isRunning()
             val snapshot = synchronized(publicationLock) {
-                if (stopRequested || isCoreReloading || sessionClock.isTransitioning()) return null
+                if (stopRequested || vpnBlocked || isCoreReloading || sessionClock.isTransitioning()) return null
                 SubscriptionListener.Session(
                     running = running,
                     active = sessionActive,
@@ -325,7 +337,7 @@ object CoreServiceManager {
     @Throws(Exception::class)
     private fun doStartCoreLoop(service: Service, vpnInterface: ParcelFileDescriptor?, startGen: Any): Boolean {
         if (!isActiveSession(startGen, null)) return false
-        val receivers = ServiceReceivers(service, runModeLabel(service, vpnInterface))
+        val receivers = ServiceReceivers(service, runModeLabel(service, vpnInterface), publicationLock)
         var started = false
         try {
             receivers.register {
@@ -373,7 +385,7 @@ object CoreServiceManager {
     }
 
     private fun prepareCore(service: Service, guid: String, config: ProfileItem): RunningVpn {
-        val result = CoreConfigManager.getV2rayConfig(service, guid)
+        val result = CoreConfigManager.getV2rayConfig(service, guid, config)
         if (!result.status) error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
         return RunningVpn(guid, config, result.content, ExitCountryStore.serverKeyFor(guid, config))
     }
@@ -386,6 +398,8 @@ object CoreServiceManager {
         owner: NetworkMonitor? = null,
         prepared: RunningVpn? = null,
         manual: Boolean = false,
+        retryTicket: Any? = null,
+        onVpnStarted: ((RunningVpn) -> Unit)? = null,
     ): Boolean {
         val vpn = prepared ?: run {
             val selected = MmkvManager.getSelectServer() ?: error("No server selected")
@@ -451,6 +465,7 @@ object CoreServiceManager {
         if (!isRunning()) {
             error("Core failed to start")
         }
+        if (startedVpn != null) onVpnStarted?.invoke(startedVpn)
         if (!isActiveSession(expectedGen, owner)) {
             try {
                 coreController.stopLoop()
@@ -475,17 +490,22 @@ object CoreServiceManager {
         var sessionStart = 0L
         val nonVpnPort = if (vpnInterface == null) SubscriptionListener.port(vpn.content) else null
         val published = synchronized(publicationLock) {
-            if (!isActiveSession(expectedGen, owner)) {
+            val active = isActiveSession(expectedGen, owner)
+            val canPublish = retryTicket == null || (active && service is CoreVpnService &&
+                currentVpnInterface === vpnInterface && service.manualSwitch.current(retryTicket) &&
+                MmkvManager.acknowledgeStart(guid, config, retry = true))
+            if (!active || !canPublish) {
                 false
             } else {
                 browserDialer = startedDialer
                 if (startedVpn != null && currentVpnInterface === vpnInterface) {
+                    if (retryTicket == null) MmkvManager.acknowledgeStart(guid, config)
                     runningVpn = startedVpn
                 }
                 currentProbe = startedProbe
                 nonVpnSubscriptionPort = nonVpnPort
                 exitCountrySession = lookupSession
-                publishedGuid = guid
+                publicationLock.publish(guid)
                 sessionActive = true
                 sessionStart = startedAt
                 if (manual) {
@@ -541,7 +561,7 @@ object CoreServiceManager {
             sessionActive = false
             receivers = serviceReceivers.also { serviceReceivers = null }
             currentVpnInterface = null
-            publishedGuid = null
+            publicationLock.publish(null)
             nonVpnSubscriptionPort = null
             runningVpn = null
             currentProbe = null
@@ -631,10 +651,23 @@ object CoreServiceManager {
         }
     }
 
-    private fun runningProfile(guid: String, autoSwitch: Boolean = false) = RunningProfile(
-        guid, autoSwitch, runningVpn?.takeIf { it.guid == guid }?.let { AutoTierScope.fingerprint(it.config) },
-        startedAt
-    )
+    internal fun reportRestoredProfile(service: CoreVpnService, source: String) {
+        synchronized(publicationLock) {
+            if (!stopRequested && runningVpn?.guid == source && !service.manualSwitch.active && getService() === service) {
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(source))
+            }
+        }
+    }
+
+    private fun runningProfile(guid: String, autoSwitch: Boolean = false): RunningProfile {
+        val vpn = runningVpn?.takeIf { it.guid == guid }
+        val profile = vpn?.config ?: currentConfig
+        return RunningProfile(
+            guid, autoSwitch, vpn?.fingerprint, startedAt,
+            displayName = profile?.remarks,
+            subscriptionId = profile?.subscriptionId,
+        )
+    }
 
     private fun restartService(control: ServiceControl, ticket: Any): Job {
         val context = control.getService().applicationContext
@@ -670,7 +703,79 @@ object CoreServiceManager {
         }
     }
 
-    private fun requestManualSwitch(service: CoreVpnService) {
+    /** No new core can enter while reloadLock is held. Never close or replace the VPN descriptor here. */
+    private fun holdVpn(service: Service, live: () -> Boolean, retry: RunningVpn? = null) {
+        check(reloadLock.isHeldByCurrentThread)
+        val tun = currentVpnInterface ?: return
+        fun owns() = live() && currentVpnInterface === tun && getService() === service
+        val held = publicationLock.hold(service, ::owns, ::isRunning, {
+            try {
+                coreController.stopLoop()
+            } catch (e: Exception) {
+                LogUtil.w(AppConfig.TAG, "VPN rollback: failed to stop core", e)
+            }
+        }) {
+            sessionActive = false
+            runningVpn = null
+            currentProbe = null
+            exitCountrySession = null
+            currentConfig = null
+            try {
+                NotificationManager.showNotification(null, blocked = true)
+            } catch (e: Exception) {
+                LogUtil.w(AppConfig.TAG, "VPN rollback: failed to update notification", e)
+            }
+        }
+        if (held) return
+        synchronized(publicationLock) {
+            if (!owns()) return
+            LogUtil.e(AppConfig.TAG, "VPN rollback: core still running, cannot confirm traffic blocking")
+            // An aborted retry can leave its core alive. Do not replay the previous blocked state.
+            if (retry != null && vpnBlocked && isRunning()) {
+                currentConfig = retry.config
+                runningVpn = retry
+                sessionActive = true
+                publicationLock.publish(retry.guid)
+                val profile = runningProfile(retry.guid).copy(switchErrorRes = R.string.toast_services_failure)
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, profile)
+                NotificationManager.showNotification(retry.config, guid = retry.guid, manualSwitch = true)
+            }
+        }
+    }
+
+    private fun retryBlocked(service: CoreVpnService, expectedGen: Any, ticket: Any) {
+        val descriptor = currentVpnInterface ?: return
+        val switches = service.manualSwitch
+        fun live() = switches.current(ticket) && isActiveSession(expectedGen, null) &&
+            currentVpnInterface === descriptor && getService() === service
+        var started: RunningVpn? = null
+        isReloading = true
+        try {
+            val guid = checkNotNull(MmkvManager.getSelectServer())
+            val config = LauncherManager.validateProfile(service, guid)
+            val prepared = prepareCore(service, guid, config)
+            switches.retryBlocked(ticket, service.tunnel, VpnTunnel.capture(guid), prepared, ::live) {
+                if (isRunning()) coreController.stopLoop()
+                check(live() && !isRunning() && MmkvManager.isSelected(guid, config))
+                launchCore(service, descriptor, expectedGen, prepared = it, manual = true, retryTicket = ticket) { vpn ->
+                    started = vpn
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            LogUtil.w(AppConfig.TAG, "VPN retry failed type=${error.javaClass.simpleName}")
+        } finally {
+            isReloading = false
+            val current = runningVpn
+            if (current == null) holdVpn(service, ::live, started)
+            else synchronized(publicationLock) {
+                if (live()) MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(current.guid))
+            }
+        }
+    }
+
+    internal fun requestManualSwitch(service: CoreVpnService) {
         val expectedGen = generation
         val switches = service.manualSwitch
         val ticket = synchronized(publicationLock) { switches.request() }
@@ -689,6 +794,10 @@ object CoreServiceManager {
         val switches = service.manualSwitch
         fun live() = switches.active && generation === expectedGen && !stopRequested && getService() === service
         if (!live() || !switches.current(ticket)) return
+        if (vpnBlocked) {
+            retryBlocked(service, expectedGen, ticket)
+            return
+        }
         val (previous, oldTunnel) = ManualSwitch.reusableSession(isRunning(), runningVpn, service.tunnel) ?: run {
             val restart = synchronized(publicationLock) {
                 if (!live() || !switches.current(ticket)) return
@@ -737,9 +846,11 @@ object CoreServiceManager {
                     LogUtil.w(AppConfig.TAG, "VPN manual switch: $phase failed profile=$guid type=${e.javaClass.simpleName}")
                 },
             )
+            val held = currentVpnInterface != null && service.tunnel != null
             synchronized(publicationLock) {
-                when (switches.completion(ticket, live(), result)) {
+                when (switches.completion(ticket, live(), result, held)) {
                     ManualSwitch.Completion.IGNORE -> return
+                    ManualSwitch.Completion.BLOCKED -> return@synchronized
                     ManualSwitch.Completion.STOP -> {
                         MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, "")
                         return@synchronized
@@ -763,7 +874,10 @@ object CoreServiceManager {
                 val profile = runningProfile(current.guid).copy(switchErrorRes = message)
                 MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, profile)
             }
-            if (result == ManualSwitch.Result.FAILED) service.stopService()
+            if (result == ManualSwitch.Result.FAILED) {
+                if (held) holdVpn(service, ::live)
+                else if (live() && switches.current(ticket)) service.stopService()
+            }
         } finally {
             isReloading = false
         }
@@ -774,18 +888,39 @@ object CoreServiceManager {
         target: String,
         tested: ProfileItem,
         onRestored: () -> Unit,
-        valid: () -> Boolean
+        valid: () -> Boolean,
+        refresh: RefreshBinding? = null,
     ): Boolean {
-        val service = getService() ?: return false
+        val service = getService() as? CoreVpnService ?: return false
         val tun = currentVpnInterface ?: return false
-        if (MmkvManager.decodeServerConfig(target) != tested) return false
-        val result = CoreConfigManager.getV2rayConfig(service, target)
-        if (!result.status) return false
+        if (MmkvManager.decodeServerConfig(target) != tested || !valid()) return false
         val targetExitKey = ExitCountryStore.serverKeyFor(target, tested)
+        val automatic = refresh?.target == null
+        fun commit() = service.manualSwitch.commitAutoSwitch {
+            valid() && MmkvManager.replaceSelectionIfCurrent(expected.guid, expected.config, target, tested, refresh)
+        }
+        fun owns(profile: RunningVpn) = !stopRequested && currentVpnInterface === tun && runningVpn === profile
+        if (!automatic && SubscriptionRefresh.equivalent(expected.config, tested)) {
+            return reloadLock.withLock {
+                if (!owns(expected) || !isRunning()) return false
+                val cached = ExitCountryStore.loadCountryByKey(tested.remarks, targetExitKey)
+                synchronized(publicationLock) {
+                    if (!owns(expected) || !commit()) return false
+                    runningVpn = expected.rebind(target, tested, targetExitKey)
+                    currentConfig = tested
+                    publicationLock.publish(target)
+                    NotificationManager.showNotification(tested, guid = target, exitCountry = cached, manualSwitch = true)
+                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(target))
+                }
+                true
+            }
+        }
+        val result = CoreConfigManager.getV2rayConfig(service, target, tested)
+        if (!result.status) return false
 
         reloadLock.withLock {
-            fun live() = !stopRequested && currentVpnInterface === tun && runningVpn === expected
-            if (service !is CoreVpnService || service.manualSwitch.active || !live() || !isRunning() || !valid()) return false
+            fun live() = owns(expected)
+            if (service.manualSwitch.active || !live() || !isRunning() || !valid()) return false
             val tunnel = service.tunnel ?: return false
             tunnel.coreMismatch(result.content)?.let { reason ->
                 LogUtil.w(AppConfig.TAG, "VPN auto tiers: switch refused profile=$target reason=$reason")
@@ -808,9 +943,7 @@ object CoreServiceManager {
                 val lookupSession = Any()
                 var sessionStart = 0L
                 synchronized(publicationLock) {
-                    val committed = live() && service.manualSwitch.commitAutoSwitch {
-                        MmkvManager.replaceSelectionIfCurrent(expected.guid, expected.config, target, tested)
-                    }
+                    val committed = live() && commit()
                     check(committed) { "Selection changed during switch" }
                     currentConfig = next.config
                     runningVpn = next
@@ -820,14 +953,15 @@ object CoreServiceManager {
                     sessionStart = startedAt
                     NotificationManager.showNotification(
                         next.config,
-                        replaced = expected.config,
+                        replaced = expected.config.takeIf { automatic },
+                        manualSwitch = !automatic,
                         guid = target,
                         exitCountry = cachedCountry,
                     )
-                    publishedGuid = target
-                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(target, autoSwitch = true))
+                    publicationLock.publish(target)
+                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(target, autoSwitch = automatic))
                 }
-                if (live()) {
+                if (owns(next)) {
                     TrafficStatsCollector.onCoreStarted(service, sessionStart)
                 }
                 if (needExitProbe && targetExitKey != null && next.activeProbe != null) {
@@ -850,10 +984,11 @@ object CoreServiceManager {
                     var rollbackSessionStart = 0L
                     synchronized(publicationLock) {
                         if (!live()) return false
+                        MmkvManager.acknowledgeStart(restored.guid, restored.config)
                         runningVpn = restored
                         currentProbe = restored.activeProbe
                         exitCountrySession = rollbackSession
-                        publishedGuid = expected.guid
+                        publicationLock.publish(expected.guid)
                         sessionActive = true
                         rollbackSessionStart = startedAt
                         onRestored()
@@ -861,7 +996,7 @@ object CoreServiceManager {
                             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(expected.guid))
                         }
                     }
-                    if (live()) {
+                    if (owns(restored)) {
                         TrafficStatsCollector.onCoreStarted(service, rollbackSessionStart)
                     }
                     if (needRollbackProbe && rollbackExitKey != null && restored.activeProbe != null) {
@@ -871,15 +1006,7 @@ object CoreServiceManager {
                     }
                 } catch (rollback: Exception) {
                     LogUtil.e(AppConfig.TAG, "VPN auto tiers: rollback failed profile=${expected.guid}", rollback)
-                    synchronized(publicationLock) {
-                        if (live()) {
-                            runningVpn = null
-                            currentProbe = null
-                            exitCountrySession = null
-                            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, "")
-                            service.stopSelf()
-                        }
-                    }
+                    holdVpn(service, ::live)
                 }
                 return false
             } finally {
@@ -899,7 +1026,7 @@ object CoreServiceManager {
      */
     private fun reloadCore(owner: NetworkMonitor): Boolean = reloadLock.withLock {
         if (stopRequested || networkMonitor !== owner) return false
-        if (isReloading) return false
+        if (isReloading || vpnBlocked) return false
         val service = getService() ?: return false
         if (!isRunning()) return false
         val tunFd = currentVpnInterface
@@ -918,7 +1045,7 @@ object CoreServiceManager {
                 try {
                     service.tunnel?.forHandover(
                         previous,
-                        MmkvManager.getSelectServer(),
+                        MmkvManager.getSelectServer()?.takeIf { it == previous.guid },
                         capture = { if (SettingsManager.isVpnMode()) VpnTunnel.capture(it) else null },
                         prepare = { guid -> MmkvManager.decodeServerConfig(guid)?.let { prepareCore(service, guid, it) } },
                     ) ?: previous
@@ -946,7 +1073,8 @@ object CoreServiceManager {
             if (tunFd != null && previous != null) {
                 try {
                     fun canRestore() = (service is CoreVpnService && service.manualSwitch.active) ||
-                        previous.canRestore(MmkvManager.getSelectServer(), MmkvManager.decodeServerConfig(previous.guid))
+                        previous.canRestore(MmkvManager.getSelectServer(), MmkvManager.decodeServerConfig(previous.guid)) ||
+                        MmkvManager.refreshFor(previous.guid, previous.fingerprint) != null
                     if (isRunning() && runningVpn === previous) return true
                     if (!isRunning() && canRestore()) {
                         val fd = (service as? CoreVpnService)?.tunnel?.coreFd(tunFd.fd) ?: return false
@@ -961,11 +1089,12 @@ object CoreServiceManager {
                         var rollbackSessionStart = 0L
                         synchronized(publicationLock) {
                             if (!live()) return false
+                            MmkvManager.acknowledgeStart(restored.guid, restored.config)
                             currentConfig = previous.config
                             runningVpn = restored
                             currentProbe = restored.activeProbe
                             exitCountrySession = rollbackSession
-                            publishedGuid = previous.guid
+                            publicationLock.publish(previous.guid)
                             sessionActive = true
                             rollbackSessionStart = startedAt
                             if (!service.manualSwitch.active) {
@@ -992,9 +1121,12 @@ object CoreServiceManager {
                     LogUtil.e(AppConfig.TAG, "VPN handover: rollback failed profile=${previous.guid}", rollback)
                 }
             }
+            if (tunFd != null) {
+                holdVpn(service, ::live)
+                return false
+            }
             synchronized(publicationLock) {
                 if (!live()) return false
-                runningVpn = null
                 currentProbe = null
                 exitCountrySession = null
                 service.stopSelf()
@@ -1084,7 +1216,7 @@ object CoreServiceManager {
     private fun measureV2rayDelay(request: DelayRequest) {
         val requestId = request.id
         val service = getService() ?: return
-        fun current() = synchronized(publicationLock) { !stopRequested && publishedGuid == request.guid }
+        fun current() = synchronized(publicationLock) { !stopRequested && publicationLock.guid == request.guid }
         if (!isRunning() || isReloading || !current()) {
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCEL, "", requestId)
             return
@@ -1165,7 +1297,7 @@ object CoreServiceManager {
                 ?.takeIf { it.isNotBlank() } ?: AppConfig.IP_API_URL
             fun stillCurrent() = synchronized(publicationLock) {
                 !stopRequested && isRunning() && exitCountrySession === session &&
-                    publishedGuid == guid && currentConfig == config
+                    publicationLock.guid == guid && currentConfig == config
             }
             ExitCountryLookup.runForSession(
                 fetchCode = { ExitCountryLookup.fetch(probe, rawUrl, guid) },
@@ -1266,11 +1398,15 @@ object CoreServiceManager {
         }
     }
 
-    internal class ServiceReceivers(private val service: Service, private val mode: String) {
+    internal class ServiceReceivers(
+        private val service: Service,
+        private val mode: String,
+        private val publication: ServicePublication,
+    ) {
         private val registered = mutableListOf<BroadcastReceiver>()
 
         fun register(activeControl: () -> ServiceControl?) {
-            val commands = ReceiveMessageHandler(activeControl)
+            val commands = ReceiveMessageHandler(activeControl, publication)
             val commandFilter = IntentFilter(AppConfig.BROADCAST_ACTION_SERVICE)
             ContextCompat.registerReceiver(service, commands, commandFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
             registered.add(commands)
@@ -1297,23 +1433,15 @@ object CoreServiceManager {
         }
     }
 
-    private class ReceiveMessageHandler(private val activeControl: () -> ServiceControl?) : BroadcastReceiver() {
+    private class ReceiveMessageHandler(
+        private val activeControl: () -> ServiceControl?,
+        private val publication: ServicePublication,
+    ) : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
             if (intent?.action != AppConfig.BROADCAST_ACTION_SERVICE) return
             val serviceControl = activeControl() ?: return
             when (intent.getIntExtra("key", 0)) {
-                AppConfig.MSG_REGISTER_CLIENT -> {
-                    synchronized(publicationLock) {
-                        val guid = publishedGuid
-                        val service = serviceControl.getService()
-                        if (service is CoreVpnService && service.manualSwitch.active) return
-                        if (guid != null && isRunning()) {
-                            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, runningProfile(guid))
-                        } else {
-                            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_NOT_RUNNING, "")
-                        }
-                    }
-                }
+                AppConfig.MSG_REGISTER_CLIENT -> publication.register(serviceControl.getService())
 
                 AppConfig.MSG_TIER_HISTORY -> {
                     if (!isOrderedBroadcast) return
@@ -1362,9 +1490,9 @@ object CoreServiceManager {
                     if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
 
                     val service = serviceControl.getService()
-                    if (service is CoreVpnService && intent.getStringExtra("content") == LauncherManager.RELOAD_PROFILE &&
+                    val profileReload = intent.getStringExtra("content") == LauncherManager.RELOAD_PROFILE &&
                         SettingsManager.isVpnMode() && !SettingsManager.isRootMode()
-                    ) {
+                    if (service is CoreVpnService && (vpnBlocked || profileReload)) {
                         requestManualSwitch(service)
                         return
                     }

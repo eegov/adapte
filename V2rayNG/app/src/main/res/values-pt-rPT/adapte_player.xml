@@ -30,4 +30,5 @@
     <string name="server_reorder">Alterar ordem</string>
     <string name="server_reorder_done">Concluído</string>
     <string name="server_search">Encontrar servidor</string>
+    <string name="player_vpn_blocked">Tráfego da VPN bloqueado</string>
 </resources>

@@ -125,6 +125,7 @@ object NotificationManager {
         guid: String? = null,
         exitCountry: String? = null,
         manualSwitch: Boolean = false,
+        blocked: Boolean = false,
     ) {
         val service = getService() ?: return
 
@@ -134,6 +135,7 @@ object NotificationManager {
         val keepExistingSwitch = !manualSwitch && replaced == null && status.switchedFrom != null && now < status.switchedUntil
         status = status.onProfileChange().copy(
             profile = currentConfig?.let(::remarksOf),
+            blocked = blocked,
             connected = (manualSwitch || replaced != null) && CoreServiceManager.isRunning(),
             switchedFrom = if (replaced != null) replacedName else if (keepExistingSwitch) status.switchedFrom else null,
             switchedUntil = if (replaced != null) {
@@ -362,6 +364,7 @@ object NotificationManager {
     private fun texts(service: Service) = NotificationTexts(
         appName = service.getString(R.string.app_name),
         starting = service.getString(R.string.diag_starting),
+        blocked = service.getString(R.string.player_vpn_blocked),
         connected = service.getString(R.string.notification_connected),
         searching = service.getString(R.string.notification_searching),
         unresponsive = { service.getString(R.string.notification_unresponsive, it) },

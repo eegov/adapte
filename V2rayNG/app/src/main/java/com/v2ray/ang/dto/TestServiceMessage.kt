@@ -7,6 +7,7 @@ data class TestServiceMessage(
     val subscriptionId: String = "",
     val serverGuids: List<String> = emptyList(),
     val onlyTcp: Boolean = false,
-    val reportOnly: Boolean = false
+    val reportOnly: Boolean = false,
+    val revision: Long = 0L,
 ) : Serializable
 

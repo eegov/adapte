@@ -65,6 +65,8 @@ class ServerCardTest {
         assertFalse(switched.needsRestartFor("running", storedGuid = "running"))
         assertTrue(switched.needsRestartFor("other", storedGuid = "running"))
         assertFalse(switched.needsRestartFor("chosen", storedGuid = "running"))
+        assertTrue(switched.needsRestartFor("chosen", storedGuid = "chosen"))
+        assertFalse(switched.copy(isConnecting = true).needsRestartFor("chosen", storedGuid = "chosen"))
         assertTrue(switched.copy(isConnecting = true).needsRestartFor("running", storedGuid = "running"))
     }
 

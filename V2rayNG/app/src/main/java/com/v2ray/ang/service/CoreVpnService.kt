@@ -87,8 +87,9 @@ class CoreVpnService : VpnService(), ServiceControl {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         NotificationManager.ensureForeground()
         if (isRunning && manualSwitch.active) return START_STICKY
-        if (isRunning && vpnInterface.get() != null && CoreServiceManager.isRunning()) {
-            LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service already running")
+        // A held TUN still owns the VPN route even when both native starts have failed.
+        if (isRunning && vpnInterface.get() != null) {
+            if (CoreServiceManager.vpnBlocked) CoreServiceManager.requestManualSwitch(this)
             return START_STICKY
         }
         // Always-on VPN restarts from OS deliver intent.action == SERVICE_INTERFACE or null intent.

@@ -13,6 +13,7 @@ import com.v2ray.ang.dto.TierPhase
 import com.v2ray.ang.dto.TierWaitReason
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.AutoTierSettings
+import com.v2ray.ang.handler.RefreshBinding
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicLong
@@ -52,6 +53,7 @@ internal data class TierSnapshot(
     val groups: List<TierGroup>,
     val checkUrl: String,
     val manualSelection: Any? = null,
+    val refresh: RefreshBinding? = null,
 ) {
     fun tierOf(guid: String, item: ProfileItem): Int? {
         val group = item.subscriptionId.ifBlank { AppConfig.DEFAULT_SUBSCRIPTION_ID }
@@ -106,6 +108,7 @@ internal interface AutoTierEnv {
         workers: CoroutineScope, snapshot: TierSnapshot, guid: String, download: TierDownload?,
         onData: () -> Unit = {}
     ): TierSample
+    fun rejectRefresh(refresh: RefreshBinding): Boolean
     fun switch(snapshot: TierSnapshot, target: String, candidate: ProfileItem, onRestored: () -> Unit, valid: () -> Boolean): Boolean
     fun canCommit(snapshot: TierSnapshot, target: String, candidate: ProfileItem): Boolean
     fun searching(active: Boolean)
@@ -295,6 +298,9 @@ internal class AutoTierEngine(
                         journal.recovery()
                         previous = null
                     }
+                } else if (snapshot.refresh?.target != null) {
+                    reloadUpdatedNode(snapshot, snapshot.refresh)
+                    continue
                 } else {
                     syncSnapshotState(snapshot)
                     journal.phase(TierPhase.EVALUATING, snapshot.tierOf(snapshot.active, snapshot.config))
@@ -357,6 +363,31 @@ internal class AutoTierEngine(
                 sleep(waitMs)
             }
         }
+    }
+
+    /** Same-node updates also apply when pinned. Never repeatedly interrupt a restored tunnel. */
+    private suspend fun reloadUpdatedNode(snapshot: TierSnapshot, refresh: RefreshBinding) {
+        val target = checkNotNull(refresh.target)
+        val item = env.eligible(target)
+        if (item != null && applyUpdate(snapshot, refresh, target, item)) return
+        journal.phase(TierPhase.WAITING)
+        sleep(snapshot.settings.retrySeconds * 1_000L)
+    }
+
+    private suspend fun applyUpdate(snapshot: TierSnapshot, refresh: RefreshBinding, target: String, item: ProfileItem): Boolean {
+        val context = currentCoroutineContext()
+        var restored = false
+        val switched = env.switch(snapshot, target, item, { restored = true }) {
+            context.isActive && env.canCommit(snapshot, target, item)
+        }
+        if (switched) return true
+        context.ensureActive()
+        if (!restored && !stillCurrent(snapshot)) return false
+        journal.add(snapshot.event(target, TierEventKind.SWITCH_FAILED, -1, ProbeOutcome.ERROR, wallClock()))
+        if (restored) {
+            journal.add(snapshot.event(snapshot.active, TierEventKind.ROLLBACK, -1, ProbeOutcome.OK, wallClock()))
+        }
+        return env.rejectRefresh(refresh)
     }
 
     private fun resetRotation() {
@@ -607,7 +638,9 @@ internal class AutoTierEngine(
             if (!policy.confirming || fastRecoveryAt == null) networkReadyAt = null
         }
 
-        val handover = if (fastHandover && snapshot.groups.size > 1 && snapshot.active in snapshot.groups.first().profiles) {
+        val handover = if (snapshot.refresh == null && fastHandover && snapshot.groups.size > 1 &&
+            snapshot.active in snapshot.groups.first().profiles
+        ) {
             checkHandover(workers, snapshot, events, tested, testedDownloadMs).also {
                 if (!stillCurrent(snapshot)) throw StaleProbe()
             }
@@ -629,6 +662,7 @@ internal class AutoTierEngine(
                 cache.preferredCandidates(candidates, snapshot.network, env::eligible, checkCond, clock(), maxCheckMs = maxMs)
             },
             handover = handover,
+            displaced = snapshot.refresh != null,
             fastRecoveryAt = fastRecoveryAt,
             attempted = if (batchEndpoint == TierDownload.GOOGLE) attempted else emptySet(),
             failoverCursor = if (batchEndpoint == TierDownload.GOOGLE) googleCursor else policy.cursor,
@@ -741,7 +775,8 @@ internal class AutoTierEngine(
                 previousCheckMs = activeCheckMs()?.takeIf { it >= 0L },
                 candidateCheckMs = if (outcome.recovery) recoveryCheckMs[outcome.target] else null,
                 candidateDownloadMs = testedDownloadMs[outcome.target],
-                recovery = outcome.recovery
+                recovery = outcome.recovery,
+                afterRefresh = snapshot.refresh != null,
             )
         }
 

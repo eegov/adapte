@@ -578,22 +578,23 @@ private fun ServerTestsPage(vm: MainViewModel, state: MainUiState, onBack: () ->
     var filterIndex by rememberSaveable(group.id) { mutableIntStateOf(-1) }
     val filter = ReportFilter.entries.getOrNull(filterIndex)
     val run by vm.reportRun.collectAsStateWithLifecycle()
-    val request = run?.takeIf { it.covers(group.id) }
-    var report by remember(group.id, request) { mutableStateOf(ServerReport(emptyList())) }
+    val request = remember(group.id, run, state.serversVersion) { vm.reportForGroup(group.id, run) }
+    val testingGroup = state.isTesting && request != null
+    var report by remember(group.id, request, state.serversVersion) { mutableStateOf(ServerReport(emptyList())) }
     val lifecycle = LocalLifecycleOwner.current
-    LaunchedEffect(group.id, request, state.isTesting, lifecycle) {
+    LaunchedEffect(group.id, request, testingGroup, state.serversVersion, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             do {
                 report = vm.readReport(group.id, request)
-                if (state.isTesting) delay(REPORT_POLL_MS)
-            } while (state.isTesting)
+                if (testingGroup) delay(REPORT_POLL_MS)
+            } while (testingGroup)
         }
     }
     val locale = currentLocale()
     val formatter = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale) }
     val summary = remember(report, request) { summarizeServerReport(report, request) }
-    val rows = remember(report, filter, state.isTesting) {
-        val ordered = if (state.isTesting) report.rows else report.byLatency()
+    val rows = remember(report, filter, testingGroup) {
+        val ordered = if (testingGroup) report.rows else report.byLatency()
         if (filter == null) ordered else ordered.filter { filter.accepts(it.result) }
     }
 
@@ -621,7 +622,7 @@ private fun ServerTestsPage(vm: MainViewModel, state: MainUiState, onBack: () ->
                     )
                 }
             }
-            if (state.isTesting && summary.totalCount > 0) {
+            if (testingGroup && summary.totalCount > 0) {
                 LinearProgressIndicator(
                     progress = { summary.testedCount.toFloat() / summary.totalCount },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp),

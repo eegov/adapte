@@ -23,6 +23,32 @@ class VpnTunnelTest {
     private val saved = RunningVpn("old", ProfileItem(configType = EConfigType.VLESS), "saved")
 
     @Test
+    fun `blocked retries retain the original TUN and reject an incompatible or superseded start`() {
+        val held = original.copy(hev = null, socks = null, httpPort = null)
+        val profile = RunningVpn("retry", saved.config, """{"inbounds":[{"protocol":"tun"}]}""")
+        val switches = ManualSwitch()
+        val ticket = switches.request()
+        var attempts = 0
+        fun attempt(tunnel: VpnTunnel, candidate: RunningVpn = profile, live: Boolean = true) =
+            switches.retryBlocked(ticket, held, tunnel, candidate, { live }) {
+                assertSame(profile, it)
+                ++attempts == 2
+            }
+        assertEquals(false, attempt(original))
+        assertEquals(false, attempt(held, saved))
+        assertEquals(false, attempt(held, live = false))
+        assertEquals(false, attempt(held))
+        assertNull(switches.lastSuccess)
+        assertEquals(true, attempt(held.copy()))
+        assertSame(ticket, switches.lastSuccess)
+        switches.request()
+        assertEquals(false, attempt(held))
+        switches.cancel()
+        assertEquals(false, attempt(held))
+        assertEquals(2, attempts)
+    }
+
+    @Test
     fun `handover rebuilds the selected profile after subscription renumbering`() {
         val content = """{"inbounds":[{"protocol":"socks","port":12345},
             {"protocol":"socks","port":32451,"settings":{"auth":"password",

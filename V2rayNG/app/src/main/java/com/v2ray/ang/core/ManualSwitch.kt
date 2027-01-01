@@ -33,9 +33,10 @@ internal class ManualSwitch {
 
     enum class Result { SWITCHED, INVALID, RESTORED, FAILED, CANCELLED }
 
-    enum class Completion { IGNORE, RUNNING, STOP }
+    enum class Completion { IGNORE, RUNNING, BLOCKED, STOP }
 
-    fun completion(ticket: Any, live: Boolean, result: Result) = when {
+    fun completion(ticket: Any, live: Boolean, result: Result, tunnelHeld: Boolean = false) = when {
+        live && tunnelHeld && result == Result.FAILED -> Completion.BLOCKED
         !live || !current(ticket) -> Completion.IGNORE
         result == Result.FAILED -> Completion.STOP
         else -> Completion.RUNNING
@@ -44,6 +45,22 @@ internal class ManualSwitch {
     companion object {
         fun reusableSession(running: Boolean, profile: CoreServiceManager.RunningVpn?, tunnel: VpnTunnel?) =
             if (running && profile != null && tunnel != null) profile to tunnel else null
+    }
+
+    /** A blocked VPN has no working fallback. Only restart the core on the original tunnel. */
+    fun retryBlocked(
+        ticket: Any,
+        held: VpnTunnel?,
+        requested: VpnTunnel,
+        prepared: CoreServiceManager.RunningVpn,
+        live: () -> Boolean,
+        start: (CoreServiceManager.RunningVpn) -> Boolean,
+    ): Boolean {
+        if (held != requested || held.coreMismatch(prepared.content) != null) return false
+        if (!current(ticket) || !live() || !start(prepared)) return false
+        deferredHandover = null
+        lastSuccess = ticket
+        return true
     }
 
     fun <T : Any> execute(

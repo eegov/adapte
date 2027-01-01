@@ -35,7 +35,8 @@ class QSTileService : TileService() {
             qsTile?.label = getString(R.string.app_name)
         } else if (state == Tile.STATE_ACTIVE) {
             qsTile?.state = Tile.STATE_ACTIVE
-            qsTile?.label = CoreServiceManager.getRunningServerName()
+            qsTile?.label = if (CoreServiceManager.vpnBlocked) getString(R.string.player_vpn_blocked)
+            else CoreServiceManager.getRunningServerName()
         }
 
         qsTile?.updateTile()
@@ -48,7 +49,7 @@ class QSTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
 
-        if (CoreServiceManager.isRunning()) {
+        if (CoreServiceManager.isActiveForControls()) {
             setState(Tile.STATE_ACTIVE)
         } else {
             setState(Tile.STATE_INACTIVE)
@@ -79,15 +80,8 @@ class QSTileService : TileService() {
      */
     override fun onClick() {
         super.onClick()
-        when (qsTile.state) {
-            Tile.STATE_INACTIVE -> {
-                LauncherManager.startServiceFromToggle(this)
-            }
-
-            Tile.STATE_ACTIVE -> {
-                LauncherManager.stopService(this)
-            }
-        }
+        if (CoreServiceManager.isActiveForControls()) LauncherManager.stopService(this)
+        else LauncherManager.startServiceFromToggle(this)
     }
 
     private var mMsgReceive: BroadcastReceiver? = null
@@ -97,7 +91,7 @@ class QSTileService : TileService() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
             val context = mReference.get()
             when (intent?.getIntExtra("key", 0)) {
-                AppConfig.MSG_STATE_RUNNING -> {
+                AppConfig.MSG_STATE_VPN_BLOCKED, AppConfig.MSG_STATE_RUNNING -> {
                     context?.setState(Tile.STATE_ACTIVE)
                 }
 

@@ -4,6 +4,8 @@ import android.app.Service
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.OutboundTrafficStat
 import com.v2ray.ang.dto.TrafficStatsSnapshot
+import com.v2ray.ang.handler.MmkvTestStorage
+import com.v2ray.ang.util.LogUtil
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -239,6 +241,9 @@ class TrafficStatsTrackerTest {
     fun `collector survives initial flush exception and publishes subsequent valid snapshot`() {
         val service = mock<Service>()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        // The injected exception logs on Dispatchers.IO, outside thread-local Android mocks.
+        MmkvTestStorage.resetAndBind(settingsValues = mutableMapOf(AppConfig.PREF_LOGLEVEL to "off"))
+        LogUtil.refreshLogLevel()
         val published = CountDownLatch(1)
         val snapshots = mutableListOf<Pair<TrafficStatsSnapshot, Long>>()
         var now = 1_000L
@@ -284,6 +289,8 @@ class TrafficStatsTrackerTest {
             TrafficStatsCollector.onExplicitStop()
             scope.cancel()
             TrafficStatsCollector.hooks = previousHooks
+            MmkvTestStorage.resetAndBind()
+            LogUtil.refreshLogLevel()
         }
     }
 
@@ -317,6 +324,14 @@ class TrafficStatsTrackerTest {
                 nowElapsedMs = 6_000L,
             )
             assertEquals(42_000L, TrafficStatsCollector.snapshot().sessionProxyDownBytes)
+            // Both a committed switch and a rollback reopen polling within the same VPN session.
+            TrafficStatsCollector.onCoreStarted(service, sessionStartedAt = 5_000L, nowElapsedMs = 7_000L)
+            TrafficStatsCollector.pauseForReload(
+                listOf(OutboundTrafficStat(AppConfig.TAG_PROXY, AppConfig.DOWNLINK, 8_000L)),
+                nowElapsedMs = 8_000L,
+            )
+            TrafficStatsCollector.onCoreStarted(service, sessionStartedAt = 5_000L, nowElapsedMs = 9_000L)
+            assertEquals(50_000L, TrafficStatsCollector.snapshot().sessionProxyDownBytes)
             assertEquals(5_000L, TrafficStatsCollector.snapshot().sessionId)
         } finally {
             TrafficStatsCollector.onExplicitStop()

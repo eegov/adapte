@@ -154,9 +154,10 @@ class CoreTestService : Service() {
 
             is RealPingEvent.Result -> {
                 val method = if (message.onlyTcp) "TCP" else "HTTP"
-                if (!message.reportOnly) {
-                    MmkvManager.encodeServerTestDelayMillis(event.guid, event.delayMillis, method, event.outcome.name, requestId)
-                }
+                if (!message.reportOnly && !MmkvManager.encodeServerTestDelayMillis(
+                        event.guid, event.delayMillis, method, event.outcome.name, requestId, message.revision
+                    )
+                ) return
                 MessageHelper.sendMsg2UI(
                     this,
                     AppConfig.MSG_MEASURE_CONFIG_SUCCESS,
@@ -168,11 +169,11 @@ class CoreTestService : Service() {
             is RealPingEvent.Finish -> {
                 if (!message.reportOnly && message.subscriptionId.isNotEmpty()) {
                     if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)) {
-                        AngConfigManager.removeInvalidServer(message.subscriptionId)
+                        AngConfigManager.removeInvalidServer(message.subscriptionId, message.revision)
                     }
 
                     if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)) {
-                        AngConfigManager.sortByTestResultsForSub(message.subscriptionId)
+                        AngConfigManager.sortByTestResultsForSub(message.subscriptionId, message.revision)
                     }
                 }
 

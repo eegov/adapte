@@ -14,6 +14,7 @@ import com.v2ray.ang.dto.TierWaitReason
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.handler.AutoTierSettings
+import com.v2ray.ang.handler.RefreshBinding
 import java.util.PriorityQueue
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
@@ -89,6 +90,7 @@ internal class FakeAutoTierEnv(
     initialNetwork: Any = "wifi1"
 ) : AutoTierEnv {
     val profiles = mutableMapOf<String, ProfileItem>()
+    var refresh: RefreshBinding? = null
     var active: String = initialActive
     var runToken: Any = Any()
     private var manualSelection: Any? = null
@@ -164,9 +166,14 @@ internal class FakeAutoTierEnv(
     override fun snapshot(): TierSnapshot? {
         if (reloading || !ready) return null
         val net = network ?: return null
-        if (!settings.enabled) return null
+        if (!settings.enabled && refresh?.target == null) return null
         val cfg = profiles[active]?.takeIf(AutoTierPolicy::isEligibleProfile) ?: return null
-        val activeGroups = groups.filter { it.id in settings.groupIds }
+        val activeGroups = groups.filter { it.id in settings.groupIds }.map { group ->
+            group.copy(profiles = group.profiles.filterNot { it == refresh?.rejected })
+        }
+        if (refresh != null) return TierSnapshot(
+            runToken, active, cfg, net, settings, activeGroups, delayTestUrl(), manualSelection, refresh,
+        )
         if (activeGroups.none { g -> g.profiles.any { it != active } }) return null
         return TierSnapshot(runToken, active, cfg, net, settings, activeGroups, delayTestUrl(), manualSelection)
             .takeIf { it.contains(active, cfg) }
@@ -207,6 +214,14 @@ internal class FakeAutoTierEnv(
         return if (timedOut) TierSample(-1L, ProbeOutcome.TIMEOUT, download) else sample
     }
 
+    var failTarget: String? = null
+
+    override fun rejectRefresh(refresh: RefreshBinding): Boolean {
+        if (this.refresh != refresh) return false
+        this.refresh = refresh.afterFailure()
+        return true
+    }
+
     override fun switch(
         snapshot: TierSnapshot,
         target: String,
@@ -215,7 +230,7 @@ internal class FakeAutoTierEnv(
         valid: () -> Boolean
     ): Boolean {
         if (!valid()) return false
-        if (!switchSucceeds) {
+        if (!switchSucceeds || target == failTarget) {
             if (triggerRollbackOnFail) {
                 if (rollbackRenewsRun) runToken = Any()
                 onRestored()
@@ -223,6 +238,7 @@ internal class FakeAutoTierEnv(
             rollbackTimes.add(clock.now)
             return false
         }
+        refresh = null
         switches.add(Triple(clock.now, active, target))
         active = target
         runToken = Any()
@@ -257,6 +273,117 @@ class AutoTierEngineTest {
             job.cancelAndJoin()
         }
     }
+
+    private fun FakeAutoTierEnv.displace(target: String? = null) {
+        profiles["m"] = profiles.getValue("a").copy(server = "new.example")
+        groups = listOf(TierGroup("main", listOf("m")), pauseGroups.last())
+        refresh = RefreshBinding("a", "source", "main", "m", target, null)
+    }
+
+    @Test
+    fun `removed row skips active checks and prefers a slower working primary over a faster reserve`() =
+        pauseTest("a") { clock, env, _ ->
+            env.displace()
+            env.probeHandler = { _, id, download ->
+                assertTrue(download)
+                if (id == "m") clock.sleep(500)
+                TierSample(100, ProbeOutcome.OK)
+            }
+            clock.advanceBy(600)
+            assertEquals("m", env.active)
+            assertTrue(env.probeLog.none { it.second == "a" })
+        }
+
+    @Test
+    fun `deletion retains tunnel while all candidates fail then accepts a tested reserve`() =
+        pauseTest("a") { clock, env, _ ->
+            env.displace()
+            env.probeHandler = { _, id, download ->
+                if (clock.now > 0 && id == "r" && download) TierSample(100, ProbeOutcome.OK)
+                else TierSample(-1L, ProbeOutcome.ERROR)
+            }
+            clock.advanceBy(4_999)
+            assertEquals("a", env.active)
+            clock.advanceBy(1_000)
+            assertEquals("r", env.active)
+        }
+
+    @Test
+    fun `removed row cannot bypass pin or a later manual selection`() =
+        pauseTest("a", pauseSettings.copy(paused = true)) { clock, env, _ ->
+            env.displace()
+            clock.advanceBy(20_000)
+            assertTrue(env.probeLog.isEmpty())
+            env.probeHandler = { _, _, _ ->
+                clock.sleep(1_000)
+                TierSample(100, ProbeOutcome.OK)
+            }
+            env.setPaused(false)
+            clock.advanceBy(500)
+            env.refresh = null
+            env.selectManually("r")
+            clock.advanceBy(2_000)
+            assertTrue(env.switches.isEmpty())
+            assertEquals("r", env.active)
+        }
+
+    @Test
+    fun `stop while testing replacements cannot publish a late download`() = runBlocking {
+        val clock = VirtualClock()
+        val env = FakeAutoTierEnv(clock, pauseSettings, pauseGroups, "a")
+        env.displace()
+        env.probeHandler = { _, _, _ ->
+            withContext(NonCancellable) { clock.sleep(1_000) }
+            TierSample(100, ProbeOutcome.OK)
+        }
+        val engine = AutoTierEngine(env, TierJournal(), clock::now, clock::now, clock::sleep)
+        val job = launch { engine.run(this, env.signals) }
+        clock.advanceBy(500)
+        assertTrue(env.probeLog.isNotEmpty())
+        job.cancel()
+        clock.advanceBy(1_000)
+        job.join()
+        assertTrue(env.switches.isEmpty())
+    }
+
+    @Test
+    fun `a failed rotation resumes automatic testing without the rejected candidate`() = pauseTest("a") { clock, env, _ ->
+        env.displace("m")
+        env.failTarget = "m"
+        env.triggerRollbackOnFail = true
+        env.rollbackRenewsRun = true
+        env.probeHandler = { _, _, _ -> TierSample(100, ProbeOutcome.OK) }
+        clock.advanceBy(1_000)
+        assertEquals(1, env.rollbackTimes.size)
+        assertEquals("r", env.active)
+        assertTrue(env.probeLog.none { it.second == "m" })
+    }
+
+    @Test
+    fun `a failed reload restores once and a later revision can retry`() = pauseTest("a", pauseSettings.copy(paused = true)) { clock, env, _ ->
+        env.displace("m")
+        env.switchSucceeds = false
+        env.triggerRollbackOnFail = true
+        clock.advanceBy(20_000)
+        assertEquals("a", env.active)
+        assertEquals(1, env.rollbackTimes.size)
+        assertTrue(env.probeLog.isEmpty())
+        env.displace("m")
+        env.switchSucceeds = true
+        env.setPaused(true) // The daemon receives the subscription publication signal even while pinned.
+        clock.advanceBy(6_000)
+        assertEquals("m", env.active)
+    }
+
+    @Test
+    fun `same node reload preserves pin and does not search for a different server`() =
+        pauseTest("a", pauseSettings.copy(paused = true)) { clock, env, _ ->
+            env.displace("m")
+            clock.advanceBy(10_000)
+            assertEquals("m", env.active)
+            assertTrue(env.settings.paused)
+            assertTrue(env.probeLog.isEmpty())
+        }
 
     @Test
     fun `manual backup start waits for both primary checks without a network change`() =

@@ -30,4 +30,5 @@
     <string name="server_reorder">آلشت ترتیب</string>
     <string name="server_reorder_done">انجوم وابی</string>
     <string name="server_search">جۊستن سرور</string>
+    <string name="player_vpn_blocked">ترافیک VPN مسدود وابی</string>
 </resources>

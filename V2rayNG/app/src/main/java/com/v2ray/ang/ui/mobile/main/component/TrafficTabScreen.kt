@@ -276,7 +276,7 @@ internal fun TrafficTabScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             val phaseLabel = phaseText(state.phase)
                             val statusColor = when (state.phase) {
-                                PlayerPhase.NO_REPLY, PlayerPhase.OFFLINE -> scheme.error
+                                PlayerPhase.BLOCKED, PlayerPhase.NO_REPLY, PlayerPhase.OFFLINE -> scheme.error
                                 PlayerPhase.SEARCHING -> scheme.primary
                                 else -> scheme.onSurfaceVariant
                             }
@@ -446,7 +446,7 @@ internal fun TrafficTabScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     val hintRes = when (state.phase) {
-                        PlayerPhase.NO_REPLY, PlayerPhase.OFFLINE ->
+                        PlayerPhase.BLOCKED, PlayerPhase.NO_REPLY, PlayerPhase.OFFLINE ->
                             if (state.mode == ModeButton.FIND_REPLACEMENT) R.string.traffic_no_data_hint else null
                         PlayerPhase.SEARCHING, PlayerPhase.CONNECTING -> null
                         else -> R.string.traffic_turn_on_hint
@@ -456,7 +456,7 @@ internal fun TrafficTabScreen(
                             text = when (state.phase) {
                                 PlayerPhase.SEARCHING -> stringResource(R.string.traffic_searching_hint)
                                 PlayerPhase.CONNECTING -> phaseText(PlayerPhase.CONNECTING)
-                                PlayerPhase.NO_REPLY, PlayerPhase.OFFLINE -> stringResource(R.string.traffic_no_data)
+                                PlayerPhase.BLOCKED, PlayerPhase.NO_REPLY, PlayerPhase.OFFLINE -> stringResource(R.string.traffic_no_data)
                                 else -> stringResource(R.string.traffic_speed_unavailable)
                             },
                             fontSize = 14.sp,

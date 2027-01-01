@@ -321,27 +321,6 @@ internal fun ServerListScreen(
                         BrandTitle()
                         Spacer(Modifier.weight(1f))
                         if (!reordering) {
-                            val testingGroup = uiState.status is MainStatus.TestProgress ||
-                                uiState.testingGuids.isNotEmpty()
-                            if (testingGroup) {
-                                IconButton(
-                                    onClick = { mainViewModel.stopPingFromList() },
-                                    modifier = Modifier.size(44.dp),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_stop_24dp),
-                                        tint = live { primary },
-                                        contentDescription = stringResource(R.string.action_cancel),
-                                    )
-                                }
-                            } else {
-                                HeaderButton(
-                                    R.drawable.ic_gauge_24dp,
-                                    R.string.player_ping_group,
-                                ) {
-                                    onAction(MainAction.TestRealAllServers)
-                                }
-                            }
                             ServerListMenu { action ->
                                 when (action) {
                                     MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
@@ -450,6 +429,8 @@ internal fun ServerListScreen(
                                 modifier = Modifier.padding(bottom = 10.dp),
                             )
                         }
+                        val testingGroup = uiState.status is MainStatus.TestProgress ||
+                            uiState.testingGuids.isNotEmpty()
                         ServerSortBar(
                             sortMode = uiState.sortMode,
                             sortReversed = uiState.sortReversed,
@@ -466,6 +447,13 @@ internal fun ServerListScreen(
                                 mainViewModel.cancelPendingLocate()
                                 onShowSearchChange(true)
                             },
+                            pingState = resolveSortBarPingState(
+                                reordering = reordering,
+                                hasServers = rowCount > 0,
+                                isTestingGroup = testingGroup,
+                            ),
+                            onPingGroup = { onAction(MainAction.TestRealAllServers) },
+                            onCancelPing = { mainViewModel.stopPingFromList() },
                         )
                     }
                 }

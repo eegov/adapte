@@ -81,8 +81,7 @@ internal fun resolveServerRowState(
         return if (guid == target) ServerRowState.CONNECTING else ServerRowState.NORMAL
     }
     if (isRunning) {
-        val live = activeGuid?.ifEmpty { null } ?: selectedGuid
-        return if (guid == live) ServerRowState.CONNECTED else ServerRowState.NORMAL
+        return if (guid == activeGuid) ServerRowState.CONNECTED else ServerRowState.NORMAL
     }
     return if (guid == selectedGuid) ServerRowState.SELECTED_OFF else ServerRowState.NORMAL
 }

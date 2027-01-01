@@ -659,39 +659,17 @@ object AngConfigManager {
         }
     }
 
-    /**
-     * Removes invalid server configurations for a subscription.
-     *
-     * @param subId The subscription ID.
-     */
-    fun removeInvalidServer(subId: String) {
-        val serverList = MmkvManager.decodeServerList(subId)
-        val invalidServers = serverList.filter {
-            val aff = MmkvManager.decodeServerAffiliationInfo(it)
-            aff != null && aff.testDelayMillis < 0L
-        }
-        MmkvManager.removeServers(invalidServers, subId)
+    fun removeInvalidServer(subId: String, revision: Long) {
+        MmkvManager.removeFailedTests(subId, revision)
     }
 
-    /**
-     * Sorts servers by test results for a subscription.
-     *
-     * @param subId The subscription ID.
-     */
-    fun sortByTestResultsForSub(subId: String) {
-        val serverList = MmkvManager.decodeServerList(subId)
-        if (serverList.isEmpty()) return
-
-        val sorted = serverList
-            .map { guid ->
-                val delay =
-                    MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L
+    fun sortByTestResultsForSub(subId: String, revision: Long = MmkvManager.testRevision()) {
+        MmkvManager.sortProfileIndex(subId, revision) { current ->
+            current.map { guid ->
+                val delay = MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L
                 guid to if (delay <= 0L) Long.MAX_VALUE else delay
-            }
-            .sortedBy { it.second }
-            .map { it.first }
-            .toMutableList()
-        MmkvManager.encodeServerList(sorted, subId)
+            }.sortedBy { it.second }.map { it.first }
+        }
     }
 
     /**
